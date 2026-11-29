@@ -3,7 +3,9 @@
    <mods> is the "mods" folder beside the executable, or HOS_MODS=<dir>. A mod may sit deeper, as emulators keep them
    (<mods>/contents/<title id>/<name>/romfs): any folder holding a romfs or exefs folder is a mod. Folders whose names
    start with '-' or '_' are left out (off). When two mods have the same file, the one whose path sorts last wins (name
-   them 01-..., 02-... to order them).
+   them 01-..., 02-... to order them), unless <mods>/load_order.txt says otherwise: the mod manager (builder/py/hookshot_builder/mods.py)
+   writes it, one mod name per line (the name as the log below shows it: the folder's path under <mods>, '/' between parts), lowest
+   priority first, '#' lines are comments. A mod the file does not name keeps its place before the named ones, in the order of its name.
    Every mod file is indexed once at the start (no disk lookups per open); nn_fs.c asks hos_mods_romfs for each rom:
    path and lists a folder's mod-only entries with the game's own (hos_mods_dir_extras). HOS_FS_OVERLAY (nn_fs.c) is
    looked at after this, so a test overlay wins over mods.
@@ -148,6 +150,43 @@ static void find_mods(const char *dir, const char *name, int depth) {
 }
 static int mod_cmp(const void *a, const void *b) { return _stricmp(((const Mod *)a)->name, ((const Mod *)b)->name); }
 
+/* <mods>/load_order.txt: the named mods go after the others, in the file's order (later wins). A name that is no mod, or is named twice, is
+   ignored. No file: the order of the names stays */
+static void apply_load_order(const char *root) {
+    char path[MAX_PATH];
+    snprintf(path, sizeof path, "%s\load_order.txt", root);
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    int *seq = (int *)malloc(sizeof(int) * (size_t)nmods);
+    char *taken = (char *)calloc((size_t)nmods, 1);
+    Mod *out = (Mod *)malloc(sizeof *out * (size_t)nmods);
+    int nseq = 0;
+    if (seq && taken && out) {
+        char line[MAX_PATH + 8];
+        while (fgets(line, sizeof line, f)) {
+            size_t n = strlen(line);
+            while (n && (line[n - 1] == '\n' || line[n - 1] == '\r' || line[n - 1] == ' ' || line[n - 1] == '\t')) line[--n] = 0;
+            if (!n || line[0] == '#') continue;
+            for (int i = 0; i < nmods; i++)
+                if (!taken[i] && _stricmp(mods[i].name, line) == 0) {
+                    taken[i] = 1;
+                    seq[nseq++] = i;
+                    break;
+                }
+        }
+        int k = 0;
+        for (int i = 0; i < nmods; i++)
+            if (!taken[i]) out[k++] = mods[i];
+        for (int j = 0; j < nseq; j++) out[k++] = mods[seq[j]];
+        memcpy(mods, out, sizeof *out * (size_t)nmods);
+        hos_log("mods: load order from %s: %d named, the last one wins", path, nseq);
+    }
+    free(seq);
+    free(taken);
+    free(out);
+    fclose(f);
+}
+
 /* hos_main.c, once the image is loaded (image_path: kept for exefs patches, which are not applied here) */
 void hos_mods_init(const char *image_path) {
     (void)image_path;
@@ -167,6 +206,7 @@ void hos_mods_init(const char *image_path) {
         return;
     }
     qsort(mods, (size_t)nmods, sizeof *mods, mod_cmp);
+    apply_load_order(root);
     for (int i = 0; i < nmods; i++) {
         char dir[MAX_PATH];
         snprintf(dir, sizeof dir, "%s\\romfs", mods[i].path);
