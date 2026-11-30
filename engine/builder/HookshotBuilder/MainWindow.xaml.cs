@@ -814,12 +814,12 @@ public partial class MainWindow : Window
 
     /// The launcher's "Code mods (exeFS)": the list, and the rebuild of the game folder (its kept game files, translated again) with
     /// the option on or off, once the player has read the risks and the time and confirmed
-    async void LaunchCodeModsClick(object sender, RoutedEventArgs e)
+    void LaunchModsClick(object sender, RoutedEventArgs e)
     {
         var tools = Tools.Find();
         if (tools == null) { MessageBox.Show(this, "The build tools are not in HeyListen's folder.", "HeyListen"); return; }
-        var mods = await CodeMods.List(tools, launchFolder);
-        if (CodeMods.Show(this, mods, launchFolder, canRebuild: true) is not { Rebuild: true } pick) return;
+        // (the Mods window: ModsWindow.cs, the mod manager's command line; it asks for the rebuild, the same one the old link started)
+        if (ModsWindow.Show(this, tools, launchFolder) is not { Rebuild: true } pick) return;
         BeginUpdate(launchFolder, null);
         VersionChip.Visibility = Visibility.Collapsed;
         BuildTitle.Text = pick.On ? "Rebuilding with code mods" : "Rebuilding without code mods";

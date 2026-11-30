@@ -15651,7 +15651,7 @@ Compilers at once (default one per CPU thread, each started when the free memory
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:546` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:561` and 2 more places.
 
 #### `HOOKSHOT_KEEP_BUILD_FILES` - developer
 
@@ -15911,7 +15911,7 @@ undocumented: builder/linux/hookshot_builder.py:25 reads it as a path: `ROOT = o
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:25` and 3 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:25` and 4 more places.
 
 #### `HOOKSHOT_UI_PREVIEW` - developer
 
@@ -16117,13 +16117,13 @@ undocumented: nx2/build.py:817 reads it as a text value: `hot_fl = [("-" + os.en
 
 #### `RX_JOBS` - developer
 
-undocumented: builder/linux/hookshot_builder.py:547 reads it as an on/off switch: `if jobs is None and os.environ.get("RX_JOBS"): # (the older setting, still honoured)`. No comment in the source says what it changes.
+undocumented: builder/linux/hookshot_builder.py:562 reads it as an on/off switch: `if jobs is None and os.environ.get("RX_JOBS"): # (the older setting, still honoured)`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:547` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `builder/linux/hookshot_builder.py:562` and 2 more places.
 
 #### `RX_MAPS` - developer
 

@@ -4155,7 +4155,7 @@
    "files": [
     {
      "path": "builder/linux/hookshot_builder.py",
-     "line": 546
+     "line": 561
     },
     {
      "path": "builder/py/hookshot_builder/core.py",
@@ -4830,6 +4830,10 @@
     {
      "path": "builder/linux/linux_update.py",
      "line": 155
+    },
+    {
+     "path": "builder/linux/mods_page.py",
+     "line": 33
     },
     {
      "path": "builder/py/hookshot_builder/core.py",
@@ -13311,7 +13315,7 @@
    "files": [
     {
      "path": "builder/linux/hookshot_builder.py",
-     "line": 547
+     "line": 562
     },
     {
      "path": "third_party/a64-kit/tools/toolchain.py",
@@ -13324,7 +13328,7 @@
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: builder/linux/hookshot_builder.py:547 reads it as an on/off switch: `if jobs is None and os.environ.get(\"RX_JOBS\"): # (the older setting, still honoured)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: builder/linux/hookshot_builder.py:562 reads it as an on/off switch: `if jobs is None and os.environ.get(\"RX_JOBS\"): # (the older setting, still honoured)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

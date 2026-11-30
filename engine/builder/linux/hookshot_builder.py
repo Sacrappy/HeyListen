@@ -403,8 +403,23 @@ class Builder(tk.Tk):
         self.launch_update = ttk.Button(buttons, text="Update", command=lambda: self.begin_update(folder))
         ttk.Button(buttons, text="Play", command=lambda: self.play_and_close(folder)).pack(side="right", padx=self.px(4))
         ttk.Button(buttons, text="Open folder", command=lambda: subprocess.Popen(["xdg-open", folder])).pack(side="right", padx=self.px(4))
-        ttk.Button(buttons, text="Code mods (exeFS)...", command=lambda: self.show_code_mods(folder, rebuild=True)).pack(side="right", padx=self.px(4))
+        ttk.Button(buttons, text="Mods...", command=lambda: self.show_mods(folder)).pack(side="right", padx=self.px(4))
         self.lookup_latest()
+
+    def show_mods(self, folder):
+        """The Mods page (mods_page.py): the installed mods, the rebuild banner, Install from a file, Browse GameBanana"""
+        if self.page:
+            self.page.destroy()
+        self.title("HeyListen: mods")
+        import mods_page   # (here, not at the top: the Mods page needs a real Tk, the tests of this file stub it)
+        self.page = mods_page.ModsPage(self, self, folder, on_close=lambda: self.show_launch(folder))
+        self.page.pack(fill="both", expand=True)
+
+    def rebuild(self, folder, code_mods):
+        """The Mods page's rebuild button: the game folder built again with the code mods on or off (the same rebuild the old link started)"""
+        self.pending_code_mods = code_mods
+        self.show_progress("Rebuilding with code mods" if code_mods == "on" else "Rebuilding without code mods")
+        self.start_make_update(folder)
 
     def show_code_mods(self, folder, rebuild):
         """The mods with code patches in the folder's mods folder, each patch with its state, the risks and the time; with rebuild, the
