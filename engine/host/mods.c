@@ -150,9 +150,22 @@ static void find_mods(const char *dir, const char *name, int depth) {
 }
 static int mod_cmp(const void *a, const void *b) { return _stricmp(((const Mod *)a)->name, ((const Mod *)b)->name); }
 
-/* <mods>/load_order.txt: the named mods go after the others, in the file's order (later wins). A name that is no mod, or is named twice, is
-   ignored. No file: the order of the names stays */
+/* <mods>/load_order.txt: the named mods go after the others, in the file's order (later wins). No file: the order of the names stays, exactly
+   as before the file existed. The file is read as untrusted text: at most 4096 lines are looked at, a line longer than a mod's name can be is
+   skipped whole, and a name is only COMPARED with the names of the mods found (never opened as a path), so a name with a backslash, a colon,
+   a leading '/', a ".." part or a control character is ignored. A name that is no mod (taken out, renamed, off), or named twice, is skipped
+   without a word: nothing in this file can make the game fail to start */
+#define LOAD_ORDER_MAX_LINES 4096
+static int load_order_name_ok(const char *n) {
+    if (!*n || n[0] == '/') return 0;
+    for (const char *p = n; *p; p++) {
+        if ((unsigned char)*p < 32 || *p == '\' || *p == ':') return 0;
+        if (p[0] == '.' && p[1] == '.' && (p == n || p[-1] == '/') && (p[2] == '/' || !p[2])) return 0;
+    }
+    return 1;
+}
 static void apply_load_order(const char *root) {
+    if (nmods <= 0) return;
     char path[MAX_PATH];
     snprintf(path, sizeof path, "%s\load_order.txt", root);
     FILE *f = fopen(path, "rb");
@@ -163,10 +176,22 @@ static void apply_load_order(const char *root) {
     int nseq = 0;
     if (seq && taken && out) {
         char line[MAX_PATH + 8];
-        while (fgets(line, sizeof line, f)) {
+        int lines = 0, skip_rest = 0;
+        while (lines < LOAD_ORDER_MAX_LINES && fgets(line, sizeof line, f)) {
             size_t n = strlen(line);
+            const int whole = n && line[n - 1] == '\n';
+            if (skip_rest) {          /* (the tail of a line that was too long) */
+                skip_rest = !whole;
+                continue;
+            }
+            if (!whole && n == sizeof line - 1) {   /* (a line longer than the buffer: no mod name is that long) */
+                skip_rest = 1;
+                lines++;
+                continue;
+            }
+            lines++;
             while (n && (line[n - 1] == '\n' || line[n - 1] == '\r' || line[n - 1] == ' ' || line[n - 1] == '\t')) line[--n] = 0;
-            if (!n || line[0] == '#') continue;
+            if (!n || line[0] == '#' || !load_order_name_ok(line)) continue;
             for (int i = 0; i < nmods; i++)
                 if (!taken[i] && _stricmp(mods[i].name, line) == 0) {
                     taken[i] = 1;

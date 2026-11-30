@@ -226,7 +226,7 @@
    "files": [
     {
      "path": "nx2/make_game.py",
-     "line": 1749
+     "line": 1751
     },
     {
      "path": "third_party/a64-kit/lift/a64_lift.py",
@@ -235,7 +235,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/make_game.py:1749 reads it as a path: `env[\"A64_HOT_FUNCS\"] = os.path.join(work, \"hot_funcs.txt\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/make_game.py:1751 reads it as a path: `env[\"A64_HOT_FUNCS\"] = os.path.join(work, \"hot_funcs.txt\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -3988,11 +3988,11 @@
     },
     {
      "path": "nx2/make_game.py",
-     "line": 2001
+     "line": 2004
     },
     {
      "path": "nx2/make_game.py",
-     "line": 2002
+     "line": 2005
     }
    ],
    "default": "unset",
@@ -4017,11 +4017,11 @@
     },
     {
      "path": "nx2/make_game.py",
-     "line": 1998
+     "line": 2001
     },
     {
      "path": "nx2/make_game.py",
-     "line": 1999
+     "line": 2002
     }
    ],
    "default": "unset",
@@ -4188,7 +4188,7 @@
     },
     {
      "path": "nx2/make_game.py",
-     "line": 2013
+     "line": 2016
     }
    ],
    "default": "",
@@ -4804,7 +4804,7 @@
     },
     {
      "path": "nx2/make_game.py",
-     "line": 1817
+     "line": 1819
     }
    ],
    "default": "unset",
@@ -4837,7 +4837,7 @@
     },
     {
      "path": "nx2/make_game.py",
-     "line": 1895
+     "line": 1897
     }
    ],
    "default": "unset",
@@ -7557,20 +7557,24 @@
    "audience": "player",
    "files": [
     {
-     "path": "host/mods.c",
-     "line": 155
+     "path": "builder/py/hookshot_builder/mods.py",
+     "line": 100
     },
     {
      "path": "host/mods.c",
-     "line": 156
+     "line": 219
+    },
+    {
+     "path": "host/mods.c",
+     "line": 220
     },
     {
      "path": "nx2/exefs_mods.py",
-     "line": 56
+     "line": 57
     }
    ],
-   "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
+   "default": "unset",
+   "values": "text",
    "explanation": "Put mods in a `mods` folder in the game folder, beside `hookshot.exe` (or point `HOS_MODS` at another folder), in the layout emulators use: `mods/<name>/romfs/...` holds files that replace or add to the game's own. Deeper layouts such as `mods/contents/<title id>/<name>/romfs` work too. A folder whose name starts with `-` or `_` is off. When two mods have the same file, the one whose folder name sorts last wins, so name them `01-...`, `02-...` to set the order.",
    "comment": "Mods, in the layout emulators use, so RomFS mods made for them work as they are: <mods>/<name>/romfs/... files that replace (or add to) the game's RomFS <mods> is the \"mods\" folder beside the executable, or HOS_MODS=<dir>. A mod may sit deeper, as emulators keep them (<mods>/contents/<title id>/<name>/romfs): any folder holding a romfs or exefs folder is a mod.",
    "documented_in": "readme.md",
@@ -15037,7 +15041,7 @@
     },
     {
      "path": "nx2/make_game.py",
-     "line": 1751
+     "line": 1753
     }
    ],
    "default": "",

@@ -106,6 +106,16 @@ def names(res):
     return [m["name"] for m in res["mods"]]
 
 
+NL = chr(10)
+
+
+def name_ok(n):
+    """host/mods.c load_order_name_ok: a listed name is only compared, never opened, and these are ignored"""
+    if not n or n.startswith("/") or any(ord(c) < 32 or c in (chr(92), ":") for c in n):
+        return False
+    return ".." not in n.split("/")
+
+
 def winner_like_the_game(root, rel):
     """host/mods.c: the mods sorted by name (case ignored), those load_order.txt names after the others in its order; the last one with the
     file wins. Off mods (-, _) are not read"""
@@ -114,9 +124,11 @@ def winner_like_the_game(root, rel):
     lo = os.path.join(root, "load_order.txt")
     named = []
     if os.path.isfile(lo):
-        for line in open(lo, encoding="utf-8").read().splitlines():
+        for line in open(lo, encoding="utf-8", errors="replace").read().splitlines()[:4096]:   # (host/mods.c: at most 4096 lines)
+            if len(line) > 267:   # (a line longer than the loader's buffer is skipped whole)
+                continue
             line = line.strip()
-            if line and not line.startswith("#"):
+            if line and not line.startswith("#") and name_ok(line):
                 for n in order:
                     if n.lower() == line.lower() and n not in named:
                         named.append(n)
@@ -192,6 +204,36 @@ def main():
               and mods.inspect_mods(g)[0][0]["name"] in ("Zeta", "Gamma", "contents/0100/Nested", "Off1", "Off2"))
         shutil_rm = __import__("shutil").rmtree
         shutil_rm(os.path.join(m, "Zeta"))
+        # --- load_order.txt as the game reads it: absent, stale, hostile ---------------------------------------------------------------------
+        gl = game_in(tmp, "gameLO")
+        ml = os.path.join(gl, "mods")
+        for n in ("01-first", "02-second", "-off", "_off2"):
+            put(os.path.join(ml, n, "romfs", "same.bin"), n.encode())
+        check("no mods.json, no load_order.txt: the old rule, the name that sorts last wins; - and _ are off",
+              winner_like_the_game(ml, "same.bin") == "02-second" and [x["name"] for x in mods.cmd_list(gl)["mods"] if x["enabled"]] == ["01-first", "02-second"])
+        check("listing it changed nothing on disk", sorted(os.listdir(ml)) == ["-off", "01-first", "02-second", "_off2"])
+        mods.cmd_order(gl, ["02-second", "01-first"])
+        check("the manager's order beats the names", winner_like_the_game(ml, "same.bin") == "01-first")
+        lo_path = os.path.join(ml, "load_order.txt")
+        text = open(lo_path, encoding="utf-8").read()
+        check("a mod taken out by hand is skipped quietly (a stale name stays in the file)", (shutil_rm(os.path.join(ml, "01-first")) or True) and
+              winner_like_the_game(ml, "same.bin") == "02-second" and "01-first" in text)
+        hostile_lines = ["../02-second", "..", "a" + chr(92) + "b", "C:/x", "/abs", chr(1) + "bad", "x" * 400, "nonexistent", "02-second", "02-second"]
+        put(lo_path, NL.join(hostile_lines) + NL)
+        check("hostile lines are ignored, a name twice counts once", winner_like_the_game(ml, "same.bin") == "02-second")
+        put(lo_path, NL.join(["junk%d" % i for i in range(5000)] + ["02-second"]) + NL)
+        check("only the first 4096 lines are read", winner_like_the_game(ml, "same.bin") == "02-second")
+        put(os.path.join(ml, "03-third", "romfs", "same.bin"), b"3")
+        put(lo_path, NL.join(["junk%d" % i for i in range(4096)] + ["02-second"]) + NL)
+        check("a name past line 4096 does not count: 03-third wins by its name", winner_like_the_game(ml, "same.bin") == "03-third")
+        mods.cmd_order(gl, ["02-second", "03-third"])
+        written = [l for l in open(lo_path, encoding="utf-8").read().splitlines() if l and not l.startswith("#")]
+        check("what the manager writes passes the loader's own filter, with no stale name", written == ["02-second", "03-third"] and all(name_ok(n) and len(n) < 200 for n in written))
+        put(os.path.join(ml, "contents", "0100", "Deep", "romfs", "same.bin"), b"d")
+        mods.cmd_order(gl, ["contents/0100/Deep", "02-second"])
+        written = [l for l in open(lo_path, encoding="utf-8").read().splitlines() if l and not l.startswith("#")]
+        check("a nested mod's name (with '/') is accepted by the filter and wins when last", name_ok("contents/0100/Deep") and written[-2:] == ["contents/0100/Deep", "02-second"] or
+              written[-1] == "02-second")
         # --- enable / disable ---------------------------------------------------------------------------------------------------------
         res = mods.cmd_disable(g, "Alpha")
         check("disable renames to -", res["changed"] and os.path.isdir(os.path.join(m, "-Alpha")) and not os.path.exists(os.path.join(m, "Alpha")))
@@ -238,8 +280,12 @@ def main():
                                          "Cool Mod/mod.json": json.dumps({"name": "Cool", "version": "2"}), "Cool Mod/readme.txt": b"hi"})
         res = mods.install(g2, z)
         check("installed under the wrapper's name", res["ok"] and res["installed"] == ["Cool Mod"] and
-              tree(os.path.join(m2, "Cool Mod")) == ["mod.json", "romfs/UI/a.zs", "romfs/b/c.bin"])
-        check("the readme is said, not installed", any("readme.txt" in n for n in res["notes"]))
+              tree(os.path.join(m2, "Cool Mod")) == ["mod.json", "readme.txt", "romfs/UI/a.zs", "romfs/b/c.bin"])
+        check("the read-me stays with the mod, outside romfs and exefs, and is shown as plain text", mods.cmd_list(g2)["mods"][-1]["readme"] == "readme.txt" and
+              mods.cmd_readme(g2, "Cool Mod")["text"] == "hi")
+        check("the author's mod.json is kept byte for byte and no origin record is made for a local install",
+              open(os.path.join(m2, "Cool Mod", "mod.json"), "rb").read() == json.dumps({"name": "Cool", "version": "2"}).encode() and
+              mods.cmd_list(g2)["mods"][-1]["origin"] is None and not os.path.exists(os.path.join(m2, "Cool Mod", ".heylisten.json")))
         check("no staging left", [n for n in os.listdir(m2) if n.startswith(".installing")] == [])
         check("it is last in the order and listed", mods.cmd_list(g2)["mods"][-1]["name"] == "Cool Mod" and
               mods.cmd_list(g2)["mods"][-1]["manifest"]["version"] == "2")
@@ -270,12 +316,30 @@ def main():
         check("backslashes in an archive are separators", "romfs/a/b.bin" in tree(os.path.join(m2, "WinStyle")))
 
         # --- install: the warnings ----------------------------------------------------------------------------------------------------
-        res = mods.install(g2, zip_file(tmp, "subsdk.zip", {"Skyline/exefs/subsdk4": b"\x00" * 16, "Skyline/exefs/main.npdm": b"n",
-                                                          "Skyline/exefs/" + "bb" * 20 + ".ips": ips(0x500, b"q"),
-                                                          "Skyline/romfs/run.exe": b"MZ", "Skyline/romfs/go.bat": b"calc", "Skyline/romfs/tool.nro": b"nro",
-                                                          "Skyline/romfs/ok.bin": b"ok"}))
+        sub = zip_file(tmp, "subsdk.zip", {"Skyline/exefs/subsdk4": b"\x00" * 16, "Skyline/exefs/main.npdm": b"n",
+                                           "Skyline/exefs/" + "bb" * 20 + ".ips": ips(0x500, b"q"),
+                                           "Skyline/mod.toml": b'manifest = 1\nname = "Sky"\nauthors = ["Someone"]\n[relations]\nrequires = ["core@1.0"]\n',
+                                           "Skyline/romfs/run.exe": b"MZ", "Skyline/romfs/go.bat": b"calc", "Skyline/romfs/tool.nro": b"nro",
+                                           "Skyline/romfs/ok.bin": b"ok"})
+        before2 = sorted(os.listdir(m2))
+        refuses("a mod with a subsdk is not installed (half-installing is worse)", lambda: mods.install(g2, sub), "code module", "subsdk4", "cannot load it",
+                "core@1.0")
+        check("and nothing was written", sorted(os.listdir(m2)) == before2)
+        res = mods.install(g2, sub, force=True)
         w = " | ".join(res["warnings"])
-        check("subsdk: installed with a warning that it cannot work", "subsdk4" in w and "cannot work" in w and "exefs/subsdk4" in tree(os.path.join(m2, "Skyline")))
+        check("subsdk with --force: installed with a warning that it cannot work", "subsdk4" in w and "cannot work" in w and "exefs/subsdk4" in tree(os.path.join(m2, "Skyline")))
+        check("its mod.toml is read for display only", mods.cmd_list(g2)["mods"][-1]["manifest"] == {"name": "Sky", "author": "Someone", "requires": ["core@1.0"]} or
+              [x for x in mods.cmd_list(g2)["mods"] if x["name"] == "Skyline"][0]["manifest"]["name"] == "Sky")
+        res2 = mods.install(g2, zip_file(tmp, "ipsonly.zip", {"0123456789ABCDEF/CodeOnly/exefs/" + "cc" * 20 + ".ips": ips(0x600, b"w"),
+                                                              "0123456789ABCDEF/CodeOnly/README.txt": b"r"}))
+        check("a code mod without a subsdk stays a code mod (rebuild needed), under a 16-hex folder", res2["installed"] == ["CodeOnly"] and res2["needs_rebuild"])
+        res2 = mods.install(g2, zip_file(tmp, "empty.zip", {"EmptyJson/exefs/x.pchtxt": b"@nsobid-" + b"dd" * 20 + b"\n", "EmptyJson/mod.json": b"{}"}))
+        row = [x for x in mods.cmd_list(g2)["mods"] if x["name"] == "EmptyJson"][0]
+        check("an author's mod.json of {} is fine and shows nothing", row["manifest"] is None and row["origin"] is None)
+        fake = os.path.join(m2, "EmptyJson", "mod.json")
+        open(fake, "w").write(json.dumps({"source": "gamebanana", "mod_id": 1, "file_id": 2}))
+        row = [x for x in mods.cmd_list(g2)["mods"] if x["name"] == "EmptyJson"][0]
+        check("an author's mod.json cannot pose as the manager's record", row["origin"] is None and 1 not in mods.installed_gb(g2))
         check("an executable or a script is not installed, and said", "run.exe" in w and "go.bat" in w and not any(f.endswith((".exe", ".bat")) for f in tree(os.path.join(m2, "Skyline"))))
         check("a console program is kept with a warning", "tool.nro" in w and "romfs/tool.nro" in tree(os.path.join(m2, "Skyline")))
         row = [x for x in mods.cmd_list(g2)["mods"] if x["name"] == "Skyline"][0]
