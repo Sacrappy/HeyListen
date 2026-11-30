@@ -159,7 +159,7 @@ static int mod_cmp(const void *a, const void *b) { return _stricmp(((const Mod *
 static int load_order_name_ok(const char *n) {
     if (!*n || n[0] == '/') return 0;
     for (const char *p = n; *p; p++) {
-        if ((unsigned char)*p < 32 || *p == '\' || *p == ':') return 0;
+        if ((unsigned char)*p < 32 || *p == '\\' || *p == ':') return 0;
         if (p[0] == '.' && p[1] == '.' && (p == n || p[-1] == '/') && (p[2] == '/' || !p[2])) return 0;
     }
     return 1;
@@ -167,7 +167,7 @@ static int load_order_name_ok(const char *n) {
 static void apply_load_order(const char *root) {
     if (nmods <= 0) return;
     char path[MAX_PATH];
-    snprintf(path, sizeof path, "%s\load_order.txt", root);
+    snprintf(path, sizeof path, "%s\\load_order.txt", root);
     FILE *f = fopen(path, "rb");
     if (!f) return;
     int *seq = (int *)malloc(sizeof(int) * (size_t)nmods);

@@ -116,6 +116,12 @@ def name_ok(n):
     return ".." not in n.split("/")
 
 
+def folded_romfs(mod_folder):
+    """The lower-cased paths of the files under a mod's romfs, with '/' (host/mods.c: lower_slash)"""
+    base = os.path.join(mod_folder, "romfs")
+    return {os.path.relpath(os.path.join(d, f), base).replace(os.sep, "/").lower() for d, _ds, fs in os.walk(base) for f in fs}
+
+
 def winner_like_the_game(root, rel):
     """host/mods.c: the mods sorted by name (case ignored), those load_order.txt names after the others in its order; the last one with the
     file wins. Off mods (-, _) are not read"""
@@ -136,7 +142,7 @@ def winner_like_the_game(root, rel):
     order = [n for n in order if n not in named] + named
     win = None
     for n in order:
-        if os.path.isfile(os.path.join(root, *n.split("/"), "romfs", *rel.split("/"))):
+        if rel.lower() in folded_romfs(os.path.join(root, *n.split("/"))):   # (the game's index folds the case; a Linux disk does not)
             win = n
     return win
 
@@ -535,6 +541,15 @@ def main():
     # --- the game reads the same list (host/mods.c) -----------------------------------------------------------------------------------------------
     c = (ROOT / "host" / "mods.c").read_text(encoding="utf-8")
     check("host/mods.c reads load_order.txt, after the name sort", "load_order.txt" in c and c.index("qsort(mods") < c.index("apply_load_order(root);"))
+    bs = chr(92)
+    check("host/mods.c keeps its backslashes (a char literal and a path written with one lost backslash does not compile)",
+          "*p == '" + bs + bs + "'" in c and '"%s' + bs + bs + 'load_order.txt"' in c and "*p == '" + bs + "'" not in c.replace("'" + bs + bs + "'", ""))
+    cs = (ROOT / "builder" / "HookshotBuilder" / "ModsWindow.cs").read_text(encoding="utf-8")
+    check("the Windows page starts the core as a file with -I -B, from an argument list, never with -m or a command string",
+          '"-I", "-B", script' in cs and '"-m"' not in cs and "ArgumentList.Add" in cs and "UseShellExecute = false" in cs)
+    check("the Windows launch page has the Mods link, not the old one", "LaunchModsClick" in (ROOT / "builder" / "HookshotBuilder" / "MainWindow.xaml").read_text(encoding="utf-8") and
+          "LaunchCodeModsClick" not in (ROOT / "builder" / "HookshotBuilder" / "MainWindow.xaml").read_text(encoding="utf-8"))
+    check("the Linux page loads the core as a file", "spec_from_file_location" in (ROOT / "builder" / "linux" / "mods_page.py").read_text(encoding="utf-8"))
     check("the file name is the manager's", mods.LOAD_ORDER_FILE == "load_order.txt")
     check("the build records what it applied", 'write_built(out, code_built)' in (ROOT / "nx2" / "make_game.py").read_text(encoding="utf-8"))
     print("mod manager core: ok")

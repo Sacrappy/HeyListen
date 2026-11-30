@@ -245,7 +245,7 @@ def read_origin(folder):
     for k in ("mod_id", "file_id", "file_date"):
         if isinstance(d.get(k), int) and not isinstance(d.get(k), bool):
             out[k] = d[k]
-    for k, cap in (("name", 100), ("version", 40), ("author", 100), ("license", 1000), ("md5", 32), ("page_url", 500)):
+    for k, cap in (("name", 100), ("version", 40), ("author", 100), ("license", 1000), ("md5", 32), ("page_url", 500), ("label", 100), ("file_name", 200)):
         if isinstance(d.get(k), str):
             out[k] = _clip(d[k], cap)
     if "page_url" in out and not out["page_url"].startswith("https://"):
@@ -1360,7 +1360,8 @@ def installed_gb(game):
     for r in inspect_mods(game)[0]:
         m = r["origin"] or {}
         if m.get("source") == "gamebanana" and m.get("mod_id"):
-            out[_int(m["mod_id"])] = {"name": r["name"], "file_id": _int(m.get("file_id")), "file_date": _int(m.get("file_date")), "enabled": r["enabled"]}
+            out[_int(m["mod_id"])] = {"name": r["name"], "file_id": _int(m.get("file_id")), "file_date": _int(m.get("file_date")), "enabled": r["enabled"],
+                                 "label": m.get("label", ""), "file_name": m.get("file_name", ""), "version": m.get("version", "")}
     return out
 
 
@@ -1493,7 +1494,7 @@ def gb_show(game, st, mod_id, fresh=False):
     have = installed_gb(game).get(mod["id"])
     mod["installed"] = have is not None
     mod["installed_file_id"] = have["file_id"] if have else 0
-    mod["update_available"] = bool(have and mod["files"] and mod["files"][0]["date"] > have["file_date"])
+    mod["update_available"] = bool(have and update_for(have, mod)["update_available"])
     mod["ok"] = True
     return mod
 
@@ -1621,7 +1622,8 @@ def gb_install(game, st, mod_id, file_id=None, variant=None, replace=False, prog
         have = installed_gb(game).get(mod["id"])
         name = have["name"] if have else _free_name(game, _suggest_name(mod["name"]), mod["id"])
         meta = {"source": "gamebanana", "mod_id": mod["id"], "file_id": f["id"], "file_date": f["date"], "name": mod["name"], "version": mod["version"],
-                "author": mod["author"], "page_url": mod["page_url"], "license": mod["license"][:1000] or "see the mod's page", "md5": f["md5"]}
+                "author": mod["author"], "page_url": mod["page_url"], "license": mod["license"][:1000] or "see the mod's page", "md5": f["md5"],
+                "label": f["label"], "file_name": f["file"]}
         res = install(game, path, name=name, replace=bool(have) or replace, enable=True, only_prefix=prefix, origin=meta)
         res.update(mod_id=mod["id"], file_id=f["id"], page_url=mod["page_url"], author=mod["author"], updated=bool(have))
         return res
@@ -1657,8 +1659,49 @@ def _clean_downloads(folder):
         pass
 
 
+def _stem(name):
+    """A file name without its extension and without version digits: 'gold_v2.zip' and 'gold_v3.zip' share 'gold_v'"""
+    base = name.rsplit(".", 1)[0].lower() if "." in name else name.lower()
+    return re.sub(r"[\d._ -]+$", "", re.sub(r"\d+", "", base)) or base
+
+
+def _same_variant(f, label, file_name):
+    """True when GameBanana's file f is the installed file's variant: the same label, else the same file-name stem"""
+    if label and f["label"].strip().lower() == label.strip().lower():
+        return True
+    return bool(file_name) and _stem(f["file"]) == _stem(file_name) and _stem(file_name) != ""
+
+
+def update_for(have, mod):
+    """Is there an update for the installed file `have` of the mod GameBanana now shows? A SIBLING variant that is merely newer is not one.
+    An update exists when the installed file is no longer among the mod's files (the author replaced it: its variant, by label or file-name
+    stem, is offered, else every current file), or when it is still there but the mod's version is not the recorded one and its own variant
+    has a newer file"""
+    files = mod["files"]
+    ok = [f for f in files if f["installable"]]
+    none = {"update_available": False, "new_file_id": 0, "new_label": "", "reason": "", "candidates": []}
+    if not files:
+        return none
+    here = [f for f in files if f["id"] == have["file_id"]]
+    label, name = have.get("label", ""), have.get("file_name", "")
+    if not here:
+        same = [f for f in ok if _same_variant(f, label, name)]
+        if not ok:
+            return none
+        pick = same or (ok if len(ok) > 1 else ok[:1])
+        return {"update_available": True, "new_file_id": pick[0]["id"] if len(pick) == 1 or same else 0, "new_label": pick[0]["label"] if len(pick) == 1 or same else "",
+                "reason": "the file you installed was replaced by its author", "candidates": [f["id"] for f in pick]}
+    if have.get("version") and mod["version"] and mod["version"] != have["version"]:
+        newer = [f for f in ok if f["id"] != have["file_id"] and f["date"] > have["file_date"] and _same_variant(f, here[0]["label"], here[0]["file"])]
+        if newer:
+            return {"update_available": True, "new_file_id": newer[0]["id"], "new_label": newer[0]["label"],
+                    "reason": "the mod is now version %s (you have %s)" % (mod["version"], have["version"]), "candidates": [f["id"] for f in newer]}
+    return none
+
+
 def gb_updates(game, st):
-    """The installed mods that came from GameBanana and whose mod now has a file newer than the installed one. One request each (cached)"""
+    """The installed mods that came from GameBanana and whose author has replaced or renewed the installed file (see update_for). One request
+    each (cached)"""
     out = []
     for mid, have in sorted(installed_gb(game).items()):
         try:
@@ -1666,10 +1709,9 @@ def gb_updates(game, st):
         except GbUnavailable as e:
             out.append({"mod_id": mid, "name": have["name"], "error": str(e)})
             continue
-        ok = [f for f in mod["files"] if f["installable"]]
-        newer = [f for f in ok if f["date"] > have["file_date"]]
-        out.append({"mod_id": mid, "name": have["name"], "installed_file_id": have["file_id"], "update_available": bool(newer),
-                    "new_file_id": newer[0]["id"] if newer else 0, "new_label": newer[0]["label"] if newer else "",
+        u = update_for(have, mod)
+        out.append({"mod_id": mid, "name": have["name"], "installed_file_id": have["file_id"], "update_available": u["update_available"],
+                    "new_file_id": u["new_file_id"], "new_label": u["new_label"], "reason": u["reason"], "candidates": u["candidates"],
                     "gone": bool(mod["trashed"] or mod["withheld"] or mod["private"])})
     return {"ok": True, "updates": out}
 

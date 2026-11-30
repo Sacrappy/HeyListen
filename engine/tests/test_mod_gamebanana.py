@@ -370,17 +370,48 @@ def run(srv):
         check("show: installed, no update (the newest file is the installed one)", d["installed"] and d["installed_file_id"] == 12 and d["update_available"] is False)
         # updates
         u = mods.gb_updates(g, st)
-        check("updates: none", u["updates"] == [{"mod_id": 101, "name": "Cool Mod", "installed_file_id": 12, "update_available": False, "new_file_id": 0,
-                                                 "new_label": "", "gone": False}])
-        f4 = srv.add_file(14, "cool_v3.zip", {"Cool Mod/romfs/UI/a.zs": b"A3"}, date=900, label="Version three")
+        check("updates: none", u["updates"][0]["update_available"] is False and u["updates"][0]["new_file_id"] == 0 and not u["updates"][0]["gone"])
+        # a sibling variant uploaded later is NOT an update (the 'gold' installed, the 'gray' newer)
+        f4 = srv.add_file(14, "cool_gray.zip", {"Cool Mod/romfs/UI/a.zs": b"GRAY"}, date=900, label="Gray variant")
         srv.mods[101]["_aFiles"].append(f4)
         clock[0] += 1000
-        u = mods.gb_updates(g, st)
-        check("updates: a newer file is offered", u["updates"][0]["update_available"] and u["updates"][0]["new_file_id"] == 14 and u["updates"][0]["new_label"] == "Version three")
+        check("updates: a newer sibling variant is not an update", mods.gb_updates(g, st)["updates"][0]["update_available"] is False)
+        check("show agrees", mods.gb_show(g, st, 101)["update_available"] is False)
+        srv.mods[101]["_sVersion"] = "3.0"
+        clock[0] += 1000
+        check("updates: the version changed but only a sibling is newer: still none", mods.gb_updates(g, st)["updates"][0]["update_available"] is False)
+        # the version changed AND the installed file's own variant (same label) has a newer file: an update
+        f5 = srv.add_file(15, "cool_new_name.zip", {"Cool Mod/romfs/UI/a.zs": b"A3"}, date=950, label="Fish &amp; Chips <b>x</b>")
+        srv.mods[101]["_aFiles"].append(f5)
+        clock[0] += 1000
+        u = mods.gb_updates(g, st)["updates"][0]
+        check("updates: version changed and its own variant is newer: offered, with the reason", u["update_available"] and u["new_file_id"] == 15 and "3.0" in u["reason"])
+        # the author replaced the installed file (it is no longer listed): its variant, by label, is offered
+        srv.mods[101]["_aFiles"] = [f1, f3, f4, f5]
+        clock[0] += 1000
+        u = mods.gb_updates(g, st)["updates"][0]
+        check("updates: the installed file was replaced: the same label is offered", u["update_available"] and u["new_file_id"] == 15 and "replaced" in u["reason"])
         check("show says so", mods.gb_show(g, st, 101)["update_available"])
-        res = mods.gb_install(g, st, 101, file_id=14)
+        res = mods.gb_install(g, st, 101, file_id=15)
         check("the update replaces the installed mod under the same folder; the old one is in .removed", res["ok"] and res["installed"] == ["Cool Mod"] and
               open(os.path.join(mp, "Cool Mod", "romfs", "UI", "a.zs"), "rb").read() == b"A3" and os.listdir(os.path.join(mp, ".removed")))
+        clock[0] += 1000
+        check("after the update: none", mods.gb_updates(g, st)["updates"][0]["update_available"] is False)
+        # a mod of three key-binding variants: the installed one is the oldest, the others are newer siblings: no update
+        ka = srv.add_file(31, "keys_a.zip", {"Keys/romfs/k.bin": b"a"}, date=100, label="Keys A")
+        kb = srv.add_file(32, "keys_b.zip", {"Keys/romfs/k.bin": b"b"}, date=200, label="Keys B")
+        kc = srv.add_file(33, "keys_c.zip", {"Keys/romfs/k.bin": b"c"}, date=300, label="Keys C")
+        srv.add_mod(102, "Keys Mod", [kc, ka, kb])
+        mods.gb_install(g, st, 102, file_id=31)
+        clock[0] += 1000
+        ups = {x["mod_id"]: x for x in mods.gb_updates(g, st)["updates"]}
+        check("updates: three variants, the oldest installed, no false update", ups[102]["update_available"] is False)
+        srv.mods[102]["_aFiles"] = [kb, kc]
+        clock[0] += 1000
+        ups = {x["mod_id"]: x for x in mods.gb_updates(g, st)["updates"]}
+        check("updates: its file was withdrawn: every current file is offered, none chosen for the player", ups[102]["update_available"] and ups[102]["new_file_id"] == 0 and
+              ups[102]["candidates"] == [33, 32])
+        mods.cmd_remove(g, "Keys Mod")
         srv.mods[101]["_bIsTrashed"] = True
         clock[0] += 1000
         check("updates: a mod GameBanana took down is said", mods.gb_updates(g, st)["updates"][0]["gone"])
@@ -519,7 +550,7 @@ def run(srv):
         out = subprocess.run(base[:-1] + ["gb", "list", "--search", "Cool"] + opts, capture_output=True, text=True, env=env)
         check("gb list through the command line (%s)" % out.stderr[-200:], out.returncode == 0 and json.loads(out.stdout)["mods"][0]["name"] == "Cool Mod")
         out = subprocess.run(base[:-1] + ["gb", "show", "101"] + opts, capture_output=True, text=True, env=env)
-        check("gb show", out.returncode == 0 and json.loads(out.stdout)["files"][0]["id"] == 14)
+        check("gb show", out.returncode == 0 and json.loads(out.stdout)["files"][0]["id"] == 15)
         out = subprocess.run(base[:-1] + ["gb", "install", "101"] + opts, capture_output=True, text=True, env=env)
         check("gb install with several files and no --file: the list, exit 0", out.returncode == 0 and json.loads(out.stdout)["choose_file"])
         out = subprocess.run(base[:-1] + ["gb", "updates"] + opts, capture_output=True, text=True, env=env)
