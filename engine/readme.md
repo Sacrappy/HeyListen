@@ -531,6 +531,11 @@ You need:
   from the command line, set them before you run `make_game.py`:
   - `tools\cpm`: the Vulkan headers and FFmpeg. Set `RX_CPM` to this folder. Without it the build leaves out
     `hookshot_vk.dll`, the Vulkan renderer, and says nothing.
+    The AV1 movies are decoded by dav1d when the FFmpeg folder has `lib\libdav1d.a` (the build prefers such a folder) and by
+    Media Foundation's AV1 extension otherwise (`HOS_AV1_MF=1` forces Media Foundation, for a comparison). Such a folder is made by
+    `python -I scripts/build_ffmpeg_win.py --dav1d <dav1d 1.5 source> --ffmpeg <FFmpeg 9.0 source> --out <new folder> --git <Git for
+    Windows> --mingw <llvm-mingw>` with llvm-mingw and Git's sh, no MSVC; with NASM and meson on the PATH, dav1d's assembly is
+    worth adding (see the script's header): without it dav1d runs its C code, which is slower.
   - `tools\wgpu-native`: set `WGPU_NATIVE` to this folder.
   - `tools\third_party`: the prebuilt files a clone lacks (`a64emit`, `lld-link`, `zbic` and SDL2). Copy its `.dll`,
     `.exe`, `.lib` and `.sha1` files to the same places under `third_party\`.
@@ -832,7 +837,7 @@ Hookshot exists thanks to the work of many people:
 
 Hookshot is free software under the [GNU General Public License, version 3 or later](LICENSE) (GPL-3.0-or-later).
 It includes code from Eden, suyu and Orchid, which are under the GPL too. Third-party parts under other licenses that
-work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, Dear ImGui, zstd, the Libertinus fonts, zbic and the
+work with the GPL (Sirit, the Vulkan Memory Allocator, SDL, Opus, FFmpeg, dav1d (BSD-2-Clause), Dear ImGui, zstd, the Libertinus fonts, zbic and the
 a64-kit tools) keep their own notices in their folders.
 
 Hookshot is an unofficial fan project, not affiliated with or endorsed by Nintendo. The Legend of Zelda and Ocarina of

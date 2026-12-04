@@ -7,6 +7,8 @@ HeyListen is licensed GPL-3.0-or-later (see `LICENSE`). It incorporates the foll
 | Hookshot (NotRexed/Hookshot), the engine HeyListen forks; itself a fork of mkw-recomp | `engine/` (imported with history via `git subtree`) | GPL-3.0-or-later | `engine/LICENSE` |
 | a64-kit (Rexcomp's AArch64 kit, TOTKPort), vendored unmodified | `engine/third_party/a64-kit/` | includes suyu's translator, GPL-2.0-or-later | `NOTICE.TOTKPort.md`, `PROVENANCE.md`, `lift/suyu/` license texts |
 | libopus (Xiph.Org) | `engine/third_party/opus/` | BSD-3-Clause | `COPYING` |
+| dav1d (VideoLAN), the AV1 decoder inside the static FFmpeg of the Windows build (and the Linux AppImage's); only its licence text is in the repository | `engine/third_party/dav1d/` | BSD-2-Clause | `COPYING`, `PROVENANCE.md` |
+| FFmpeg (libavcodec, libswscale, libswresample, libavutil), statically linked, built without GPL parts (the video decoders of the movies) | the cpm folder (`tools/cpm/ffmpeg`), not in the repository | LGPL-2.1-or-later | `licenses/FFmpeg-COPYING.LGPLv2.1` and `licenses/FFmpeg-LICENSE.md` in that folder |
 | ZBIC / zstd (Atmosphere-NX single-file zstd) for unpacking only | `engine/third_party/zbic/` | see `LICENSE` there | `PROVENANCE.md` |
 | SDL2 | `engine/third_party/sdl2/` | zlib | `LICENSE.txt` |
 | Kenney Input Prompts 1.5 (kenney.nl), the Xbox, PlayStation and Steam Deck button fonts the builder draws the Button prompts from | `engine/third_party/kenney_input/` | CC0 | `License.txt`, `PROVENANCE.md` |

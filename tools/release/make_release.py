@@ -236,6 +236,9 @@ def main():
     check_prompt_packages(package, previous)
     for f in ("THIRD_PARTY_NOTICES.md",):
         shutil.copyfile(os.path.join(ROOT, f), os.path.join(package, f))
+    #    (dav1d, BSD-2-Clause, inside the static FFmpeg of the movies: its licence text ships, as FFmpeg's LGPL text does in the cpm folder)
+    os.makedirs(os.path.join(package, "licenses"), exist_ok=True)
+    shutil.copyfile(os.path.join(ENGINE, "third_party", "dav1d", "COPYING"), os.path.join(package, "licenses", "dav1d-COPYING"))
 
     # 5. the parts and heylisten-setup.txt
     staging = os.path.join(work, "parts")
