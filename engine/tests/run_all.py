@@ -178,6 +178,7 @@ ARGS = {
     "tests/test_input_options.py": ["--cc", "gcc", "--cxx", "g++"],
     "tests/test_movie_frame_count.py": ["--cc", "gcc"],
     "tests/test_high_fps_fixes.py": ["--cc", "gcc"],
+    "tests/test_cloth_gate.py": ["--cc", "gcc"],
     "tests/test_frame_whole.py": ["--cc", "gcc"],
     "tests/test_web_floor_steps.py": ["--cc", "gcc"],
     "tests/test_scarecrow_timing.py": ["--cc", "gcc"],

@@ -306,6 +306,7 @@ void Stages::overlap_graph(GuestAddr s_at) {
 void Stages::register_workers(GuestThread as, GuestAddr set, uint64_t send) {
     if (g_detached.load(std::memory_order_relaxed)) join_detached(as, "registration");
     stats_.registrations.fetch_add(1, std::memory_order_relaxed);
+    runtime_.job_mark(set, ld(&at<guest::WorkerSet>(set)->scheduler), 0, 9);   // (LAG1: the job trace's stage events)
     if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG") || std::getenv("HL_PHASE_WSET")) {
         if (const GuestAddr sch = ld(&at<guest::WorkerSet>(set)->scheduler)) overlap_graph(sch);
     }
@@ -347,6 +348,7 @@ void Stages::register_module(GuestThread as, GuestAddr set, GuestAddr g_at) {
     stats_.mod_registrations.fetch_add(1, std::memory_order_relaxed);
     guest::WorkerSet* w = at<guest::WorkerSet>(set);
     guest::Group* g = at<guest::Group>(g_at);
+    runtime_.job_mark(set, g_at, 0, 10);
     // (0x800711d8) a graph that is made and has no job: no stage
     if ((ld(&g->flags) & 1) && !ld(&g->jobs)) {
         st(&w->scheduler, (GuestAddr)0);
@@ -518,6 +520,7 @@ void Stages::wait(GuestThread as, GuestAddr set, bool module) {
         return;
     }
     (module ? stats_.mod_waits : stats_.waits).fetch_add(1, std::memory_order_relaxed);
+    runtime_.job_mark(set, ld(&w->scheduler), 0, 11);
     const uint32_t c = core(as);
     if (ld(&w->flags) & kOwnerTakesPart) {
         // (0x806afdf8) the workers of the owner's core told not to run, the own context put on the owner's core, and the
@@ -538,6 +541,7 @@ void Stages::wait(GuestThread as, GuestAddr set, bool module) {
         if (!((ld(&w->registered_mask) >> (i & 31)) & 1)) continue;
         await_done(as, set, worker_at(set, i), c);
     }
+    runtime_.job_mark(set, ld(&w->scheduler), 0, 12);
     if (options_.check) check_stage_end(set, false, lane_byte(as, set));
 }
 
