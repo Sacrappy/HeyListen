@@ -8,7 +8,7 @@
 // with its size and shifts it: GCN has no 64-bit add or compare and a slow 64-bit shift, and every GPU pays the extra instructions before the
 // table load that depends on them. Each window starts on a multiple of its own power-of-two size of at least 4 GB, so an address's high word
 // alone says whether it is in one, (hi & mask) == base_hi, and its entry is ((hi + delta) << 20) | (lo >> 12): the same entry and the same
-// byte in the page as before for every address (tests/guest_page_fast32_test.cpp checks it against the 64-bit form).
+// byte in the page as before for every address (gpu/vk/tests/guest_page_fast32_test.cpp checks it against the 64-bit form).
 #include <cstdint>
 #include <cstdlib>
 
@@ -54,7 +54,9 @@ constexpr Fast32Lookup fast32_lookup(uint32_t lo, uint32_t hi) {
 }
 
 // RX_VK_GP_FAST32: off unless 1. The translation reads it, and so does the program cache's stamp (vk_shader.cpp disk_stamp): the lookup is
-// in the shaders' code
+// in the shaders' code. Streak check (LSDRAW L5): a build with it on once showed golden streaks on an NPC and the ground in one Market frame;
+// DRAW_CHECK cannot see GPU output, so 3 interleaved pairs of 100 s on the Market save (a picture every 300 frames, about 30 a run) were
+// checked, on and off (contact sheets of 4 of the 6 runs looked at, a gold-pixel count on all): no streaks in either arm. It is not shown to cause them
 inline bool gp_fast32_on() {
     static const bool on = getenv("RX_VK_GP_FAST32") && atoi(getenv("RX_VK_GP_FAST32")) != 0;   // (off by default: GPU time did not move on the RTX 3050, 12.24 -> 12.20 ms Market)
     return on;
