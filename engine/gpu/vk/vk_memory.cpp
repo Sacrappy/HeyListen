@@ -6258,9 +6258,42 @@ void memory_cpu_reads(uint64_t guest, uint64_t size) {
     std::lock_guard lk(nvn_pools_mu);
     nvn_pools_eager(guest, guest + size, false);
 }
+// (RX_VK_CPUW_STATS=1, Longshot 54877b1a4's question: what the sorted cpu_words cost here. Time, calls and words of memory_cpu_owned and of
+// cut_cpu_words, logged every 2000 frames' worth of calls)
+struct CpuwStats {
+    std::atomic<int64_t> own_ns{0}, own_n{0}, own_words{0}, cut_ns{0}, cut_n{0}, cut_runs{0}, merge_ns{0}, merge_n{0}, merge_words{0};
+};
+CpuwStats cpuw_st;
+bool cpuw_stats_on() {
+    static const bool on = getenv("RX_VK_CPUW_STATS") != nullptr;
+    return on;
+}
+void cpuw_stats_log() {
+    static std::atomic<int64_t> last{0};
+    const int64_t n = cpuw_st.own_n.load(std::memory_order_relaxed);
+    if (n - last.load(std::memory_order_relaxed) < 100000) return;
+    last.store(n, std::memory_order_relaxed);
+    logf("vk: cpu words: memory_cpu_owned %lld calls %.1f ms (%lld words); cut_cpu_words %lld calls %.1f ms (%lld runs); merges %lld %.1f ms (%lld words) (frame %llu)",
+         (long long)n, cpuw_st.own_ns.load() / 1e6, (long long)cpuw_st.own_words.load(), (long long)cpuw_st.cut_n.load(), cpuw_st.cut_ns.load() / 1e6,
+         (long long)cpuw_st.cut_runs.load(), (long long)cpuw_st.merge_n.load(), cpuw_st.merge_ns.load() / 1e6, (long long)cpuw_st.merge_words.load(),
+         (unsigned long long)texture_frame_no());
+}
 void memory_cpu_owned(uint64_t guest, uint64_t size) {
     static const bool off = getenv("RX_VK_WB_REPORTS") != nullptr;
     if (off || !guest) return;
+    struct Timed {
+        std::chrono::steady_clock::time_point t0;
+        uint64_t size;
+        bool on = cpuw_stats_on();
+        Timed(uint64_t sz) : size(sz) { if (on) t0 = std::chrono::steady_clock::now(); }
+        ~Timed() {
+            if (!on) return;
+            cpuw_st.own_ns.fetch_add((int64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count(), std::memory_order_relaxed);
+            cpuw_st.own_words.fetch_add((int64_t)((size + 7) / 8), std::memory_order_relaxed);
+            cpuw_st.own_n.fetch_add(1, std::memory_order_relaxed);
+            cpuw_stats_log();
+        }
+    } timed(size);
     std::lock_guard lk(cpu_words_mu);
     if (cpu_words.size() + cpu_words_recent.size() + cpu_words_new.size() > 65536) {   // (as before: forgotten when it gets this big)
         cpu_words_merge();   // (which leaves cpu_words_new empty)
@@ -6276,6 +6309,12 @@ void memory_cpu_owned(uint64_t guest, uint64_t size) {
 namespace {
 // (a write-back's runs with the replay's own words cut out of them: runs of p, offsets in the pool)
 void cut_cpu_words(const Pool& p, std::vector<VkBufferCopy>& runs) {
+    const bool stats = cpuw_stats_on();
+    const auto t0 = stats ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+    struct End {
+        bool on; std::chrono::steady_clock::time_point t0; size_t n;
+        ~End() { if (on) cpuw_st.cut_ns.fetch_add((int64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count(), std::memory_order_relaxed), cpuw_st.cut_n.fetch_add(1, std::memory_order_relaxed), cpuw_st.cut_runs.fetch_add((int64_t)n, std::memory_order_relaxed); }
+    } end_{stats, t0, runs.size()};
     std::lock_guard lk(cpu_words_mu);
     cpu_words_merge();
     if (cpu_words.empty() && cpu_words_recent.empty()) return;
