@@ -4216,6 +4216,30 @@ void build_descriptors(const NvnState& s, const Program& p) {
     }
     size_t tslot = 0;
     const uint64_t dgen_now = slots ? texture_destroy_generation() : 0;
+    // (RX_VK_DESC_PREFETCH=1: on, default OFF: measured no lower on Market, 3 pairs; the idea is SavageWindRecomp's cpuopts bit 64, MIT, merge 8b473e85: tell the cache what the build is
+    // about to read, all at once, so its loads wait together instead of one after the other.) The thread's memo entries of the
+    // uniform buffers the program reads and the first texture slots of this program (a handle's ways), asked for ahead. Hints only:
+    // a wrong guess costs a line, never a result
+    static const bool prefetch_on = getenv("RX_VK_DESC_PREFETCH") && !env_value_off(getenv("RX_VK_DESC_PREFETCH"));
+    if (prefetch_on) {
+        UboMemoSlots& memo_slots = ubo_memo_slots();
+        for (const Stage& st : p.stages) {
+            const int ms = std::clamp(st.nvn_stage, 0, kNvnStages - 1);
+            for (const auto& d : st.info.constant_buffer_descriptors)
+                for (uint32_t k = 0; k < d.count; k++) {
+                    const uint32_t ix = d.index + k;
+                    if (ix >= 3 && ix < 3 + 16) {
+                        const char* e = (const char*)&memo_slots[ms][ix - 3];
+                        __builtin_prefetch(e), __builtin_prefetch(e + 64);
+                    }
+                }
+        }
+        if (slots) {
+            const char* b = (const char*)slots;
+            const size_t bytes = std::min<size_t>(ntex, 6) * kTexWays * sizeof(TexSlot);
+            for (size_t o = 0; o < bytes; o += 64) __builtin_prefetch(b + o);
+        }
+    }
     FINE_N(FC_DESCS, (int64_t)(nbuf + nimg + nview));
     uint32_t binding = 0;
     auto write = [&](VkDescriptorType type, uint32_t count) {
