@@ -309,12 +309,19 @@ static DWORD WINAPI decode_ahead(LPVOID arg);
 static void dec_init(Ctx *c, enum AVCodecID id, const char *what) { dec_init_sized(c, id, what, 0, 0); }
 static void dec_init_sized(Ctx *c, enum AVCodecID id, const char *what, int w, int h) {
     const AVCodec *codec = NULL;
-#ifndef _WIN32   /* (linux) FFmpeg's own AV1 decoder needs a hardware context, and there is no Media Foundation to fall
-                    back on: dav1d, else libaom, by name */
-    if (id == AV_CODEC_ID_AV1) codec = avcodec_find_decoder_by_name("libdav1d");
-    if (!codec && id == AV_CODEC_ID_AV1) codec = avcodec_find_decoder_by_name("libaom-av1");
+    /* (HOS_AV1_MF=1, windows) Media Foundation's AV1 decoder (mf_av1.c) even when this FFmpeg has dav1d: the way it decoded before
+       it had (for comparing the two, and for a PC where dav1d is the slower: the Media Foundation one may be on the GPU) */
+    int av1_mf = 0;
+#ifdef _WIN32
+    av1_mf = id == AV_CODEC_ID_AV1 && getenv("HOS_AV1_MF") && atoi(getenv("HOS_AV1_MF")) != 0;
 #endif
-    if (!codec) codec = avcodec_find_decoder(id);
+    /* (linux) FFmpeg's own AV1 decoder needs a hardware context, and there is no Media Foundation to fall back on; (windows,
+       the cpm FFmpeg built with dav1d: engine/scripts/build_ffmpeg_win.py) dav1d decodes in software on every PC, with no
+       AV1 Video Extension and no GPU decoder: dav1d, else libaom, by name. The FFmpeg of the older cpm folders has neither, and
+       Media Foundation takes over below, as it did */
+    if (id == AV_CODEC_ID_AV1 && !av1_mf) codec = avcodec_find_decoder_by_name("libdav1d");
+    if (!codec && id == AV_CODEC_ID_AV1 && !av1_mf) codec = avcodec_find_decoder_by_name("libaom-av1");
+    if (!codec && !av1_mf) codec = avcodec_find_decoder(id);
     Dec *d = (Dec *)calloc(1, sizeof *d);
     InitializeSRWLock(&d->lock);
     if (codec) {
@@ -347,8 +354,9 @@ static void dec_init_sized(Ctx *c, enum AVCodecID id, const char *what, int w, i
     set_host(ARG(0), DEC_MAGIC, d);
     static int logged;
     if (logged++ < 4)
-        hos_log("video: %s decoder %s (%dx%d)%s", what, d->ctx ? "ready" : d->mf ? "ready on Media Foundation" :
-                "not available in this FFmpeg", w, h, d->worker ? ", decoding ahead on its own thread" : "");
+        hos_log("video: %s decoder %s%s%s (%dx%d)%s", what, d->ctx ? "ready" : d->mf ? "ready on Media Foundation" :
+                "not available in this FFmpeg", d->ctx ? ": " : "", d->ctx ? d->ctx->codec->name : "", w, h,
+                d->worker ? ", decoding ahead on its own thread" : "");
     RET(0);
 }
 static void picture_free(Picture *p) {

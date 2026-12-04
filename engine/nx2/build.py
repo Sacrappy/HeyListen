@@ -489,9 +489,12 @@ class MemoryGate:
 GATE = None   # (main's MemoryGate; None: compiles start as the jobs allow)
 
 
-FFMPEG = next((os.path.join(d, n) for d in [os.path.join(r, "ffmpeg") for r in cpm_dirs()] if os.path.isdir(d)
-               for n in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, n, "lib"))
-               and "linux" not in n.lower()), None)   # (hookshot: a cache with both systems' builds, cross-building)
+def ffmpeg_dav1d(folder):
+    """A cpm FFmpeg folder built with dav1d (engine/scripts/build_ffmpeg_win.py: lib/libdav1d.a beside libavcodec.a)"""
+    return os.path.exists(os.path.join(folder, "lib", "libdav1d.a"))
+FFMPEG = min((os.path.join(d, n) for d in [os.path.join(r, "ffmpeg") for r in cpm_dirs()] if os.path.isdir(d)
+              for n in sorted(os.listdir(d)) if os.path.isdir(os.path.join(d, n, "lib"))
+              and "linux" not in n.lower()), key=lambda p: not ffmpeg_dav1d(p), default=None)   # (hookshot: a cache with both systems' builds, cross-building; a build with dav1d first (AV1 movies without Media Foundation), else the first as before: min keeps the first of equal keys)
 FFMPEG_LIBS = ("avcodec", "swscale", "swresample", "avutil")
 
 
@@ -517,6 +520,16 @@ if LINUX:
     FFMPEG = None
 
 
+def ffmpeg_win_libs():
+    """(windows) The static FFmpeg libraries to link, in link order: the MSVC build's avcodec.lib..., or a build made with
+    llvm-mingw (engine/scripts/build_ffmpeg_win.py): libavcodec.a... then libdav1d.a, which libavcodec asks for"""
+    out = []
+    for l in FFMPEG_LIBS:
+        a = os.path.join(FFMPEG, "lib", "lib%s.a" % l)
+        out.append(a if os.path.exists(a) else os.path.join(FFMPEG, "lib", l + ".lib"))
+    if ffmpeg_dav1d(FFMPEG):
+        out.append(os.path.join(FFMPEG, "lib", "libdav1d.a"))
+    return out
 def ffmpeg_version_key():
     """The FFmpeg headers this build compiles against, so a host object from another major version is not reused.
     Codec numbers and struct layouts differ between them."""
@@ -1146,8 +1159,7 @@ def main():
                            [win_manifest.write(os.path.join(out, "hookshot_manifest.res"))] +   # (UTF-8 paths: nx2/win_manifest.py)
                            ([toolchain.link_opt("/subsystem:windows"), toolchain.link_opt("/entry:mainCRTStartup")] if os.environ.get("RX_RELEASE") == "1" else []) +   # (no console window)
                            ([os.path.join(WGPU, "lib", "wgpu_native.dll.lib")] if wgpu else []) +
-                           ([os.path.join(FFMPEG, "lib", l + ".lib") for l in ("avcodec", "swscale", "swresample", "avutil")] +
-                            ["-lbcrypt", "-lmfplat", "-lmfuuid", "-lstrmiids", "-lole32"] if FFMPEG else []) +
+                           (ffmpeg_win_libs() + ["-lbcrypt", "-lmfplat", "-lmfuuid", "-lstrmiids", "-lole32"] if FFMPEG else []) +
                            (["-lc++", "-lunwind"] if toolchain.mingw() else []),   # (llvm-mingw: the C++ parts' runtime, linked in; MSVC's comes by itself)
                            capture_output=True, text=True)
         undefined = sorted({l.strip() for l in (r.stdout + r.stderr).splitlines() if "undefined symbol" in l})
