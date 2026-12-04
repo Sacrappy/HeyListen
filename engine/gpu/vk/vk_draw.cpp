@@ -148,7 +148,7 @@ enum FineC { FC_DRAWS, FC_BUILDS, FC_DESCS, FC_WRITES, FC_BANK_CALLS, FC_BANK_GE
              FC_BANK_NEW, FC_BANK_NEW_BYTES, FC_C1_CALLS, FC_UBO_CALLS, FC_UBO_OVERLAY, FC_UBO_STREAM, FC_PUSH_FULL, FC_PUSH_DELTA,
              FC_PUSH_NONE, FC_PUSH_WRITES, FC_PUSH_DESCS, FC_BIND_PIPE, FC_DYN_FAST, FC_DYN_FULL, FC_DYN_CALLS, FC_VBIND, FC_IBIND,
              FC_PUSHC, FC_PIPE_FAST, FC_PIPE_MAP, FC_POOL_SETS, FC_POOL_DESCS, FC_SSBO_DESCS, FC_TEX_HIT, FC_TEX_MISS,
-             FC_MISS_NEW, FC_MISS_HANDLE, FC_MISS_VERSION, FC_MISS_SAMPV, FC_MISS_DGEN, FC_FRONT_HIT, FC_COUNT };
+             FC_MISS_NEW, FC_MISS_HANDLE, FC_MISS_VERSION, FC_MISS_SAMPV, FC_MISS_DGEN, FC_FRONT_HIT, FC_PUSHC_SAME, FC_COUNT };
 const char* const kFineC[] = {"draws", "descriptor builds", "descriptors", "descriptor writes", "bank calls",
                                       "bank kept by its stage's generation", "bank fills", "bank bytes filled", "bank refills equal",
                                       "bank copies into the stream", "bank bytes copied", "c1 calls", "user uniform buffer calls",
@@ -161,7 +161,7 @@ const char* const kFineC[] = {"draws", "descriptor builds", "descriptors", "desc
                                       "texture slots kept (a handle's view, tex and sampler)", "texture slots resolved again",
                                       "of them the slot new or invalidated", "of them another handle in the slot", "of them the texture's registration anew",
                                       "of them the sampler's registration anew", "of them a texture destroyed since",
-                                      "program picks answered from the kept answers (DRAW1)"};
+                                      "program picks answered from the kept answers (DRAW1)", "push constants left out (the same bytes already set, RX_VK_PUSHC_DEDUP)"};
 static_assert(std::size(kFineT) == FT_COUNT && std::size(kFineC) == FC_COUNT, "every section and count is named");
 const bool g_fine = getenv("RX_VK_PROF_FINE") != nullptr;
 // (stream PIPE1) the dry pass's marks of a draw's or clear's targets (dry_mark_written, the replay thread only): how many, ns resolving the
@@ -2292,6 +2292,11 @@ struct PipeFast {
     uint32_t samples = 0, depth = 0, blend_en = 0, chmask = 0, poly = 0, clamp = 0, a2c = 0;
     uint32_t formats[8]{}, vattr[16]{}, div[16]{};
     uint64_t blend[8]{};
+    // (RX_VK_PIPE_EDS, Longshot d63291898) what pipeline_key_from reads of the vertex input: the attributes the vertex stage loads (a mask),
+    // each as the key mixes it, and every divisor. A mesh or fallback program has no vertex input in its key (novin)
+    uint16_t vmask = 0;
+    bool novin = false;
+    uint64_t veff[16]{};
 };
 // (stream DRAW1, RX_VK_DRAW_PIPEFAST=1, off by default: the last 16 pipelines, not the last two) The test is an exact equality of everything baked into the
 // pipeline (pipe_same), so an entry is as good as it was when it was made, however old. Half of a frame's draws went by the thread's
@@ -2302,6 +2307,64 @@ thread_local uint32_t pipe_fast_next = 0;
 bool pipe_fast_wide() {
     static const bool on = env_on("RX_VK_DRAW_PIPEFAST");   // (off by default: the fast hits did not rise)
     return on;
+}
+
+// (RX_VK_PIPE_EDS, Longshot d63291898 by siantm: "EDS3-aware L1 graphics pipeline cache", rewritten for this tree; default on, =0 the pair as before,
+// =check each hit is also looked up by the key and compared) The fast ring (16 entries) compares only what pipeline_key_from mixes: with
+// extended dynamic state 3 the blend, write mask, polygon mode, depth clamp and alpha-to-coverage are not in the key, so a draw that differs
+// from the one before in those alone is still the same pipeline (pipe_same compared them all and missed); of the vertex input only the
+// attributes the vertex stage loads and the divisors. Equal inputs are an equal key, so the entry is the one the map would answer
+int pipe_eds_mode() {
+    static const int m = [] {
+        const char* e = getenv("RX_VK_PIPE_EDS");
+        if (!e) return 1;
+        if (!strcmp(e, "check")) return 2;
+        return env_value_off(e) ? 0 : 1;
+    }();
+    return m;
+}
+std::atomic<int64_t> st_pipe_eds_check{0}, st_pipe_eds_bad{0};
+inline uint64_t pipe_veff(const NvnState& s, int i) {
+    return (uint64_t)s.vattr[i] << 8 | (uint64_t)(i < s.nvattr);
+}
+// (the L1: 256 sets of 2, by the program object, its variant, the topology class, the samples, the target count and depth format: a draw looks at two
+// entries, not at the last sixteen pipelines in turn, so a frame of more pipelines than that still hits)
+constexpr int kPipeL1Sets = 256;
+thread_local PipeFast pipe_l1[kPipeL1Sets][2];
+thread_local uint8_t pipe_l1_victim[kPipeL1Sets];
+inline uint32_t pipe_l1_set(const Program& p, int topo_c, uint32_t samples, int n, uint32_t depth) {
+    uint64_t h = (uint64_t)(uintptr_t)&p * 0x9e3779b97f4a7c15ull;
+    h ^= (p.variant + 0x7f4a7c15ull) * 0xbf58476d1ce4e5b9ull;
+    h ^= (uint64_t)topo_c << 3 ^ (uint64_t)samples << 7 ^ (uint64_t)n << 11 ^ (uint64_t)depth << 17;
+    h ^= h >> 29;
+    return (uint32_t)(h * 0x94d049bb133111ebull >> 40) & (kPipeL1Sets - 1);
+}
+inline bool pipe_same_eds(const PipeFast& f, const Program& p, const NvnState& s, const Targets& at, int topo_c) {
+    if (f.prog != (uint64_t)(uintptr_t)&p || f.variant != p.variant || f.topo != topo_c || f.samples != (uint32_t)at.samples ||
+        f.n != at.n || f.depth != (uint32_t)at.depth_format)
+        return false;
+    for (int i = 0; i < at.n && i < 8; i++)
+        if (f.formats[i] != (uint32_t)at.color_format[i]) return false;
+    if (!f.novin) {
+        for (uint32_t m = f.vmask; m; m &= m - 1) {
+            const int i = __builtin_ctz(m);
+            if (f.veff[i] != pipe_veff(s, i)) return false;
+        }
+        for (int i = 0; i < 16; i++)
+            if (f.div[i] != s.vstream[i].divisor) return false;
+    }
+    if (!dev.eds3_blend) {
+        if (f.blend_en != (uint32_t)s.color.blend_en || f.chmask != s.chmask.mask) return false;
+        for (int i = 0; i < 8; i++) {
+            uint64_t b;
+            std::memcpy(&b, &s.blend[i], 8);
+            if (f.blend[i] != b) return false;
+        }
+    }
+    if (!dev.eds3_polygon && f.poly != (uint32_t)s.poly.mode) return false;
+    if (!dev.eds3_clamp && f.clamp != (s.depth_clamp ? 1u : 0u)) return false;
+    if (!dev.eds3_a2c && f.a2c != (s.ms.a2c ? 1u : 0u)) return false;
+    return true;
 }
 
 /// (hookshot) the stage a graphics pipeline's vertex input comes from (a fallback program's first stage is a compute one)
@@ -2457,6 +2520,26 @@ PipeEntry* graphics_pipeline(const Program& p, const NvnState& s, const Targets&
     // the key: what is baked into it (the rest is dynamic state)
     // (hookshot: and which variant: p.key is the same for all the variants of a program by its textures' types, and a draw of
     // one ran another's shaders under its own descriptors)
+    const int eds_mode = pipe_eds_mode();
+    if (eds_mode) {   // (RX_VK_PIPE_EDS: the ring looked through before the arrays below are filled)
+        const int topo_e = topology_class(topo);
+        const uint32_t l1set = pipe_l1_set(p, topo_e, (uint32_t)at.samples, at.n, (uint32_t)at.depth_format);
+        for (int fi = 0; fi < 2; fi++)
+            if (const PipeFast& f = pipe_l1[l1set][fi]; f.on && f.pe && pipe_same_eds(f, p, s, at, topo_e)) {
+                if (eds_mode == 2) {   // (check: the draw's own key is the entry's)
+                    const uint64_t k = pipeline_key(p, s, at, topo);
+                    const int64_t nchk = st_pipe_eds_check.fetch_add(1, std::memory_order_relaxed) + 1;
+                    if (!(nchk & 0xFFFFF))
+                        logf("vk: PIPE_EDS check: %lld fast hits compared, %lld differing", (long long)nchk, (long long)st_pipe_eds_bad.load());
+                    if (k != f.key && st_pipe_eds_bad.fetch_add(1, std::memory_order_relaxed) < 8)
+                        logf("vk: PIPE_EDS check: a fast hit's key %016llx, the draw's %016llx (program %016llx)", (unsigned long long)f.key,
+                             (unsigned long long)k, (unsigned long long)p.key);
+                }
+                FINE_N(FC_PIPE_FAST, 1);
+                zone_note_state(f.key);
+                return f.pe;
+            }
+    }
     uint32_t formats[8]{};
     uint32_t vattr[16]{}, divs[16]{};
     uint64_t blend[8]{};
@@ -2467,7 +2550,7 @@ PipeEntry* graphics_pipeline(const Program& p, const NvnState& s, const Targets&
     const uint32_t blend_en = (uint32_t)s.color.blend_en, chmask = s.chmask.mask, poly = (uint32_t)s.poly.mode;
     const uint32_t clamp = s.depth_clamp ? 1u : 0u, a2c = s.ms.a2c ? 1u : 0u;
     const int pipe_fast_n = pipe_fast_wide() ? kPipeFast : 2;
-    for (int fi = 0; fi < pipe_fast_n; fi++)
+    for (int fi = 0; fi < (eds_mode ? 0 : pipe_fast_n); fi++)
         if (const PipeFast& f = pipe_fast[fi]; f.on && f.pe &&
             pipe_same((uint64_t)(uintptr_t)&p, p.variant, topo_c, (uint32_t)at.samples, at.n, (uint32_t)at.depth_format,
                       formats, s.nvattr, vattr, divs, blend_en, blend, chmask, poly, clamp, a2c, f.prog, f.variant, f.topo,
@@ -2481,7 +2564,13 @@ PipeEntry* graphics_pipeline(const Program& p, const NvnState& s, const Targets&
         if (!e) return e;
         zone_note_state(pkey);   // (every slow-path lookup notes the pipeline's key: the set lookup, once a key per map)
         PipeFast* slot = &pipe_fast[0];
-        if (pipe_fast_n > 2) {   // (the entry of this pipeline's older state, else the next in turn)
+        if (eds_mode) {   // (the L1 set of this draw's program and shape: the way that holds this pipeline, else the other one in turn)
+            PipeFast* set = pipe_l1[pipe_l1_set(p, topo_c, (uint32_t)at.samples, at.n, (uint32_t)at.depth_format)];
+            const uint32_t si = (uint32_t)(set - &pipe_l1[0][0]) / 2;
+            int w = set[0].on && set[0].pe == e ? 0 : set[1].on && set[1].pe == e ? 1 : -1;
+            if (w < 0) w = pipe_l1_victim[si] & 1, pipe_l1_victim[si] ^= 1;
+            slot = &set[w];
+        } else if (pipe_fast_n > 2) {   // (the entry of this pipeline's older state, else the next in turn)
             for (int fi = 0; fi < pipe_fast_n; fi++)
                 if (pipe_fast[fi].on && pipe_fast[fi].pe == e) {
                     pipe_fast_next = (uint32_t)fi;
@@ -2499,6 +2588,12 @@ PipeEntry* graphics_pipeline(const Program& p, const NvnState& s, const Targets&
         std::memcpy(f.vattr, vattr, sizeof vattr);
         std::memcpy(f.div, divs, sizeof divs);
         std::memcpy(f.blend, blend, sizeof blend);
+        f.novin = p.mesh || p.fallback;
+        f.vmask = 0;
+        if (!f.novin)
+            if (const Shader::Info* vi = vertex_info(p))
+                for (int i = 0; i < 16; i++)
+                    if (vi->loads.Generic(i)) f.vmask |= (uint16_t)(1u << i), f.veff[i] = pipe_veff(s, i);
         return e;
     };
     // (Hookshot 65e2cb91 / 8b1e96ad: a pipeline belongs to the program object it was built from.) The key names a program by its
@@ -4946,6 +5041,11 @@ uint32_t checkpoint_seq() {
     }
     return next++;
 }
+// (RX_VK_CHECKPOINT_EVERY=<n>, default 8, 1 every draw as before; a fault's report lists the n + 8 entries after the marker the GPU reached)
+int checkpoint_every() {
+    static const int every = [] { const char* e = getenv("RX_VK_CHECKPOINT_EVERY"); return e ? std::clamp(atoi(e), 1, 64) : 8; }();
+    return every;
+}
 thread_local uint32_t checkpoint_last = 0;   // (this thread's latest marker: checkpoint_work)
 void checkpoint(VkCommandBuffer cmd, const Program& p, char kind) {
     if (!checkpoints_on()) return;
@@ -4955,6 +5055,13 @@ void checkpoint(VkCommandBuffer cmd, const Program& p, char kind) {
     checkpoints[i] = {p.key, texture_frame_no(), seq, kind, 0, 0, 0, 0, 0};
     diag_stamp(cmd, checkpoints[i]);
     checkpoint_last = seq;
+    // (RX_VK_CHECKPOINT_EVERY=<n>) the ring's entry is written for every draw, the GPU's marker for every nth graphics draw of the thread: the device-lost
+    // report still has each draw, and says the one running was among the n - 1 after the last marker the GPU reached
+    const int every = checkpoint_every();
+    if (every > 1 && kind == 'd' && !marker_words) {   // (the NV checkpoints only: the AMD buffer markers' report reads every number)
+        static thread_local uint32_t n = 0;
+        if (++n % (uint32_t)every) return;
+    }
     set_checkpoint(cmd, i, seq);
 }
 // (the work the thread's latest marker stands for, filled in when the call's counts are known: the stall report names its size)
@@ -5042,6 +5149,30 @@ std::string checkpoint_census(uint32_t from, uint32_t to) {
 
 thread_local uint64_t fallback_payload_address = 0, fallback_records_address = 0;   // (the draw's fallback buffers)
 
+// (RX_VK_PUSHC_DEDUP, Longshot 2eb2f9f1f by siantm "push-constant deduplication", rewritten for this tree; default on, =0 every push as before)
+// The last push_constants of this thread's command buffer: the layout, the stages and the bytes. The next one with the same three, with
+// nothing else pushed or bound in between, would set what is set: it is left out. "Nothing else": vk_work.h turns every other
+// vkCmdPushConstants and vkCmdBindPipeline into a bump of pushc_foreign_epoch; this file's own two calls (here and the graphics bind in draw())
+// go round it, and the bind says its layout (pushc_bind); a recording's begin forgets it
+struct PushCache {
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    VkShaderStageFlags stages = 0;
+    uint64_t epoch = 0;
+    uint8_t data[kPushSize];
+};
+PushCache& pushc_cache() {
+    static thread_local PushCache c;
+    return c;
+}
+bool pushc_dedup_on() {
+    static const bool on = !getenv("RX_VK_PUSHC_DEDUP") || !env_value_off(getenv("RX_VK_PUSHC_DEDUP"));
+    return on;
+}
+inline void pushc_bind(const Program& p) {   // (the graphics pipeline of p bound: a layout other than the cached one disturbs what was set)
+    PushCache& c = pushc_cache();
+    if (c.layout != p.layout) c.cmd = VK_NULL_HANDLE;
+}
 void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at) {
     checkpoint(cmd, p, at ? 'd' : 'c');
     if (!p.uses_push) return;   // (most programs read none: a push a draw was ~5% of the replay's commands)
@@ -5068,6 +5199,18 @@ void push_constants(VkCommandBuffer cmd, const Program& p, const Targets* at) {
         // title's SMAA flagged 94% of the picture as edges: the red and streaked frames)
         const float ra[4] = {(float)at->width, (float)at->height, 0.0f, 0.0f};
         std::memcpy(data + Shader::Backend::SPIRV::RENDERAREA_LAYOUT_OFFSET, ra, sizeof ra);
+    }
+    if (pushc_dedup_on()) {
+        PushCache& c = pushc_cache();
+        if (c.cmd == cmd && c.layout == p.layout && c.stages == p.push_stages && c.epoch == ::mkwvk::pushc_foreign_epoch &&
+            !std::memcmp(c.data, data, kPushSize)) {
+            FINE_N(FC_PUSHC_SAME, 1);
+            return;
+        }
+        (::vkx::vkCmdPushConstants)(cmd, p.layout, p.push_stages, 0, kPushSize, data);
+        c.cmd = cmd, c.layout = p.layout, c.stages = p.push_stages, c.epoch = ::mkwvk::pushc_foreign_epoch;
+        std::memcpy(c.data, data, kPushSize);
+        return;
     }
     vkCmdPushConstants(cmd, p.layout, p.push_stages, 0, kPushSize, data);
 }
@@ -5453,7 +5596,7 @@ void checkpoints_report() {
             logf("vk:     before: %s %016llx%s", checkpoint_label(o), (unsigned long long)o.prog, checkpoint_work_text(o).c_str());
         }
         // (and the ones after it: what the GPU never reached)
-        for (uint32_t b = 1; b <= 8; b++) {
+        for (uint32_t b = 1; b <= 8 + (uint32_t)checkpoint_every(); b++) {   // (with a marker every nth draw the one running is among the next n - 1)
             const Checkpoint& o = checkpoints[(i + b) & 0xFFFF];
             logf("vk:     after: marker %u %s %016llx, frame %llu", o.seq, kind(o.kind), (unsigned long long)o.prog, (unsigned long long)o.frame);
         }
@@ -6472,6 +6615,7 @@ namespace {
 void mesh_conv_begin_recording();   // (below, with the indirect mesh draws' conversion)
 } // namespace
 void draw_begin_recording(int slot, VkCommandBuffer cmd, uint64_t value) {
+    pushc_cache().cmd = VK_NULL_HANDLE;   // (RX_VK_PUSHC_DEDUP: a command buffer begun again has nothing set)
     rec_cmd = cmd;
     mesh_conv_begin_recording();   // (RX_VK_MESH_CONV read for the recording; the last batch let go)
     rec_value = value;
@@ -9906,7 +10050,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
         FINE_SCOPE(FT_BINDPL);
         FINE_N(FC_BIND_PIPE, 1);
         if (res_log_on()) res_note_pipeline_use(pl);   // (TICK-038)
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pl), last_pipeline = pl;
+        (::vkx::vkCmdBindPipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pl), last_pipeline = pl, pushc_bind(p);
         if (p.fallback) {
             // A static-stride pipeline invalidates the dynamic strides, even with no vertex bindings.
             // Drop both bind-skip caches; the resolved buffer references themselves are still reusable.
