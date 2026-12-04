@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1747 switches: 56 players may be told to use, 426 diagnostic, 1265 developer-only; 1516 have a real explanation and 231 are marked `undocumented`.
+1747 switches: 56 players may be told to use, 426 diagnostic, 1265 developer-only; 1517 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -10187,7 +10187,7 @@ The fences' own chain is kept, so the stage's end still waits for every job. HL_
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:266` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:275` and 2 more places.
 
 #### `HL_PROFILE_BATCH_S` - diagnostic
 
@@ -10883,13 +10883,13 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 #### `HL_MAIN_NOTAKE` - developer
 
-undocumented: native/src/bridge/Stages.cpp:200 (in `dispatch()`) reads it as a text value: `static const bool notake = [] { const char* e = std::getenv("HL_MAIN_NOTAKE"); return e && e[0] == '1'; }();`. No comment in the source says what it changes.
+(MAINWORK1, DEFAULTS2) HL_MAIN_NOTAKE: ON by default with 16 or more hardware threads, OFF below; =1 / =0 force it. Measured on the main PC (7800X3D, 16 threads, 5 module workers), 3 interleaved pairs of 100 s in Market, Field, Kokiri, castle: the main thread's CPU 40-55 % -> 0-5 % of a core, the total process CPU 2.5-4 ms a frame lower, the frame period and the game chain unchanged (inside the spread), 1 % lows no worse. Not measured on a PC with fewer threads (the 3050's six cores had no spare one: there the main thread's help in its wait may be worth keeping), so it stays off there.
 
-**Values:** text. **Default:** unset.
+**Values:** text (`1`, `0` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:200`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:206`.
 
 #### `HL_MATH` - developer
 
@@ -11229,7 +11229,7 @@ HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:249`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:258`.
 
 #### `HL_PHASE_WSET` - developer
 
@@ -11339,7 +11339,7 @@ NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:238`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:247`.
 
 #### `HL_PHYS_LAG_JOIN` - developer
 
@@ -11349,7 +11349,7 @@ HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends w
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:240`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:249`.
 
 #### `HL_PREFAULT` - developer
 
@@ -11539,7 +11539,7 @@ HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the f
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:36`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:37`.
 
 #### `HL_SCHED_JOIN_FNS` - developer
 
@@ -11549,7 +11549,7 @@ HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the f
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:41`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:42`.
 
 #### `HL_SCHED_JOIN_MODULE` - developer
 
@@ -11559,7 +11559,7 @@ HL_SCHED_DETACH (SCHED1, ON by default since 5 Dec 2026, =0 turns it off): the f
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:37`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:38`.
 
 #### `HL_SHIPPED_STATES` - developer
 

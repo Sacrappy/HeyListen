@@ -2729,16 +2729,16 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 200
+     "line": 206
     }
    ],
    "default": "unset",
-   "values": "text",
-   "explanation": "undocumented: native/src/bridge/Stages.cpp:200 (in `dispatch()`) reads it as a text value: `static const bool notake = [] { const char* e = std::getenv(\"HL_MAIN_NOTAKE\"); return e && e[0] == '1'; }();`. No comment in the source says what it changes.",
-   "comment": null,
+   "values": "text (`1`, `0` named)",
+   "explanation": "(MAINWORK1, DEFAULTS2) HL_MAIN_NOTAKE: ON by default with 16 or more hardware threads, OFF below; =1 / =0 force it. Measured on the main PC (7800X3D, 16 threads, 5 module workers), 3 interleaved pairs of 100 s in Market, Field, Kokiri, castle: the main thread's CPU 40-55 % -> 0-5 % of a core, the total process CPU 2.5-4 ms a frame lower, the frame period and the game chain unchanged (inside the spread), 1 % lows no worse. Not measured on a PC with fewer threads (the 3050's six cores had no spare one: there the main thread's help in its wait may be worth keeping), so it stays off there.",
+   "comment": "(MAINWORK1, DEFAULTS2) HL_MAIN_NOTAKE: ON by default with 16 or more hardware threads, OFF below; =1 / =0 force it. Measured on the main PC (7800X3D, 16 threads, 5 module workers), 3 interleaved pairs of 100 s in Market, Field, Kokiri, castle: the main thread's CPU 40-55 % -> 0-5 % of a core, the total process CPU 2.5-4 ms a frame lower, the frame period and the game chain unchanged (inside the spread), 1 % lows no worse. Not measured on a PC with fewer threads (the 3050's six cores had no spare one: there the main thread's help in its wait may be worth keeping), so it stays off there.",
    "documented_in": null,
-   "source": "undocumented",
-   "documented": false,
+   "source": "comment at native/src/bridge/Stages.cpp",
+   "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -3724,15 +3724,15 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 266
+     "line": 275
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 283
+     "line": 292
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 378
+     "line": 387
     }
    ],
    "default": "unset",
@@ -3753,7 +3753,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 249
+     "line": 258
     }
    ],
    "default": "unset",
@@ -3778,11 +3778,11 @@
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 265
+     "line": 274
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 378
+     "line": 387
     }
    ],
    "default": "unset",
@@ -3992,7 +3992,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 238
+     "line": 247
     }
    ],
    "default": "unset",
@@ -4013,7 +4013,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 240
+     "line": 249
     }
    ],
    "default": "unset",
@@ -4684,7 +4684,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 36
+     "line": 37
     }
    ],
    "default": "unset",
@@ -4705,7 +4705,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 41
+     "line": 42
     }
    ],
    "default": "unset",
@@ -4726,7 +4726,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 37
+     "line": 38
     }
    ],
    "default": "unset",

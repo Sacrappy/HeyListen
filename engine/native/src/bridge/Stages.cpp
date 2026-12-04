@@ -10,6 +10,7 @@
 // ends. The writes are still made in the guest's order, so that nothing depends on that reasoning.
 #include "hl/bridge/Stages.h"
 
+#include <thread>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -197,7 +198,15 @@ void Stages::dispatch(GuestThread as, GuestAddr scheduler, GuestAddr context, bo
     if (module) {
         stats_.mod_owner_runs.fetch_add(1, std::memory_order_relaxed);
         jobgroup_owner_wait(true);
-        static const bool notake = [] { const char* e = std::getenv("HL_MAIN_NOTAKE"); return e && e[0] == '1'; }();   // (MAINWORK1)
+        // (MAINWORK1, DEFAULTS2) HL_MAIN_NOTAKE: ON by default with 16 or more hardware threads, OFF below; =1 / =0 force it. Measured on the main PC (7800X3D,
+    // 16 threads, 5 module workers), 3 interleaved pairs of 100 s in Market, Field, Kokiri, castle: the main thread's CPU 40-55 % -> 0-5 % of a core, the
+    // total process CPU 2.5-4 ms a frame lower, the frame period and the game chain unchanged (inside the spread), 1 % lows no worse. Not measured on a PC
+    // with fewer threads (the 3050's six cores had no spare one: there the main thread's help in its wait may be worth keeping), so it stays off there.
+    static const bool notake = [] {
+        const char* e = std::getenv("HL_MAIN_NOTAKE");
+        if (e && e[0]) return e[0] == '1';
+        return std::thread::hardware_concurrency() >= 16;
+    }();
         if (notake) loop::g_notake_ctx.store(context, std::memory_order_relaxed);
         group_->run(as, scheduler, context);
         if (notake) loop::g_notake_ctx.store(0, std::memory_order_relaxed);

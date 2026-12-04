@@ -40,7 +40,7 @@ constexpr uint32_t kOver = 2;        // a scheduler's flags (both kinds): the st
 constexpr uint32_t kNotToRun = 2;    // a context's flags
 constexpr uint32_t kSentMessage = 1;
 
-/// (MAINWORK1, HL_MAIN_NOTAKE=1, off by default) The module group's owner context (the main thread's, in the module stage wait)
+/// (MAINWORK1, HL_MAIN_NOTAKE, on by default with 16 or more hardware threads since DEFAULTS2, =0 off, =1 on) The module group's owner context (the main thread's, in the module stage wait)
 /// that takes no job from the group's heap and is not woken for the heap's jobs: the other contexts run them. A job tied to its lane
 /// still reaches it (handed). 0: none.
 inline std::atomic<GuestAddr> g_notake_ctx{0};

@@ -1335,3 +1335,26 @@ The main thread's CPU falls by 85 % (3.4 to 0.5 ms a frame) and the work moves t
 - **Not done** (not proposed for default, no gain): the five runs of 100 s on each of the four scenes, the four pictures and the replay checks of `HL_MAIN_NOTAKE` (it changes no call's arguments or order within a job, only the thread that runs an any-lane job; the 6 runs here are the only runs of it); `RX_VK_DRAW_CHECK=1` on the four saves for `HOS_NVN_CALL_REF` (nothing of it was changed here); a cut of translated functions with the native-unit method (the top function `0x8009bb80` is the culling item, 6 to 8 % of the main thread's work, i.e. 0.15 ms of sampler time).
 - **What the numbers say about the next lever**: the frame is the executors' critical path (stage wait 2.2 + 0.7 ms in the Market), not the main thread's CPU. The next step is the one WALLS-MAIN and SCHED1 name: the graph's chain itself. The main thread's idle capacity is large (6 % of a core is enough in the steady state).
 - Switches: `HL_LANE_STAT=1` (diagnostic: the lane counts, a line per job function every 10 s, in the log), `HL_MAIN_NOTAKE=1`; both off by default.
+
+# Twenty-first session (DEFAULTS2, 4 December 2026): the exact cuts that lower work, measured on the main PC
+
+Build `d2a` = main `d2abffbf7` + `refactor/main-work` (`HL_MAIN_NOTAKE`), 7800X3D (16 threads) + RTX 5070, slot ini at 2560x1440 native, no upscaler (`output_res=1`, `dlss=6` Off, `resolution=7`), uncapped (`HL_FPS_LIMIT=360`, vsync 0), speed leases, scripted keyboard-deaf runs of 100 s on the four saves, `map:` line confirmed. fps = the present trace over the last 50 s of the run (not the whole run: loading is in the whole run). Interleaved A B (C), one warm-up first (a first start of a new build prepares shaders: its run is void), three pairs. Scripts (local): `E:\OOT\scratch-defaults` (`ab.sh`, `ab2.sh`, `an2.py`).
+
+## 1. HL_MAIN_NOTAKE (A default, B `HL_MAIN_NOTAKE=1`)
+
+| scene | main thread CPU, % of a core | process CPU a frame, ms (threads over 5 %) | fps, last 50 s (3 runs) | 1 % low fps |
+|---|---|---|---|---|
+| Market | 41 -> 0-5 | 55.0 -> 52.9 (-2.1) | A 115.4 / 113.5 / 110.8, B 114.5 / 103.2 / 111.3 | not computed (first run of the series) |
+| Field | 54 -> 1-9 | 42.3 -> 39.3 (-3) | A 130.1 / 134.1 / 131.2, B 131.1 / 133.4 / 124.3 | |
+| Kokiri | 56 -> 0-5 | 42.3 -> 39.6 (-2.7) | A 142.7 / 130.1 / 134.2, B 131.2 / 136.1 / 135.6 | A 72.4 / 73.6 / 77.3, B 74.7 / 80.4 / 79.4 |
+| castle (Kakariko) | 48 -> 0-6 | 47.2 -> 43.8 (-3.4) | A 122.2 / 122.1 / 122.5, B 123.8 / 122.2 / 121.7 | A 67.4 / 67.7 / 67.1, B 65.8 / 67.0 / 66.8 |
+
+The five module workers go from 29-34 % to 30-38 % (Market) and 43-46 % to 48-52 % (Field) of a core each: spread evenly, none saturated. Game chain / cycle by `crit2.py` (job-marked traces): Market A 9.46 / B 9.44 ms, Field A 7.23 / B 7.31 ms (+1 %, inside the spread of the runs). Verdict by the owner's rule: same results (it changes WHERE an any-lane job runs, no job body or order edge), total CPU 2 to 3.4 ms a frame lower on every scene, frame period and chain unchanged within the noise: **ON by default with 16 or more hardware threads** (the machines it was measured on, where the work moves to five idle workers); OFF below 16 threads (the PC 3050's six cores had no spare core: not measured there, so left as it was); `HL_MAIN_NOTAKE=0 / 1` forces it either way. The existing rule "only when four or more other contexts can run" stays. Not done: five runs of each arm (three were made), the four pictures and the replay checks (it moves no call's arguments or order within a job).
+
+## 2. HOS_NVN_CALL_REF (A default, C `HOS_NVN_CALL_REF=1`)
+
+Kokiri (3 pairs): CPU 42.3 -> 43.4 ms, submit 5.17 -> 5.04, fps 134.2 -> 134.5. Castle: CPU 47.2 -> 49.8 ms (worse), fps 122.1 -> 121.2 / 116.3 (one run disturbed). Field (2 valid pairs of 3, the lease was taken away): CPU 43.1 -> 44.5, fps 126.5 -> 125.1. Market: invalid (the machine was not clean for the series: runs refused with exit 11 or 48 fps). **No cut of work shows in the process CPU on three scenes: stays OFF** (the main thread's memcpy it removes is not a lower total). The exactness check (`HOS_NVN_CALL_REF_CHECK=1`, `RX_VK_DRAW_CHECK=1` on the four saves) was not run in this session.
+
+## 3. The knobs dropped on the PC 3050, here
+
+NOT measured in this session (the owner cut it short): `RX_VK_PARALLEL_SEG=64` / `32`, `RX_VK_FINE_SEGMENTS=1`, `RX_VK_PARALLEL=6`, `RX_VK_SUB_OVERLAP=1`, `RX_VK_DEFER_JOIN=2`, `RX_VK_SEG_TAIL=50`, `RX_VK_SMALL_PREFIX=1`, `RX_VK_MID_SEG=64`, `RX_VK_DRAW_FRONT_UNLOCKED=1`. The scripts are ready (`ab.sh` with six arms, `an2.py` prints the order thread's submit, the draw time and us a draw, the replay thread's segment wait and the process CPU a frame). `fine_segments()` in `vk_replay.cpp` already follows the hardware (on under 16 hardware threads); the same pattern is the place for a SEG=64 rule once measured.
