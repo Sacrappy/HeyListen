@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <unordered_set>
 #include <vector>
 
 #include "hl/bridge/Dispatcher.h"
@@ -219,6 +220,21 @@ namespace {
 // fence b (the fences themselves excepted) depend on fence a instead, so the phase after b starts together with the phase after
 // a, and the phase between them overlaps it. The fences' own chain is kept, so the stage's end still waits for every job.
 // HL_PHASE_LOG=1 prints each rewired graph's fence list once. NOT a proof of independence: see game-cpu.md, eighth session.
+// HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth /
+// physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence
+// before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends
+// beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, "Seventeenth session (LAG1)").
+// Measured: join 9 plays; 12 and 20 (the default of the first design) hang the frame graph. Default 9. The first physics graph (the
+// frame start) is not touched: the actors read thousands of cells it writes.
+int phys_lag_join() {
+    static const int v = [] {
+        const char* e = std::getenv("HL_PHYS_LAG");
+        if (!e || std::atoi(e) == 0) return -1;
+        const char* j = std::getenv("HL_PHYS_LAG_JOIN");
+        return j ? std::atoi(j) : 9;
+    }();
+    return v;
+}
 struct Overlap { int a, b; };
 const std::vector<Overlap>& overlap_spec() {
     static const std::vector<Overlap> spec = [] {
@@ -240,7 +256,7 @@ const std::vector<Overlap>& overlap_spec() {
 void Stages::overlap_graph(GuestAddr s_at) {
     const auto& spec = overlap_spec();
     static const bool wset = std::getenv("HL_PHASE_WSET") != nullptr;   // (JOBS9: the write-set tool needs to know the frame graph)
-    if (spec.empty() && !std::getenv("HL_PHASE_LOG") && !wset) return;
+    if (spec.empty() && !std::getenv("HL_PHASE_LOG") && !wset && phys_lag_join() < 0) return;
     constexpr GuestAddr kFence = 0x83ad04e0;
     const int32_t used = ld(at<int32_t>(s_at + 0x130));
     const GuestAddr records = ld(at<GuestAddr>(s_at + 0x08));
@@ -275,6 +291,51 @@ void Stages::overlap_graph(GuestAddr s_at) {
         runtime_.job_mark(0, 0, s_at, 4);
         for (size_t k = 0; k < fences.size(); k++) runtime_.job_mark(ld(&at<guest::Job>(fences[k])->object) & ~(GuestAddr)1, (GuestAddr)k, s_at, 5);
     }
+    if (const int join = phys_lag_join(); join > 0 && (size_t)join < fences.size()) {   // (LAG1: see phys_lag_join)
+        // The second physics graph ends with the job 0x806a4140 (its dependents: the fence after the stretch and the six 0x82bcfae0 jobs,
+        // which the fence waits for); the graph's own jobs are made later, by the driver, and chain on their own. Every edge from that job,
+        // or from what depends only on it (not through a fence), to a fence before the join fence is moved to the join fence.
+        std::unordered_set<GuestAddr> reach;
+        std::vector<GuestAddr> todo;
+        for (int32_t i = 0; i < used; i++) {
+            const GuestAddr j = records + (GuestAddr)i * 64;
+            if (fn_of(j) == 0x806a4140) { reach.insert(j); todo.push_back(j); }
+        }
+        const size_t seeds = todo.size();
+        while (!todo.empty()) {
+            const GuestAddr j = todo.back();
+            todo.pop_back();
+            const GuestAddr list = j + offsetof(guest::Job, dep_node);
+            int guard = 0;
+            for (GuestAddr n = ld(&at<guest::Job>(j)->dep_first); n != list && guard < 100000; n = ld(&at<guest::DepNode>(n)->next), guard++) {
+                const GuestAddr d = ld(&at<guest::DepNode>(n)->job);
+                if (!d || fn_of(d) == kFence || reach.count(d)) continue;
+                reach.insert(d);
+                todo.push_back(d);
+            }
+        }
+        int moved = 0;
+        for (const GuestAddr j : reach) {
+            const GuestAddr list = j + offsetof(guest::Job, dep_node);
+            int guard = 0;
+            for (GuestAddr n = ld(&at<guest::Job>(j)->dep_first); n != list && guard < 100000; n = ld(&at<guest::DepNode>(n)->next), guard++) {
+                guest::DepNode* node = at<guest::DepNode>(n);
+                const GuestAddr d = ld(&node->job);
+                if (d == fences[join] || fn_of(d) != kFence) continue;
+                size_t k = 0;
+                while (k < fences.size() && fences[k] != d) k++;
+                if (k >= fences.size() || (int)k >= join) continue;   // (only a fence before the join fence)
+                st(&node->job, fences[join]);
+                st(&at<guest::Job>(d)->waiting, ld(&at<guest::Job>(d)->waiting) - 1);
+                st(&at<guest::Job>(fences[join])->waiting, ld(&at<guest::Job>(fences[join])->waiting) + 1);
+                moved++;
+            }
+        }
+        static std::atomic<int> said{0};
+        if (said.fetch_add(1) < 3)
+            std::fprintf(stderr, "phys lag: scheduler %llx: %zu end jobs, %zu in their closure, %d edges moved to fence %d\n",
+                         (unsigned long long)s_at, seeds, reach.size(), moved, join);
+    }
     for (const Overlap& o : spec) {
         if (o.a < 0 || o.b < 0 || (size_t)o.a >= fences.size() || (size_t)o.b >= fences.size() || o.a == o.b) continue;
         guest::Job* from = at<guest::Job>(fences[o.b]);
@@ -307,7 +368,7 @@ void Stages::register_workers(GuestThread as, GuestAddr set, uint64_t send) {
     if (g_detached.load(std::memory_order_relaxed)) join_detached(as, "registration");
     stats_.registrations.fetch_add(1, std::memory_order_relaxed);
     runtime_.job_mark(set, ld(&at<guest::WorkerSet>(set)->scheduler), 0, 9);   // (LAG1: the job trace's stage events)
-    if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG") || std::getenv("HL_PHASE_WSET")) {
+    if (!overlap_spec().empty() || std::getenv("HL_PHASE_LOG") || std::getenv("HL_PHASE_WSET") || phys_lag_join() > 0) {
         if (const GuestAddr sch = ld(&at<guest::WorkerSet>(set)->scheduler)) overlap_graph(sch);
     }
     if (!options_.check) {

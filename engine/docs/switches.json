@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1732,
+ "count": 1735,
  "switches": [
   {
    "name": "A64_",
@@ -3535,15 +3535,15 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 243
+     "line": 259
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 260
+     "line": 276
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 309
+     "line": 371
     }
    ],
    "default": "unset",
@@ -3564,7 +3564,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 226
+     "line": 242
     }
    ],
    "default": "unset",
@@ -3589,11 +3589,11 @@
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 242
+     "line": 258
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 309
+     "line": 371
     }
    ],
    "default": "unset",
@@ -3791,6 +3791,48 @@
    "comment": "(SCHED1: HL_PHASE_WSET_TARGET=hex,hex: stage 2 traces the pages these jobs write, whoever touches them; and the stream is kept in order) (jobs whose begin and end are markers: the targets and 0x83b001c0).",
    "documented_in": null,
    "source": "comment at host/hos_wset.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHYS_LAG",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 231
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "comment": "NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/Stages.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHYS_LAG_JOIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 233
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "comment": "HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/Stages.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -4390,7 +4432,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 33
+     "line": 34
     }
    ],
    "default": "unset",
@@ -4411,7 +4453,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 38
+     "line": 39
     }
    ],
    "default": "unset",
@@ -4432,7 +4474,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 34
+     "line": 35
     }
    ],
    "default": "unset",
@@ -7307,6 +7349,27 @@
    "comment": "A lift without the option never asks: MXCSR is left alone, as before. HOS_FPCR_SYNC=0: left alone in any build (then a native lift's FZ is the host's default, no flush: a measurement switch only).",
    "documented_in": null,
    "source": "comment at host/hos_thread.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_FPS_CLOTH_60",
+   "area": "host",
+   "group": "Frame rate and timing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_high_fps.c",
+     "line": 339
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "The cloth's solve job f_81b47080 (hl_math.c's gate of that address calls this first): HOS_FPS_CLOTH_60=1 (off by default: it changes the picture, the cloth sways at the game clock's pace above 60 fps; Longshot 24e73f1f0 / 7c3c16f0a, cfw34683 and Jeff Aigner). Above a cap of 60 (the frame's seconds are published) and with the game clock readable, a job on a frame that crosses no whole 60th returns 0 at once. 1: the job is answered (held), 0: the translation runs. HOS_FPS_LOG: the solves and the held jobs, every 600 jobs.",
+   "comment": "The cloth's solve job f_81b47080 (hl_math.c's gate of that address calls this first): HOS_FPS_CLOTH_60=1 (off by default: it changes the picture, the cloth sways at the game clock's pace above 60 fps; Longshot 24e73f1f0 / 7c3c16f0a, cfw34683 and Jeff Aigner). Above a cap of 60 (the frame's seconds are published) and with the game clock readable, a job on a frame that crosses no whole 60th returns 0 at once. 1: the job is answered (held), 0: the translation runs. HOS_FPS_LOG: the solves and the held jobs, every 600 jobs.",
+   "documented_in": null,
+   "source": "comment at host/hl_high_fps.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null

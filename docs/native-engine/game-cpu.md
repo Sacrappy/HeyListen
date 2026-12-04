@@ -1084,3 +1084,70 @@ The same tool with `HL_PHASE_WSET_TARGET=83af59c0,83af6150` (Market): their resu
 - **Inferred**: that the 75 reads of the recording jobs are harmless (they exist without the switch); that cells with no traced reader are dead (79 % of the target's cell-generations are never read before being overwritten: a reader outside the traced pages, on a thread outside the jobs, would not be in the table; the renderer's host threads are traced for the late actors but read none of the 9-fence graph's cells in the stream); that the frame is held elsewhere here; that the other three scenes gain the same 0.3 ms (not measured: the A B pairs were taken in the Market only).
 - **Optimistic execution (order 5)**: not built. What it would need: the store log `A64_STORE_LOG` of the main thread gives old values (rollback data) but no read set; the tool above gives read sets per job function at page / cell level offline and costs 10 to 100 times the game's time, so it cannot run in play; a cheap online read set (a per-job bitmap of cells the job loaded from the actors' objects) does not exist. The 91 % reader (the actors' first wave) must see the graph's results of the previous frame: that is a data dependency, not false sharing; no rollback would remove it, only a different order (a one-frame lag) which is a different game.
 - **Next**: (1) find why the recording is the only work between the graph's end and the next registration: if the module jobs of the frame after the recording (and the frame function's own work) could be made ready before the registration, the detach would hide up to 1.2 ms; read the frame function's order with the edges (`JT_EDGE`) of the module group, and the reader `0x80083960` (what are the 75 cells). (2) `HL_SCHED_DETACH` with a join list on **non-module** points only (the physics A registration is already covered by (a)). (3) A B pairs on the other three scenes, and on the PC 3050 (request file not written: the gain here is 0.3 ms of a wait the frame does not wait on).
+
+# Seventeenth session (LAG1): the physics binding table, a one-frame physics lag (prototype, not exact), Havok cloth at most 60 solves a second
+
+Branch `refactor/physics-lag` (from `refactor/phase-overlap`). Everything off by default. Credit: `HOS_FPS_CLOTH_60` is ported from Longshot (GPL-3 like us): "cfw34683" and Jeff Aigner, Longshot commits 24e73f1f0 and 7c3c16f0a.
+
+## 1. What binds the actors and the physics (write-set tool, `HL_PHASE_WSET_TARGET` on the physics jobs; about 12 frames of each of four scenes)
+
+The frame has two physics stretches. **A** (in the frame-start graph, before the frame graph is registered): the driver `0x80048090` head, the `0x8004fe90` pieces, the tail jobs and `0x839f4320`. **B** (inside the 24-fence frame graph, fences 7 to 8, after the cloth `0x80166100`): a second driver and pieces, ending with `0x806a4140`, which holds fence 8 and six `0x82bcfae0` jobs. B's jobs are made dynamically by the driver; there is no direct edge from them to the fence.
+
+Cell-generations written by the physics and read first by (Market / Kakariko / Kokiri / Field):
+
+| writer | first reader | cells |
+|---|---|---|
+| A head | wave 1 of the actors (same frame) | 111 / 85 / 40 / 39 |
+| A driver, middle | wave 1 | 3,025 / 1,077 / 1,031 / 1,233 |
+| A pieces | wave 1 | 3,370 / 4,685 / 1,840 / 2,172 |
+| A tail | wave 1 | 888 / 446 / 458 / 555 |
+| A (all parts) | wave 2 | about 400 to 470 |
+| A (head / driver / pieces / tail) | late actors `0x83af59c0` | 32+1,558+1,629+610 (Market); 18+293+2,668+156; 5+789+351+521; 7+351+464+179 |
+| A driver, middle | the 9-fence graph (same frame, after F) | 3,851 / 891 / 1,278 / 1,071 |
+| B head / tail / pieces | wave 1 of the NEXT frame | 3,347 / 3,292 / 333 (Market); 406 / 634 / 285; 251 / 168 / 189; 496 / 800 / 108 |
+| B tail | list runners (same frame) | 1,141 / 501 / 969 / 890 |
+| B tail | the 9-fence graph (same frame) | 1,922 / 501 / 2,002 / 1,608 |
+| B tail | late actors (same frame) | 563 / 226 / 16 / 519 |
+
+What the actors write that the physics reads (Market): wave 1 writes read by B's driver head, 5,209 cells; the 9-fence graph's writes read by A's driver and pieces at the next frame start, 1,570 + 400; the cloth's writes read by B's pieces, about 400 to 800. (Object kinds: the local map names the driver's body array and the pieces' islands; not copied here.)
+
+**Reading.** The physics A write-back is read by wave 1 of the same frame in the thousands (5 to 7 thousand cells in every scene): it cannot be lagged by scheduling. An exact lag needs the actors to read a snapshot, which means redirecting guest stores or loads per job; guest stores cannot be redirected per thread here, so a host-only lag gives torn reads, not frame N-1 values. B is a better candidate: its results are read by the next frame's wave 1 (thousands of cells: already a one-frame lag by nature), and in the same frame only by the list runners, the late actors (few hundred cells, 16 in Kokiri) and the 9-fence graph.
+
+## 2. The prototype, `HL_PHYS_LAG=1` (+ `HL_PHYS_LAG_JOIN=n`, default 9)
+
+At registration of the frame graph (`overlap_graph`, before workers start) the dependents of the job `0x806a4140` (end of physics B) and the non-fence jobs that depend only on it are found; every edge from that closure (11 jobs, 10 edges) to a fence before the join fence is moved to the join fence (both fences' `waiting` counts adjusted). Fence 8 then no longer waits for B's end; the jobs after it run beside the physics, and B joins at fence `n`. Nothing is snapshotted: the late actors that start before B ends read the cells B has written so far. NOT exact.
+
+- Measured: join 9 (the first late actor fence) plays; **join 12 (my first default) and 20 hang the frame graph** (the order thread's watch: no present for 5 s; 3 of 3 runs): what is joined later than the late actors' first fence is read by them. 
+- What cannot be lagged: A (read by wave 1), body creation / removal and teleports (not detected by the prototype; the write-set tool is the only detection: a read of a B cell by a job between the moved edge and the join, logged with its job function, was NOT built for the lag).
+- Interleaved job traces (Market, A B C D x 4 rounds, round 1 the warm-up, 3 valid rounds; medians of each run, microseconds from the frame start; `scratch-lag/span.py`):
+
+| arm | first late actor | tail end | stage wait (lr 0x80706d40) | wait at lr 0x802ead44 | frame |
+|---|---:|---:|---:|---:|---:|
+| A nothing | 2,970 / 2,952 / 2,924 | 3,564 / 3,538 / 3,520 | 3.76 / 3.78 / 3.74 ms | 1.21 / 1.33 / 1.17 | 8,474 / 8,641 / 8,328 |
+| B `HL_PHYS_LAG=1` (join 9) | 3,005 / 2,946 / 3,063 | 3,588 / 3,528 / 3,655 | 3.84 / 3.75 / 3.90 | 1.18 / 1.26 / 1.27 | 8,477 / 8,388 / 8,570 |
+| C `HOS_FPS_CLOTH_60=1` | 2,828 / 2,840 / 2,840 | 3,418 / 3,433 / 3,417 | 3.64 / 3.66 / 3.62 | 1.27 x 3 | 8,416 / 8,376 / 8,285 |
+| D both | 2,838 / 2,757 / 2,888 | 3,417 / 3,346 / 3,497 | 3.65 / 3.57 / 3.73 | 1.25 / 1.21 / 1.23 | 8,376 / 8,340 / 8,474 |
+
+**The lag at join 9 gives no gain (inside the noise): the late actors start no earlier. With the physics B end moved past fence 8 the late actors start at the same time, because the cloth and the first late-actor fence still hold them; a join later than fence 9 hangs.** The lag is therefore NOT a lever in this form. The frame length is the 120 fps cap (the runs sit at 121 fps, 8.3 ms), so only the span numbers say anything: the frame graph's late part is what moves.
+
+## 3. `HOS_FPS_CLOTH_60=1` (off by default)
+
+The solve job `0x81b47080` is held (returns 0 before it saves anything) on frames that do not cross a whole 60th of the game clock (the game clock is the double at the step probe + 0xd58, in 60ths), when the frame cap is above 60 fps (`hos_frame_seconds_bits != 0`; at or below 60 fps it holds nothing). `HOS_FPS_LOG=1` prints "cloth solved X of the last 600 solve jobs (step s)": 580 / 498 / 396 / 393 of 600 at steps 1.02 / 0.73 / 0.585 / 0.80 on a frame cap near 120 (frames at 8.3 ms are 2 per 60th, but the step the log reads varies with the frame). Unit test `tests/test_cloth_gate.py` (the gate's arithmetic: 60 solves a second at any step below 1). Hook: `HL_GATE` in `hl_math.c`; no re-lift.
+
+Effect on the trace (Market, 120 fps cap): the first late actor starts **0.11 ms earlier (2,952 to 2,840 us)**, the tail ends 0.11 ms earlier (3,538 to 3,425), the stage wait falls by 0.12 ms (3.76 to 3.64 ms): a few percent of the frame, and the held frames are short / the solved ones long (the gate holds only one job, so the cloth phase's other jobs still run on every frame). The phase span statistic is a median, so long / short alternation is hidden in it; I did not measure the alternation per frame (inferred: the solved frames carry the full cost, about 0.2 ms).
+
+Does our cloth sway too fast above 60 fps without it? The Havok cloth steps a fixed 1/60 s per solve (Longshot's observation, the source of the port); here it was NOT confirmed by a capture (no 120 against 60 fps clip was made): inferred.
+
+## 4. Proofs (switch on = `HL_PHYS_LAG=1 HL_PHYS_LAG_JOIN=9 HOS_FPS_CLOTH_60=1`, 100 s runs, deaf to the keyboard, saves market-mid / kakariko-village / kokiri-village / hyrule-field)
+
+(a) **5 runs of 100 s on each of the four scenes, 20 of 20 without a crash or a hang**; `map:` lines confirmed (Market_Child, KakarikoVillage_Child, KokiriForest_Child, HyruleField_Child); fps / draws a frame in the logs: Market 121 to 122 / 2,284 to 2,340 (a 120 fps cap), Kakariko 139 to 148 / 1,241 to 1,381, Kokiri 136 to 138 / 1,597 to 1,615, Field 137 to 139 / 1,545 to 1,593 (one Field log had 133 lines instead of 160: the first run of the build, still play). The lag message "10 edges moved to fence 9" appears in every log. Hangs measured, for the record: join 12 (lg-tm-B1) and join 20 (lg-lj-A1): "no present handed over for 5 s", draws 50.
+(b) **Pictures** (`RX_VK_SHOTS` every 1,500 frames, 12 to 13 a scene, the last looked at): Market (Link with the sword and shield on his back seen from behind next to the fountain, two villagers in front, a dancer at the right edge, the stalls and signs, the shadows: nothing doubled or torn), Kakariko (the camera against a rock as in earlier sessions, the windmill, the bell tower, a cucco on the path, clean), Kokiri (Link seen from behind in a misty forest with pools and mossy rocks, the fairy, fireflies, clean), Hyrule Field (Link in tall grass facing the camera, the fairy, a big rock, the hills behind, clean). No object is visibly a frame behind: one frame at 120 fps is 8 ms and the lag as built moves no physics read (section 2), so no difference is expected from the pictures; Link's cloth looked normal; pots, bombs and cuccos other than the Kakariko cucco were not in frame (not looked at).
+(c) **Replay checks** (`HL_MATH_CHECK=1` with the switch on, one run a scene): every unit reports "mismatches 0" in all four scenes (Market also ran at 84 fps: the check costs).
+(d) Gains: section 2 and 3 tables (Market, interleaved A B C D, 4 rounds, the first discarded).
+
+## 5. Proven, inferred, next
+
+- **Proven by a number measured here**: the binding table (section 1; about 12 frames of each of four scenes); the cloth gate's unit test; the cloth gate holds jobs in play (the log's solved counts); the lag at join 9 plays 20 of 20 and 4 of 4 replay-checked runs and gains nothing; joins 12 and 20 hang; the cloth gate moves the first late actor, the tail's end and the stage wait by 0.11 to 0.12 ms (3 valid rounds, Market, 120 fps cap).
+- **Inferred**: that the cloth runs too fast above 60 fps without the gate (Longshot's observation, no capture here); that the hang of joins 12 and 20 is the late actors reading what B writes (no trace of the hang was taken); that held and solved frames alternate long / short by about the solve's cost (not measured per frame); that an exact lag needs a snapshot of A's write-back, 3 to 7 thousand cells read by wave 1.
+- **The lag is not a lever**: the late actors start together with the cloth's end and the first late fence whatever B does, and an exact snapshot of A is not possible host-side. What would be needed: a copy of A's write-back at A's end read by wave 1 through a redirected mapping (the lifted code reads fixed addresses), or an optimistic run with the store log (see SCHED1). Not built.
+- **Next**: if the owner wants it, cloth gate on by default only above 60 fps after a look at the cloth (a capture of Link's cap at 120 against 60 fps); the 3050's request is `scratch-lag/requests/01.md` (cloth only).

@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1732 switches: 56 players may be told to use, 425 diagnostic, 1251 developer-only; 1502 have a real explanation and 230 are marked `undocumented`.
+1735 switches: 56 players may be told to use, 425 diagnostic, 1254 developer-only; 1505 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,8 +69,8 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 190 | 1 | 53 | 136 |
-| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 146 | 10 | 0 | 136 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 192 | 1 | 53 | 138 |
+| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
 | [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 106 | 0 | 0 | 106 |
@@ -9679,7 +9679,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-190 switches of the native engine (`HL_*`).
+192 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10147,7 +10147,7 @@ The fences' own chain is kept, so the stage's end still waits for every job. HL_
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:243` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:259` and 2 more places.
 
 #### `HL_PROFILE_BATCH_S` - diagnostic
 
@@ -11109,7 +11109,7 @@ HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:226`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:242`.
 
 #### `HL_PHASE_WSET` - developer
 
@@ -11210,6 +11210,26 @@ After HL_PHASE_WSET_FRAMES frames (default 4, a frame being 24 fences of the fra
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_wset.c:498`.
+
+#### `HL_PHYS_LAG` - developer
+
+NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, "Seventeenth session (LAG1)").
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:231`.
+
+#### `HL_PHYS_LAG_JOIN` - developer
+
+HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, "Seventeenth session (LAG1)").
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:233`.
 
 #### `HL_PREFAULT` - developer
 
@@ -11399,7 +11419,7 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:33`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:34`.
 
 #### `HL_SCHED_JOIN_FNS` - developer
 
@@ -11409,7 +11429,7 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:38`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:39`.
 
 #### `HL_SCHED_JOIN_MODULE` - developer
 
@@ -11419,7 +11439,7 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:34`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:35`.
 
 #### `HL_SHIPPED_STATES` - developer
 
@@ -11593,9 +11613,19 @@ HL_WRAP_TEST=1 (off by default): the function-wrap proof. Wraps f_800219e0, a ge
 
 ## Host and OS (`HOS_*` and the system's variables)
 
-146 switches of the Horizon OS layer, the window and the system.
+147 switches of the Horizon OS layer, the window and the system.
 
 ### Frame rate and timing
+
+#### `HOS_FPS_CLOTH_60` - developer
+
+The cloth's solve job f_81b47080 (hl_math.c's gate of that address calls this first): HOS_FPS_CLOTH_60=1 (off by default: it changes the picture, the cloth sways at the game clock's pace above 60 fps; Longshot 24e73f1f0 / 7c3c16f0a, cfw34683 and Jeff Aigner). Above a cap of 60 (the frame's seconds are published) and with the game clock readable, a job on a frame that crosses no whole 60th returns 0 at once. 1: the job is answered (held), 0: the translation runs. HOS_FPS_LOG: the solves and the held jobs, every 600 jobs.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `0`, `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_high_fps.c:339`.
 
 #### `HOS_FPS_LEDGE` - developer
 
