@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1743,
+ "count": 1747,
  "switches": [
   {
    "name": "A64_",
@@ -2473,7 +2473,7 @@
    "files": [
     {
      "path": "native/src/bridge/JobGroup.cpp",
-     "line": 180
+     "line": 222
     }
    ],
    "default": "unset",
@@ -2566,6 +2566,27 @@
    "comment": "HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first, bit 1 a job pushed whose runs have been long (HL_JOB_LPT_US, default 250 us) goes into its level's A ring, taken before the jobs waiting in the B ring.",
    "documented_in": null,
    "source": "comment at native/src/bridge/JobLen.h",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_LANE_STAT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/JobGroup.cpp",
+     "line": 49
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere, and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner (the main thread, in the module stage wait). A line of the top functions in the log every 10 s. (MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere, and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner (the main thread, in the module stage wait).",
+   "comment": "(MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere, and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner (the main thread, in the module stage wait). A line of the top functions in the log every 10 s. (MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere, and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner (the main thread, in the module stage wait).",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/JobGroup.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -2697,6 +2718,27 @@
    "documented_in": null,
    "source": "comment at host/hl_mainloop.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_MAIN_NOTAKE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 200
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: native/src/bridge/Stages.cpp:200 (in `dispatch()`) reads it as a text value: `static const bool notake = [] { const char* e = std::getenv(\"HL_MAIN_NOTAKE\"); return e && e[0] == '1'; }();`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -3682,15 +3724,15 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 243
+     "line": 266
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 260
+     "line": 283
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 310
+     "line": 378
     }
    ],
    "default": "unset",
@@ -3711,7 +3753,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 226
+     "line": 249
     }
    ],
    "default": "unset",
@@ -3736,11 +3778,11 @@
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 242
+     "line": 265
     },
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 310
+     "line": 378
     }
    ],
    "default": "unset",
@@ -3938,6 +3980,48 @@
    "comment": "(SCHED1: HL_PHASE_WSET_TARGET=hex,hex: stage 2 traces the pages these jobs write, whoever touches them; and the stream is kept in order) (jobs whose begin and end are markers: the targets and 0x83b001c0).",
    "documented_in": null,
    "source": "comment at host/hos_wset.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHYS_LAG",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 238
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "comment": "NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/Stages.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_PHYS_LAG_JOIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "native/src/bridge/Stages.cpp",
+     "line": 240
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "comment": "HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends with the job 0x806a4140; the fence after the cloth / physics stretch (fence 8) and six 0x82bcfae0 jobs depend on it. Every edge from that job, or from what depends only on it, to a fence before fence HL_PHYS_LAG_JOIN is moved to that fence, so the stretch's end no longer holds the jobs after fence 8 and the physics ends beside them. NOT exact: the jobs that run on read what the physics has written so far (game-cpu.md, \"Seventeenth session (LAG1)\").",
+   "documented_in": null,
+   "source": "comment at native/src/bridge/Stages.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -4600,7 +4684,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 33
+     "line": 36
     }
    ],
    "default": "unset",
@@ -4621,7 +4705,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 38
+     "line": 41
     }
    ],
    "default": "unset",
@@ -4642,7 +4726,7 @@
    "files": [
     {
      "path": "native/src/bridge/Stages.cpp",
-     "line": 34
+     "line": 37
     }
    ],
    "default": "unset",

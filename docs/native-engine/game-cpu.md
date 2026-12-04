@@ -1266,3 +1266,72 @@ Proof of exactness: `tests/test_nvn_copy_lock.py` (extended: the dead list as a 
 - Not kept: `HL_REC_FREE_OUT` (frees outside the lock: no change).
 - Not done: the guest mutex lookup in the slot scan (a native `0x80364080` would be the way; cache misses, not cuttable in `obj`); `HOS_NVN_CALL_REF` (exists, exact by its reference proof, memcpy is 8 % of the serial job's samples) to be proved on the four saves and turned on; the prepare hook's bridge reads; a larger first segment for recordings (`cmd_reserve_rec` regrows from 64 KiB). Pictures of the four scenes, 5 x 100 s on the two other scenes and the replay checks were not made in this session (the cuts change no record and no job code; the pilot's gate covers them).
 - Next step: the replay's ask without the lock (a `get_replayed_try`), then `HOS_NVN_CALL_REF` by default with its proof, then a native `0x80364080`.
+
+# Eighteenth session (MAINWORK1, 4 December 2026): the main thread's own work, profiled on the main PC, and what moving it does
+
+Build `lg1f` (this branch's code before the session; main 58e5cda40 + SCHED1 / LAG1), 7800X3D + RTX 5070, uncapped (`HL_FPS_LIMIT=360`, vsync 0), scripted keyboard-deaf runs on the scene saves (market-mid / hyrule-field; `map:` Market_Child / HyruleField_Child confirmed in every log). Scripts (local): `E:\OOT\scratch-mainwork` (`samp.sh`, `mt.py`, `areas.py`, `mw.sh`, `cpu.py`, `py/` from WALLS-MAIN).
+
+## 1. The profile (the main thread's sampler, `HOS_PROFILE=1 HOS_SAMPLE_ALL=<file> HOS_SAMPLE_NS=1 HOS_SAMPLE_JOBS=1 HOS_SAMPLE_ONLY=MainThread HOS_SAMPLE_MS=1`, 45 s windows, about 24,000 samples a scene)
+
+| | Market (117 fps) | Field (133 fps) |
+|---|---:|---:|
+| samples blocked in an event wait (ntdll leaf) | 66.7 % | 61.2 % |
+| samples in the culling group's `SleepThread` polls and the host's spin | 9.5 % | 18.5 % |
+| samples of work | **23.9 %** | **20.3 %** |
+| work by job running (exclusive): module job `0x80083960` | 62.5 % | 64.0 % |
+| the frame loop outside any job | 15.0 % | 13.4 % |
+| `0x83b78d80` / `0x8007f6c0` / `0x83b02960` / `0x8011a450` / `0x804351f0` | 6.6 / 5.5 / 3.3 / 2.6 / 2.4 % | 11.1 / 3.6 / 1.9 / 0.6 / 2.3 % |
+| **work by owner: translated game code** | **59.4 %** | **61.4 %** |
+| our NVN layer (the recording: memcpy of `EndRecording` 7.0 %, of `CallCommands` 4.2 %, `check_handle` 1.8 %, `rx_nvn_invalidate` copy 1.7 %) | 21.2 % | 17.1 % |
+| our gfx bridge (`PrepareBridge::read` 2.2 %, `Prepare::decide`, `hl_gfx_prep_apply`) | 5.7 % | 2.9 % |
+| our job loop / dispatcher / sync (`obj` 2.4 %, `mutex_lock` 1.8 %) | 5.6 % | 4.7 % |
+| the Vulkan dll (`hookshot_vk`) | 3.1 % | 7.8 % |
+| other host code | about 5 % | about 5 % |
+| hottest single functions | `f_8009bb80` 7.6 %, `f_80021ca0` 3.0, `f_808226e0` 2.5, `f_80084de0` 2.4 | `f_8009bb80` 6.1, `f_83647b20` 4.9, `f_82bde830` 4.5, `f_808226e0` 2.1 |
+
+**Our own host code is 31 % (Market) / 33 % (Field) of the work; nothing in it is over 7 %, and the largest, the recording's memcpy, is the one the switch `HOS_NVN_CALL_REF` already removes (below).** The translated game code is about 60 % and flat (the culling item `0x8009bb80` is the top at 6 to 8 %).
+
+**How the time reconciles (measured, inferred)**: the sampler's work is 24 % of an 8.5 ms cycle = 2.0 ms, plus 0.85 ms of spin and polls. The thread's CPU time (`HOS_THREAD_TIMES=5`, three runs a cell) is **40 to 42 % of a core in the Market (3.5 ms a frame), 53 % in the Field (3.9 ms)**. The job trace's "own work" (cycle minus the traced waits, WALLS-MAIN's 5.3 ms) is therefore 1.5 to 1.9 ms a frame more than the thread's CPU time: that part is neither CPU nor a traced wait (inferred: the thread runnable and not scheduled, wake-up latencies; not distinguished here). The 3050's profile (MAIN.md) had the sampler and the trace in agreement; here they are not, and the trace's own-work figure is not CPU work.
+
+## 2. Why the main thread runs these jobs (measured: `HL_LANE_STAT=1`, a count in the module group's take)
+
+The main thread's call is `Stages::wait` (the module twin `0x80070b20`) running the group's own context, the one that is not a worker of the set: it takes jobs from the group's heap like the five `ModuleSystemWorker`s. Per job function, the jobs taken (run counts since the start, Market; the Field's are the same within 3 %): `0x80083960` 835,879, **all with lane word `kAnyLane`** (any context may run it), the main thread's share 153,564 (18 %: one of six contexts, as the trace's 817 of 4,835 ms); `0x83b78d80` 875,087, 98.5 % any, 1.5 % tied to lane 1 (not the main thread's); `0x83b001c0` (the 9-fence graph's waiting job) 103,794, **all tied, one copy to each of the six lanes** (lanes `0x3f`), the main thread runs its own lane's; every other module job (`0x8007f6c0`, `0x83b02960`, `0x805591e0`, `0x804351f0`, `0x83b78f50`, `0x83aff840`, `0x83afff70`, `0x806a6610`, `0x80adaba0`) is 100 % any lane. **So the recording jobs and the other module jobs are not bound to the main thread: it takes its share because it waits in the group anyway.** What is bound to it: its own copy of `0x83b001c0`, and the frame loop outside any job (15 % of its work).
+
+## 3. The cuts
+
+**(a) our host code**: not cut. Nothing is over 7 %, and cutting the 31 % entirely would be 0.6 ms of sampler time against a frame that, below, does not move with the main thread's CPU.
+
+**(c) the recording's copies** (21 % of the work): `HOS_NVN_CALL_REF=1` (exists, exact by its reference-count proof; `HOS_NVN_CALL_REF_CHECK=1`) was profiled and A/B'd here. Sampler, Market: our NVN layer 21.2 % -> 10.7 % of the work (the two memcpy items vanish from the main thread). Interleaved A B A B A B, job-marked traces, 100 s a run:
+
+| | Market A | Market B (CALL_REF) | Field A | Field B |
+|---|---:|---:|---:|---:|
+| game chain, hand-over to ready (ms) | 8.74 | 8.63 | 7.11 | 7.19 |
+| cycle (ms) | 8.91 | 8.79 | 7.39 | 7.72 |
+| own work (cycle - traced waits) | 5.37 | 5.32 | 3.86 | 3.97 |
+| main thread CPU (% of a core) | 40 | 43 | 55 | 52 |
+
+No effect on the chain, the cycle or the main thread's CPU (the differences are inside the runs' spread, 0.1 to 0.3 ms). **A cut of the main thread's own CPU work does not move the frame**; this is WALLS-MAIN's finding again, from the other side.
+
+**(b) job placement, `HL_MAIN_NOTAKE=1` (new, off by default)**: the module group's owner context (the main thread's) takes no job from the heap and is not woken for the heap's jobs; the five workers run them; a job tied to the main thread's lane still reaches it by hand-over (`forward`), the end of a group still wakes it, and it wakes the others for the jobs it readies itself (without that, a group stalls: found and fixed, the `HL_JOBS_WATCH` dump showed all contexts asleep with the end job in the heap). Only while the group has four other contexts that may run (the start-up's small groups have the owner alone). What changes is WHERE, not WHAT: no job body, no order edge. Interleaved A B C (A default, B this, C `HOS_PRIO=MainThread=2`), 3 rounds, Market and Field, medians:
+
+| | Market A | Market B (NOTAKE) | Market C (prio) | Field A | Field B | Field C |
+|---|---:|---:|---:|---:|---:|---:|
+| main thread CPU, % of a core | 40.5 | **6.0** | 41 | 53 | **6.0** | 51 |
+| module workers' CPU, each, % | 28-34 | 39-44 | | | | |
+| game chain (ms) | 8.61 | 8.72 | 8.62 | 7.17 | 7.23 | 7.10 |
+| frame period, present trace (ms) | 8.64 | 8.72 | 8.64 | 7.21 | 7.32 | 7.11 |
+| stage wait, lr 80706d40 | 2.20 | 2.64 | 2.20 | 1.63 | 2.04 | 1.58 |
+| wait lr 802ead44 (9-fence graph) | 0.73 | 2.29 | 0.76 | 0.72 | 3.33 | 0.69 |
+| culling polls | 0.45 | 0.00 | 0.44 | 1.01 | 0.00 | 1.04 |
+| own work (cycle - traced waits) | 5.30 | 3.82 | 5.29 | 3.97 | 2.07 | 3.76 |
+| ends last: the game's chain | 99 % | 100 % | 99 % | 100 % | 100 % | 100 % |
+
+The main thread's CPU falls by 85 % (3.4 to 0.5 ms a frame) and the work moves to the workers (about 11 points each), and **the frame does not move** (chain +0.1 ms in both scenes, inside the spread; the present trace says the same): everything the main thread no longer works at becomes wait on the same critical path (the stage graph on the executors, the 9-fence graph). So the main thread's work is not on the critical path at all. `HOS_PRIO=MainThread=2` (C): no effect. It is a way to free a core of the main thread on a PC with few cores; its effect there is not measured.
+
+## 4. Proven, inferred, not done
+
+- **Proven by numbers measured here**: the table of section 1; the placement table of section 2 (lane words); that the main thread's CPU is cut from 40 % to 6 % of a core with the frame unchanged (3 + 3 runs of 100 s of each arm, both scenes, interleaved); that the recording copy's cut changes neither the chain nor the CPU of the main thread; all runs played the map (Market_Child / HyruleField_Child, `translation 0 ms`), no crash, no hang.
+- **Inferred**: that the 1.5 to 1.9 ms of the trace's own work above the thread's CPU time is not CPU (the sampler and the thread times agree on the CPU, the trace does not; what it is was not traced); that a 4-core PC would gain from `HL_MAIN_NOTAKE` (not tried).
+- **Not done** (not proposed for default, no gain): the five runs of 100 s on each of the four scenes, the four pictures and the replay checks of `HL_MAIN_NOTAKE` (it changes no call's arguments or order within a job, only the thread that runs an any-lane job; the 6 runs here are the only runs of it); `RX_VK_DRAW_CHECK=1` on the four saves for `HOS_NVN_CALL_REF` (nothing of it was changed here); a cut of translated functions with the native-unit method (the top function `0x8009bb80` is the culling item, 6 to 8 % of the main thread's work, i.e. 0.15 ms of sampler time).
+- **What the numbers say about the next lever**: the frame is the executors' critical path (stage wait 2.2 + 0.7 ms in the Market), not the main thread's CPU. The next step is the one WALLS-MAIN and SCHED1 name: the graph's chain itself. The main thread's idle capacity is large (6 % of a core is enough in the steady state).
+- Switches: `HL_LANE_STAT=1` (diagnostic: the lane counts, a line per job function every 10 s, in the log), `HL_MAIN_NOTAKE=1`; both off by default.
