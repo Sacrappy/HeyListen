@@ -232,6 +232,7 @@ bool texture_gpu_written_in(uint64_t gpu, uint64_t size);
 int texture_flush_to_guest(uint64_t gpu, uint64_t size);
 size_t texture_count();
 uint64_t texture_made();
+uint64_t texture_create_ns();
 void texture_unswizzle_stats(int64_t* bytes, int64_t* ns);
 uint64_t texture_bytes();
 /// A full memory barrier (all commands, all accesses): what separates dependent work for now

@@ -2389,6 +2389,7 @@ bool upload_unswizzle_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
 /// wrote. Block-linear levels are rows of blocks a GOB-block high, each self-contained: a written page re-uploads
 /// the block rows it falls in.
 uint64_t st_made;          // (textures made)
+std::atomic<uint64_t> st_create_ns{0};   // (ns spent making textures, create())
 int64_t st_unswizzle_bytes, st_unswizzle_ns;   // (the CPU's unswizzling)
 std::map<uint64_t, std::pair<uint64_t, uint32_t>> gpu_owned;   // GPU address -> (end, memory generation then)
 thread_local uint64_t tl_watch_prog;
@@ -4386,7 +4387,9 @@ Texture* texture_get(const nvn_tex* t, bool for_sampling, bool need_attach) {
         it = textures.end();
     }
     if (it == textures.end()) {
+        const auto cr_t0 = std::chrono::steady_clock::now();
         tex = create(k, t, fi.format, fi.astc, bw, bh, bpb, !for_sampling);
+        st_create_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - cr_t0).count();
         if (!tex) return nullptr;
         static const int64_t log_from = getenv("RX_VK_LOG_MADE") ? atoll(getenv("RX_VK_LOG_MADE")) : -1;
         static int made_logged;
@@ -7617,6 +7620,7 @@ void texture_released(const nvn_tex* t) {
         }
 }
 
+uint64_t texture_create_ns() { return st_create_ns; }
 uint64_t texture_made() {
     return st_made;
 }

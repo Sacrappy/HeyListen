@@ -674,6 +674,8 @@ void res_pipeline_counts(size_t* graphics, size_t* used, int64_t* modules_droppe
 bool vma_init(PFN_vkGetInstanceProcAddr gipa);
 bool vma_up();
 bool create_image(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated = false, bool target = false);
+uint64_t create_image_ns();
+uint64_t create_image_n();
 void destroy_image(VkImage image, VmaAllocation allocation);
 /// (RX_VK_REAP, vk_vma.cpp) fn on the reaper's thread, in the order given, or here with RX_VK_REAP=0: a texture's views, a buffer, memory
 /// of its own that the GPU is done with. destroy_image and destroy_buffer go there themselves

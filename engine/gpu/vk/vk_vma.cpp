@@ -515,8 +515,20 @@ static bool create_image_(const VkImageCreateInfo& ci, VkImage& image, VmaAlloca
     if (reap_drain() && vmaCreateImage(vma, &ci, &ai, &image, &allocation, nullptr) == VK_SUCCESS) return true;   // (RX_VK_REAP: what was queued is freed now)
     return create_image_refused(ci, image, allocation);
 }
+std::atomic<uint64_t> st_create_image_ns{0}, st_create_image_n{0};   // (what the driver took to make images, for the log)
+uint64_t create_image_ns() { return st_create_image_ns; }
+uint64_t create_image_n() { return st_create_image_n; }
 bool create_image(const VkImageCreateInfo& ci, VkImage& image, VmaAllocation& allocation, bool dedicated, bool target) {
-    if (!create_image_(ci, image, allocation, dedicated, target)) return false;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool made = create_image_(ci, image, allocation, dedicated, target);
+    st_create_image_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+    const uint64_t n_made = st_create_image_n++;
+    static const bool log_new = getenv("RX_VK_LOG_NEWIMG") != nullptr;   // (diagnostic: the shape of the images made after the first 3000)
+    if (log_new && n_made >= 3000 && n_made < 3060)
+        logf("vk: new image %ux%ux%u x%u levels %u format %d usage %#x samples %d tiling %d (%.3f ms)", ci.extent.width, ci.extent.height,
+             ci.extent.depth, ci.arrayLayers, ci.mipLevels, (int)ci.format, (unsigned)ci.usage, (int)ci.samples, (int)ci.tiling,
+             (std::chrono::steady_clock::now() - t0).count() / 1e6);
+    if (!made) return false;
     note_alloc(allocation, image_kind(ci));
     return true;
 }

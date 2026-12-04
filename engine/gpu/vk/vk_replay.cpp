@@ -7884,12 +7884,14 @@ void log_frame_stats() {
                  stops[mesh_conv::kStopFull] / 120.0, cut.empty() ? " none" : cut.c_str());
         }
         static int64_t l_gpu;
-        static uint64_t l_made;
+        static uint64_t l_made, l_cr_ns, l_ci_n, l_ci_ns;
         static int64_t l_gpu_up, l_gpu_gap;
         logf("vk: GPU time %.1f ms a frame (the longest submission %.1f ms), uploads %.1f ms, gaps between recordings %.1f ms "
-             "(the longest %.1f); %.1f textures made a frame",
+             "(the longest %.1f); %.1f textures made a frame, %.3f ms a frame making them (%.1f new images, %.3f ms)",
              (st_gpu_ns - l_gpu) / 120.0 / 1e6, st_gpu_max_ns / 1e6, (st_gpu_up_ns - l_gpu_up) / 120.0 / 1e6,
-             (st_gpu_gap_ns - l_gpu_gap) / 120.0 / 1e6, st_gpu_gap_max_ns / 1e6, (texture_made() - l_made) / 120.0);
+             (st_gpu_gap_ns - l_gpu_gap) / 120.0 / 1e6, st_gpu_gap_max_ns / 1e6, (texture_made() - l_made) / 120.0,
+             (texture_create_ns() - l_cr_ns) / 120.0 / 1e6, (create_image_n() - l_ci_n) / 120.0, (create_image_ns() - l_ci_ns) / 120.0 / 1e6);
+        l_cr_ns = texture_create_ns(), l_ci_n = create_image_n(), l_ci_ns = create_image_ns();
         l_gpu_up = st_gpu_up_ns, l_gpu_gap = st_gpu_gap_ns, st_gpu_gap_max_ns = 0;
         if (feed_on()) {   // (stream ORDER3, RX_VK_FEED_LOG)
             std::vector<mkwvk::feed::Rec> v;

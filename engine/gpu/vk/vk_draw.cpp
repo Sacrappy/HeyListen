@@ -3395,9 +3395,19 @@ bool trace_tex_wanted(const Texture* t) {
     return !want.empty() && trace_tex_mask == (1u << want.size()) - 1;   // (a draw with all of them)
 }
 thread_local VkFormat last_view_format = VK_FORMAT_UNDEFINED;   // (hookshot: RX_VK_LOG_IMG, the view last made)
+/// (RX_VK_LOG_IMG_FROM=<frame>, RX_VK_LOG_IMG_MAX=<lines>, default 16 and 40) the lines of RX_VK_LOG_IMG start at that texture frame, so a
+/// frame of the run's middle can be logged for every program (RX_VK_LOG_IMG=0,1,2,...,f): what each reads and writes, with texture ids
+bool log_img_from_ok() {
+    static const uint64_t from = getenv("RX_VK_LOG_IMG_FROM") ? (uint64_t)atoll(getenv("RX_VK_LOG_IMG_FROM")) : 0;
+    return !from || texture_frame_no() >= from;
+}
+int log_img_max(int dflt) {
+    static const int m = getenv("RX_VK_LOG_IMG_MAX") ? atoi(getenv("RX_VK_LOG_IMG_MAX")) : 0;
+    return m > 0 ? m : dflt;
+}
 bool log_img_wanted(uint64_t key) {   // (hookshot) RX_VK_LOG_IMG=<key prefix,...>: its texture and image bindings, 8 times
     static const char* want = getenv("RX_VK_LOG_IMG");
-    if (!want) return false;
+    if (!want || !log_img_from_ok()) return false;
     char hex[24];
     snprintf(hex, sizeof hex, "%016llx", (unsigned long long)key);
     for (const char* q = want; *q;) {
@@ -4689,7 +4699,7 @@ void build_descriptors(const NvnState& s, const Program& p) {
                 if (view && tex && trace_tex_wanted(tex)) trace_tex_hit = tex;
                 if (log_img_wanted(p.key)) {
                     static std::atomic<int> told{0};
-                    if (told++ < 40)
+                    if (told++ < log_img_max(40))
                         logf("vk: img prog %016llx texture %u: handle %#x, shader integer %d type %d depth %d, view format "
                              "%d, texture #%d format %d %ux%ux%u x%u levels %u sparse %d view %p", (unsigned long long)p.key, k,
                              handle, (int)d.is_integer, (int)d.type, (int)d.is_depth, (int)last_view_format,
@@ -4731,11 +4741,12 @@ void build_descriptors(const NvnState& s, const Program& p) {
                 if (view && tex) draw_sampled().push_back(tex);
                 if (log_img_wanted(p.key)) {
                     static std::atomic<int> told{0};
-                    if (told++ < 16)
+                    if (told++ < log_img_max(16))
                         logf("vk: img prog %016llx image %u: handle %#x, shader integer %d format %d (view as %d), "
-                             "view format %d, texture format %d", (unsigned long long)p.key, k, handle,
+                             "view format %d, texture #%d format %d %ux%u written %d", (unsigned long long)p.key, k, handle,
                              (int)d.is_integer, (int)d.format, (int)image_format(d.format),
-                             (int)last_view_format, tex ? (int)tex->format : -1);
+                             (int)last_view_format, tex ? (int)tex->id : -1, tex ? (int)tex->format : -1,
+                             tex ? tex->width : 0, tex ? tex->height : 0, (int)d.is_written);
                 }
                 if (tex && tex->sparse && d.is_written) {
                     static int logged;
@@ -5853,7 +5864,7 @@ int depth_ro_mode() {
     static const int v = [] {
         const char* e = getenv("RX_VK_DEPTH_RO");
         if (e && !strcmp(e, "check")) return 2;
-        return !e || !env_value_off(e) ? 1 : 0;
+        return !e || !env_value_off(e) ? 1 : 0;   // on by default: exact, no depth write-back
     }();
     return v;
 }
@@ -13161,7 +13172,24 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, bound);
     if (!bind_descriptors(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, p)) SKIP_HERE();
     push_constants(cmd, p, nullptr);
+    // (RX_VK_PASS_TIMING_ISOLATE=<program key, hex>, diagnostic, off by default) the span of that program's dispatches alone: an
+    // execution barrier before the first timestamp and another before the dispatch, so what ran just before it is not in its span
+    static const uint64_t iso_key = [] {
+        const char* e = getenv("RX_VK_PASS_TIMING_ISOLATE");
+        return e && *e ? (uint64_t)strtoull(e, nullptr, 16) : 0ull;
+    }();
+    const bool iso = iso_key && p.key == iso_key && gprof_on();
+    const auto iso_barrier = [&] {
+        VkMemoryBarrier2 mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        mb.srcStageMask = mb.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        mb.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT, mb.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+        VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        di.memoryBarrierCount = 1, di.pMemoryBarriers = &mb;
+        vkCmdPipelineBarrier2(cmd, &di);
+    };
+    if (iso) iso_barrier();
     gprof_begin(cmd);
+    if (iso) iso_barrier();
     if (stats_frame_now()) {   // (EvilOOT, RX_VK_DRAW_STATS) the pointers this dispatch's small buffers hold
         const auto scan = [&](const nvn_p_bind_buf& b, uint64_t most) {
             if (!b.addr || !b.size) return;
