@@ -5654,6 +5654,7 @@ struct Pass {
     // and the attachments its load operation clears: colour i bit i, depth bit 8)
     uint32_t dw_draws = 0, disc_draws = 0, a2c_draws = 0, latez_draws = 0, blend_draws = 0;
     uint16_t load_cleared = 0;
+    bool depth_ro = false;   // (RX_VK_DEPTH_RO: begun with the depth and stencil kept, not stored: only draws that write neither may join it)
 };
 TLS_OBJECT(pass, Pass)
 thread_local bool work_since_barrier = false;   // (GPU work recorded since the last full barrier: a dispatch orders after it)
@@ -5844,13 +5845,36 @@ bool pass_continues(const Targets& at) {
     return same;
 }
 
-void begin_pass(VkCommandBuffer cmd, const Targets& at) {
+/// (RX_VK_DEPTH_RO, Sacrappy 2026; unset: on, =0: off, =check: the decision is made and counted, the store kept) A pass whose draws
+/// write neither depth nor stencil is begun with storeOp NONE for them (VK_EXT_load_store_op_none): what the pass loaded is what is
+/// in the image, so nothing is written back (the full-screen passes of the frame carry a 2560x1440 depth and stencil they only read).
+/// A draw that does write ends such a pass and begins a normal one; a clear is always a write
+int depth_ro_mode() {
+    static const int v = [] {
+        const char* e = getenv("RX_VK_DEPTH_RO");
+        if (e && !strcmp(e, "check")) return 2;
+        return !e || !env_value_off(e) ? 1 : 0;
+    }();
+    return v;
+}
+std::atomic<int64_t> depth_ro_passes{0}, depth_ro_total{0}, depth_ro_splits{0};
+bool draw_keeps_depth(const NvnState& s, const Targets& at) {   // (the draw writes neither depth nor stencil)
+    return at.depth && !s.ds.dw && !(has_stencil(at.depth_format) && s.ds.st);
+}
+
+void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false) {
     Pass& ps = pass();   // (hookshot, once: the accessor is a call and a thread-local read at each use (__tls_get_addr in the shared library). The same object for the thread's life: draw_begin_recording resets it in place)
     bool same = ps.open && ps.depth == at.depth_view && ps.n == at.n && ps.width == at.width &&
                 ps.height == at.height;
     for (int i = 0; i < at.n && same; i++) same = ps.color[i] == at.color_view[i];
+    if (same && ps.depth_ro && !depth_ro) {   // (RX_VK_DEPTH_RO: a draw that writes depth or stencil, or a clear, in a pass that does not store them)
+        depth_ro_splits++;
+        if (depth_ro_mode() == 1) same = false;   // (=check only counts)
+    }
     if (same) return;
     end_pass(cmd);
+    if (load_clear.depth) depth_ro = false;
+    depth_ro = depth_ro && at.depth && depth_ro_mode() && (depth_ro_mode() == 2 || dev.load_store_op_none);
     // (GPUPOV) the barrier this pass starts with, left out when the work recorded since the command buffer's last one wrote
     // nothing this pass writes and nothing the draw about to be recorded samples (RX_VK_BARRIER_HAZARD=2; with the audit on,
     // it counts what it found either way). The draw's descriptors are built before its pass begins (draw(), build_descriptors)
@@ -5886,6 +5910,7 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at) {
         da.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
         da.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
         da.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        if (depth_ro && depth_ro_mode() == 1) da.storeOp = VK_ATTACHMENT_STORE_OP_NONE_EXT;
         if (load_clear.depth) {
             da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
             da.clearValue.depthStencil = load_clear.ds;
@@ -5894,6 +5919,14 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at) {
         }
         texture_written(at.depth, "a pass's depth target");
         texture_rendered(at.depth);
+    }
+    ps.depth_ro = depth_ro;
+    {
+        const int64_t t = ++depth_ro_total;
+        if (depth_ro) depth_ro_passes++;
+        if (depth_ro_mode() && t % 30000 == 0)
+            logf("vk: depth read-only passes (RX_VK_DEPTH_RO%s): %lld of %lld passes, %lld read-only ones ended by a draw or a clear that writes",
+                 depth_ro_mode() == 2 ? "=check" : "", (long long)depth_ro_passes.load(), (long long)t, (long long)depth_ro_splits.load());
     }
     ps.depth = at.depth_view;
     ps.depth_tex = at.depth, ps.depth_level = at.depth_level, ps.depth_layer = at.depth_layer;
@@ -9794,7 +9827,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
             // sampled draw_hazards neither logs nor ends the pass. Here gfx_sampled still holds the last recorded draw's, which is
             // what a later draw reusing that draw's descriptors needs, so it is neither read nor changed)
             FINE_SCOPE(FT_HAZARD);
-            begin_pass(cmd, at);
+            begin_pass(cmd, at, true);   // (the draw is left out: it writes nothing)
         }
         ps.prog = p.key;
         if (!ps.first_prog) ps.first_prog = p.key;
@@ -10038,7 +10071,7 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
     if (hazard_draw_reads_unordered(cmd, gfx_sampled().data(), gfx_sampled().size())) end_pass(cmd);
     {
         FINE_SCOPE(FT_HAZARD);
-        begin_pass(cmd, at);
+        begin_pass(cmd, at, draw_keeps_depth(s, at));
     }
     probe_draw(s, p, ps.draws);   // (hookshot: RX_VK_PROBE)
     // (GPUPOV) a draw whose program stores to a storage buffer, an image or global memory: what it writes is not named, so the
