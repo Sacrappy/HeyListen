@@ -15,6 +15,7 @@ python -I -B tests/test_nvn_copy_lock.py [--cc gcc]
 """
 import argparse
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import tempfile
@@ -36,6 +37,9 @@ static void ReleaseSRWLockExclusive(SRWLOCK *l) { pthread_rwlock_unlock(l); }
 static void AcquireSRWLockShared(SRWLOCK *l) { pthread_rwlock_rdlock(l); }
 static void ReleaseSRWLockShared(SRWLOCK *l) { pthread_rwlock_unlock(l); }
 static LONG64 InterlockedAdd64(volatile LONG64 *p, LONG64 v) { return __atomic_add_fetch(p, v, __ATOMIC_SEQ_CST); }
+static LONG64 InterlockedIncrement64(volatile LONG64 *p) { return __atomic_add_fetch(p, 1, __ATOMIC_SEQ_CST); }
+#include <time.h>
+static int64_t hos_now_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000ll + t.tv_nsec; }
 static void die(const char *fmt, ...) { va_list a; va_start(a, fmt); vfprintf(stderr, fmt, a); va_end(a); fputc('\n', stderr); exit(3); }
 static void hos_log(const char *fmt, ...) { (void)fmt; }
 static void *hos_xmalloc(size_t n, const char *w) { (void)w; void *p = malloc(n); if (!p) exit(3); return p; }
@@ -58,7 +62,24 @@ static void *hos_guest_range(uint64_t a, uint64_t n) {
 
 MAIN = r'''
 #define FAIL(...) do { fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); return 1; } while (0)
-int main(void) {
+static size_t dead_n(void) { return ndead + ndheap + ndheld; }
+static int cache_test(void) {   /* (HL_REC_REPLAYED_US=1000000: one answer a second, asked only when asked for, never lower) */
+    replayed = 5;
+    if (replayed_cached(0) != 0) FAIL("the cache answered before anyone asked");
+    if (replayed_cached(1) != 5) FAIL("the first ask did not read the replay");
+    replayed = 9;
+    if (replayed_cached(1) != 5 || replayed_cached(0) != 5) FAIL("an ask inside the gap read the replay again");
+    replayed_seen_at = 0;
+    if (replayed_cached(1) != 9) FAIL("an ask past the gap did not read the replay");
+    replayed_seen_at = 0, replayed = 7;
+    if (replayed_cached(1) != 9) FAIL("a lower answer lowered the count");
+    replayed_seen_at = 0, replayed = 12;
+    if (replayed_cached(1) != 12) FAIL("a later ask did not rise");
+    puts("ok");
+    return 0;
+}
+int main(int argc, char **argv) {
+    if (argc > 1) return cache_test();
     rec_buckets = (rec_node **)calloc(REC_BUCKETS, sizeof *rec_buckets);
     static uint8_t *copies[3000];
     for (int i = 0; i < 3000; i++) {
@@ -84,13 +105,13 @@ int main(void) {
     AcquireSRWLockExclusive(&copy_lock);
     sweep_overwritten_copies();   /* (one slice: some of the overwritten copies, not all) */
     ReleaseSRWLockExclusive(&copy_lock);
-    if (!ndead || ndead >= 1000) FAIL("one slice let go %zu of the 1000 (a slice is not a part of the buckets)", ndead);
+    if (!dead_n() || dead_n() >= 1000) FAIL("one slice let go %zu of the 1000 (a slice is not a part of the buckets)", dead_n());
     for (unsigned k = 1; k < sweeps; k++) {   /* (the rest of the round: every bucket seen once) */
         AcquireSRWLockExclusive(&copy_lock);
         sweep_overwritten_copies();
         ReleaseSRWLockExclusive(&copy_lock);
     }
-    if (ncopies != 2000 || ndead != 1000) FAIL("one round of slices: %zu live, %zu let go (want 2000, 1000)", ncopies, ndead);
+    if (ncopies != 2000 || dead_n() != 1000) FAIL("one round of slices: %zu live, %zu let go (want 2000, 1000)", ncopies, dead_n());
     for (int i = 0; i < 3000; i++) {
         const uint64_t h = (uint64_t)(uintptr_t)copies[i];
         const int live = i % 3 != 0;
@@ -98,11 +119,11 @@ int main(void) {
         if (live) check_handle(h);
     }
     AcquireSRWLockExclusive(&copy_lock);
-    replayed = 5, free_dead_copies();
+    replayed = 5, free_dead_copies(UINT64_MAX);
     if (freed || dead_first != 10) FAIL("freed before the replay passed them: %d (first %llu)", freed, (unsigned long long)dead_first);
-    replayed = 10, free_dead_copies();
+    replayed = 10, free_dead_copies(UINT64_MAX);
     ReleaseSRWLockExclusive(&copy_lock);
-    if (freed != 1000 || ndead || dead_first != UINT64_MAX) FAIL("once passed: %d freed, %zu left", freed, ndead);
+    if (freed != 1000 || dead_n() || dead_first != UINT64_MAX) FAIL("once passed: %d freed, %zu left", freed, dead_n());
     /* (HOS_NVN_CALL_REF) a copy that is called by reference stays while a caller copy holds the reference, whatever the replay did */
     {
         copy_prefix *A = (copy_prefix *)calloc(1, sizeof *A + 64), *B = (copy_prefix *)calloc(1, sizeof *B + 64 + 8);
@@ -112,12 +133,12 @@ int main(void) {
         pushed = 20;
         AcquireSRWLockExclusive(&copy_lock);
         dead_copy_add(A, 21);
-        replayed = 21, free_dead_copies();
-        if (freed != 1000 || ndead != 1 || dead_first != UINT64_MAX) FAIL("a referenced copy was freed or kept scanning: %d freed, %zu left, first %llu", freed, ndead, (unsigned long long)dead_first);
+        replayed = 21, free_dead_copies(UINT64_MAX);
+        if (freed != 1000 || dead_n() != 1 || dead_first != UINT64_MAX) FAIL("a referenced copy was freed or kept scanning: %d freed, %zu left, first %llu", freed, dead_n(), (unsigned long long)dead_first);
         dead_copy_add(B, 22);   /* (the caller goes: the callee goes with it, in the same pass) */
-        replayed = 22, free_dead_copies();
+        replayed = 22, free_dead_copies(UINT64_MAX);
         ReleaseSRWLockExclusive(&copy_lock);
-        if (freed != 1002 || ndead || dead_first != UINT64_MAX) FAIL("the caller and the callee it held: %d freed, %zu left", freed, ndead);
+        if (freed != 1002 || dead_n() || dead_first != UINT64_MAX) FAIL("the caller and the callee it held: %d freed, %zu left", freed, dead_n());
     }
     puts("ok");
     return 0;
@@ -202,9 +223,11 @@ def main():
         c.write_text(STUBS + tables + check + MAIN, encoding="utf-8")
         subprocess.run([cc, "-std=gnu11", "-D_GNU_SOURCE", "-O1", "-Wall", "-Wno-unused-function", "-Wno-unused-variable",
                         "-pthread", str(c), "-o", str(exe)], check=True)
-        r = subprocess.run([str(exe)], text=True, capture_output=True, timeout=60)
-        if r.returncode or r.stdout.strip() != "ok":
-            raise SystemExit(r.stderr or r.stdout or "exit %d" % r.returncode)
+        for env, args in (({"HL_REC_DEAD_HEAP": "0", "HL_REC_REPLAYED_US": "0"}, []), ({"HL_REC_DEAD_HEAP": "1", "HL_REC_REPLAYED_US": "0"}, []), ({"HL_REC_REPLAYED_US": "1000000"}, ["cache"])):
+            # (the dead list as a heap with the short list beside it: the same copies kept and let go; the replay's answer cached)
+            r = subprocess.run([str(exe)] + args, text=True, capture_output=True, timeout=60, env=dict(os.environ, **env))
+            if r.returncode or r.stdout.strip() != "ok":
+                raise SystemExit("%s %s: %s" % (env, args, r.stderr or r.stdout or "exit %d" % r.returncode))
     with tempfile.TemporaryDirectory(prefix="nvn-call-ref-") as tmp:   # (HOS_NVN_CALL_REF: flatten, the expansion and the accounting)
         cr = src.index("typedef struct { uint64_t owner; uint8_t *seg")
         crt = src[cr:src.index(chr(10), cr) + 1]

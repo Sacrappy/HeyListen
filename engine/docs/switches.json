@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1737,
+ "count": 1740,
  "switches": [
   {
    "name": "A64_",
@@ -4404,6 +4404,69 @@
    "use": null
   },
   {
+   "name": "HL_REC_DEAD_HEAP",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1807
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(RECJOB1) HL_REC_DEAD_HEAP (default on; 0: off): the dead copies in a min-heap by `after`, with a short list beside it for the ones the replay has passed but a reference still holds. free_dead_copies above went through the whole list at every pass: every AddControlMemory and every sweep, under copy_lock, once the replay had moved past the least `after` (a pass is due after each submit the replay finishes), over the thousand or so copies released in the last frames: 1.0 us of every AddControlMemory's 2.0 held (HL_REC_LOCK_STAT, Market and Field), the six recording threads queueing behind it (3.3 us waited a call). The heap looks only at the copies whose `after` the replay has passed.",
+   "comment": "(RECJOB1) HL_REC_DEAD_HEAP (default on; 0: off): the dead copies in a min-heap by `after`, with a short list beside it for the ones the replay has passed but a reference still holds. free_dead_copies above went through the whole list at every pass: every AddControlMemory and every sweep, under copy_lock, once the replay had moved past the least `after` (a pass is due after each submit the replay finishes), over the thousand or so copies released in the last frames: 1.0 us of every AddControlMemory's 2.0 held (HL_REC_LOCK_STAT, Market and Field), the six recording threads queueing behind it (3.3 us waited a call). The heap looks only at the copies whose `after` the replay has passed.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REC_LOCK_STAT",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1665
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(RECJOB1) HL_REC_LOCK_STAT=1: where the recording threads wait in the command buffer layer (a measurement: ns summed over all threads, logged every 60000 recordings): the copy_lock waits and holds of AddControlMemory and EndRecording, the pool lock, the dead copies' release, the sweep.",
+   "comment": "(RECJOB1) HL_REC_LOCK_STAT=1: where the recording threads wait in the command buffer layer (a measurement: ns summed over all threads, logged every 60000 recordings): the copy_lock waits and holds of AddControlMemory and EndRecording, the pool lock, the dead copies' release, the sweep.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REC_REPLAYED_US",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1777
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(RECJOB1) HL_REC_REPLAYED_US=<us> (default 1000; 0: off): what the dead copies' release asks of the replay. rx_nvn_replayed() is a lock on the replay's present_mu and a vkGetSemaphoreCounterValue, and free_dead_copies called it under copy_lock at every AddControlMemory and every sweep: the six recording threads queued on copy_lock behind a driver call and a lock they share with the present (HL_REC_LOCK_STAT: 1.0 us of the 2.0 held by an AddControlMemory; \"ntdll, hookshot_vk, free_dead_copies\" is the stack of 65 of the Market's samples under it). With this switch AddControlMemory asks BEFORE it takes copy_lock, at most once in <us> across the threads (an older answer is used between; the count only rises, so an older answer lets go of less, never of a copy the replay has not passed), and not at all while no dead copy waits; the sweep uses the last answer.",
+   "comment": "(RECJOB1) HL_REC_REPLAYED_US=<us> (default 1000; 0: off): what the dead copies' release asks of the replay. rx_nvn_replayed() is a lock on the replay's present_mu and a vkGetSemaphoreCounterValue, and free_dead_copies called it under copy_lock at every AddControlMemory and every sweep: the six recording threads queued on copy_lock behind a driver call and a lock they share with the present (HL_REC_LOCK_STAT: 1.0 us of the 2.0 held by an AddControlMemory; \"ntdll, hookshot_vk, free_dead_copies\" is the stack of 65 of the Market's samples under it). With this switch AddControlMemory asks BEFORE it takes copy_lock, at most once in <us> across the threads (an older answer is used between; the count only rises, so an older answer lets go of less, never of a copy the replay has not passed), and not at all while no dead copy waits; the sweep uses the last answer.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_REGION_KEEP",
    "area": "native",
    "group": "Native engine",
@@ -5189,7 +5252,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 3224
+     "line": 3371
     }
    ],
    "default": "unset",
@@ -5310,7 +5373,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 1919
+     "line": 2051
     }
    ],
    "default": "unset",
@@ -5331,7 +5394,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2557
+     "line": 2704
     }
    ],
    "default": "unset",
@@ -7017,7 +7080,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2339
+     "line": 2486
     }
    ],
    "default": "0",
@@ -9834,7 +9897,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2121
+     "line": 2268
     }
    ],
    "default": "unset",
@@ -9855,7 +9918,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1961
+     "line": 2093
     }
    ],
    "default": "unset",
@@ -9876,7 +9939,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2904
+     "line": 3051
     }
    ],
    "default": "off (unset)",
@@ -10048,7 +10111,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1837
+     "line": 1969
     }
    ],
    "default": "off (unset)",
@@ -10111,7 +10174,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2052
+     "line": 2187
     }
    ],
    "default": "unset",
@@ -10132,7 +10195,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 3868
+     "line": 4015
     }
    ],
    "default": "off (unset)",
@@ -10195,7 +10258,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2698
+     "line": 2845
     }
    ],
    "default": "unset",
@@ -10216,12 +10279,12 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2703
+     "line": 2850
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nvn_native.c:2703 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nvn_native.c:2850 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10237,7 +10300,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2390
+     "line": 2537
     }
    ],
    "default": "0",
@@ -10258,7 +10321,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2631
+     "line": 2778
     }
    ],
    "default": "0",
@@ -11067,7 +11130,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1830
+     "line": 1962
     }
    ],
    "default": "unset",
@@ -22235,7 +22298,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2112
+     "line": 2259
     }
    ],
    "default": "unset",
@@ -26350,7 +26413,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2790
+     "line": 2937
     }
    ],
    "default": "off (unset)",

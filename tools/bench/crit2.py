@@ -117,6 +117,8 @@ def split_work(ev, th, b, e, out, main_th, names):
     i = bisect.bisect_right(ts, b) - 1
     t = b
     while t < e:
+        while i + 1 < len(ts) and ts[i + 1] <= t:   # marks with the same stamp (a job that begins and ends at once): the last one holds
+            i += 1
         fn = lst[i][1] if i >= 0 else None
         end = min(e, ts[i + 1]) if i + 1 < len(ts) else e
         if end <= t:

@@ -1300,3 +1300,46 @@ The lag log's `trs0` (hand-over to the order thread's recording start) is 0.24 m
 - Not exact and not a gain: `RX_VK_RB_EARLY_PREV=1` (-0.2 ms chain, -0.08 ms period in the Field); the order-thread spin (0).
 - Inferred: the loop pairing (hand-over k, order thread of frame k, culling read of frame k+1) comes from clusters in the lag log, not from a per-frame id; the ready-to-start delay of jobs is not in the path walk's gap items.
 - No gap is large (0.47 / 0.30 ms of 8.86 / 7.66), so no scheduling cut of the exact kind exists on the path as walked. What is left is work: the module runner's recording jobs (`0x80083960`, 2.2 ms a frame in the Market, 2.1 in the Field outside the culling group; the project's `hl::gfx` native-brick domain, replay check 0 mismatches, gate hash) and, in the Field only, the order thread's replay up to the culling-result program (4.35 ms), which the game's chain waits for.
+
+
+# Twentieth session (RECJOB1, 4 December 2026): what the module runner's recording jobs are, and the recording layer's lock
+
+Builds `rj1s` to `rj1g` (this branch, `refactor/rec-jobs` from `refactor/crit-path`), 7800X3D + RTX 5070, uncapped (`HL_FPS_LIMIT=360`), scripted keyboard-deaf runs on `market-mid` / `hyrule-field` (`map:` Market_Child / HyruleField_Child in every log). Sampler runs on `mw1d` (CRIT1's build, same code): `HOS_SAMPLE_ALL`, `HOS_SAMPLE_JOBS=1`, 1 ms rounds, 60 s windows, read per job object with local scripts in `E:\OOT\scratch-recjob` (maps from the local game map: local only). **The pilot's games and builds shared this PC for most runs (the same arm ranged 54 to 130 fps in the Field): the A/B period is not resolved, the per-call lock times and the path items below are the evidence. The sampled Market run went at 52 fps, so its lock shares are inflated.**
+
+## 1. A fault of `crit2.py` corrected: a job that begins and ends in the same stamp
+
+`split_work` took, when two marks have the same time stamp (a job `0x80083960` that begins and ends at once, object `0x1034665268`, 224 times in a run), the first of them for the whole stretch up to the next mark: it gave that dummy object 0.3 ms a frame that belongs to the serial recording job. Fixed (the last mark of a stamp holds). CRIT1's section 2 figures move: three runs a scene, medians, ms a frame on the path: **Market cycle 8.94 (8.85 to 8.97): the six culling-group objects 1.23, all other `0x80083960` objects 2.10 (CRIT1: 1.18 / 2.2); Field cycle 7.57: 2.51 / 1.81.** (the other items of the table are not re-derived.)
+
+## 2. What the 2.1 ms (Market) / 1.8 ms (Field) are
+
+| | Market ms a frame on the path | Field | what |
+|---|---:|---:|---|
+| objects `...5b28` (0.99), `...5c40` (0.26) and the small kinds: **`0x8006cd60`**, the serial command-buffer recording job | 1.38 | 1.18 | one command buffer, the scene pass `0x80660320` under the global listener mutex, the slot scan `0x80364080` |
+| six objects `...5a10`..`...5af0`: **`0x80084de0`**, the render recording jobs (the prepare hook `0x8008fc00` inside) | 0.52 | 0.43 | 5 or 6 in parallel, one per list |
+| the rest (`0x8007c120` invalidate, `0x8007b520`, tiny serial ones) | 0.21 | 0.21 | |
+
+Sampler composition (leaf of each sample, by whose code it is; non-poll samples of the group's objects):
+
+| | translated game code | our NVN layer + allocation + memcpy | our OS layer (guest mutexes) | our hl bridges |
+|---|---:|---:|---:|---:|
+| `0x8006cd60` jobs, Market / Field | 51 / 50 % | 28 / 30 % | 16 / 17 % | 5 / 3 % |
+| `0x80084de0` jobs, Market / Field | 18 / 21 % | 55 / 65 % | 3 / 2 % | 25 / 11 % |
+
+So **about half of the serial job and four fifths of the render recording jobs are our host code**, on the path about 1.1 ms of the 2.1 (Market). The items: in the `0x80084de0` jobs, `nvnCommandBufferAddControlMemory` and `EndRecording` end in ntdll (the wait on `copy_lock`, the recording copies' lock) in 30 % (Market) to 43 % (Field) of their samples, `free_dead_copies` 3 to 4 %, `check_handle` 3 to 5 %, the prepare hook's reads (`PrepareBridge::read` 8 % Market, `Prepare::decide`, `hl_gfx_prep_apply`) about 14 %, the guest body `0x80084de0` itself 7 to 9 %. In the `0x8006cd60` jobs: guest mutex lookup and lock around `0x80364080`'s slot scan (`obj` 8 %, `mutex_lock` 4 to 6 %, `LockMutex`, `mutex_give`: 14 to 17 % together, cache misses on scattered mutex objects: not cut), mem* 8 %, `free_dead_copies` / `EndRecording` / `AddControlMemory` / `inline_recording` about 10 %, the rest of the translated code flat over dozens of functions (`0x8005ed00` 5 %, `0x802737a0`, `0x8008b3e0`, ...).
+
+## 3. The recording copies' lock: measured, two exact cuts (on by default)
+
+`HL_REC_LOCK_STAT=1` (diagnostic, logs every 60,000 recordings): per call, Market: **`AddControlMemory` waited 3.7 to 4.1 us for `copy_lock` and held it 2.3 to 2.6, `EndRecording` waited 2.3 to 3.1 and held 0.45** (Field: 4.1 / 2.5, 3.3 / 0.46); about 95 `AddControlMemory` and as many `EndRecording` a frame. Of the 2.3 us held, **1.0 to 1.3 us was `free_dead_copies`**, and not the frees (a trial that let the frees go after the lock, `HL_REC_FREE_OUT`, changed nothing and was removed): the sampler's stack is `ntdll, hookshot_vk, free_dead_copies`, and the one call into the renderer is `rx_nvn_replayed()` = `get_replayed()`: the replay's `present_mu`, `vkGetSemaphoreCounterValue` and `memory_staged_apply`, called under `copy_lock` at every `AddControlMemory` and sweep, and then a walk of the whole dead list (about a thousand copies) at each pass.
+
+- `HL_REC_REPLAYED_US=<us>` (default 1000; 0: as before): `AddControlMemory` asks the replay BEFORE it takes `copy_lock`, at most once in <us> across threads, and not while no dead copy waits; the sweep uses the last answer. The count only rises, so an older answer lets go of less, never of a copy the replay has not passed. Exact: the same copies are let go on the same condition, at most <us> later.
+- `HL_REC_DEAD_HEAP` (default on; 0: the whole-list scan): the dead copies in a min-heap by `after` with a short list for the ones a reference holds: a pass looks only at the copies whose `after` the replay passed. Same copies on the same condition, order not kept.
+
+Per call after (interleaved with the switches off, Market; Field alike): **`AddControlMemory` held 0.9 to 1.0 us (was 2.3 to 2.6; dead release 1.26 -> 0.08), `EndRecording` waited 1.0 (was 2.3 to 3.1), held 0.33 to 0.35.** What is left of `AddControlMemory`'s wait (about 3 us) is mostly the ask itself (11 us a ask, one in ten calls with 250 us; the default is now 1000) and the queue. `crit2.py --objs`, the six `0x80084de0` objects on the path, three valid pairs (both periods unspoilt by the pilot): Market 0.57 -> 0.49, 0.55 -> 0.47, Field 0.46 -> 0.38 ms a frame (**-0.08 ms each time**); the `0x8006cd60` objects 1.57 -> 1.60, 1.72 -> 1.36, 1.31 -> 1.29 (inside the spread). Cycle: 9.87 -> 9.50, 9.52 -> 9.78, 8.17 -> 8.34 ms (not resolved: spread 0.1 to 0.3, the machine shared). Not worse in any measure that is not noise; on by the owner's rule of 5 Dec (an exact cut that lowers work stays on).
+
+Proof of exactness: `tests/test_nvn_copy_lock.py` (extended: the dead list as a list and as a heap, a copy held by a reference, the replay's answer cache never lowered), host code only, no record changes (no DRAW_CHECK needed). Soak: 4 runs of 100 s each of Market and Field with the cuts on and 4 with them off, no crash or hang (one boot of the control arm never reached play, the title skip: not a crash).
+
+## 4. Measured and not kept, not done, next step
+
+- Not kept: `HL_REC_FREE_OUT` (frees outside the lock: no change).
+- Not done: the guest mutex lookup in the slot scan (a native `0x80364080` would be the way; cache misses, not cuttable in `obj`); `HOS_NVN_CALL_REF` (exists, exact by its reference proof, memcpy is 8 % of the serial job's samples) to be proved on the four saves and turned on; the prepare hook's bridge reads; a larger first segment for recordings (`cmd_reserve_rec` regrows from 64 KiB). Pictures of the four scenes, 5 x 100 s on the two other scenes and the replay checks were not made in this session (the cuts change no record and no job code; the pilot's gate covers them).
+- Next step: the replay's ask without the lock (a `get_replayed_try`), then `HOS_NVN_CALL_REF` by default with its proof, then a native `0x80364080`.
