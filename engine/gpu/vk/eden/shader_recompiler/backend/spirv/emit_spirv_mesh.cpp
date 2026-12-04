@@ -715,6 +715,9 @@ void EmitMeshPrologue(EmitContext& ctx) {
                                ctx.mesh_info.payload_words)};
             ctx.OpStore(SharedWord(ctx, ctx.mesh_payload, at), ctx.u32_zero_value);
         }
+        // (the zeroes land before the workgroup index: with fewer payload words than threads the clamped zero stores hit
+        // word 0 too, and without this barrier one could land after the index (GPU-AV SharedMemoryDataRace, 960M, Dec 2026))
+        Barrier(ctx);
         if (ctx.mesh_info.payload_words) {
             ctx.OpStore(SharedWord(ctx, ctx.mesh_payload, ctx.u32_zero_value), WorkgroupId(ctx));
         }
