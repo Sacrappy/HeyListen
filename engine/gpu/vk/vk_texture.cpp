@@ -4267,9 +4267,80 @@ unsigned view_layer(const nvn_view* v) {
     return v && v->set_layers ? v->min_layer : 0;
 }
 
+// (RX_VK_TEX_GET_MEMO, Longshot 4e762a4b2 by siantm "64x2 TexGetMemo", rewritten for this tree; off by default, =1 on, =check each hit is looked up
+// the long way too and compared) The texture a descriptor's raw fields found last time, kept by this thread while no texture has gone since
+// (texture_destroy_generation: every erase from `textures` is behind a destroy_later, which bumps it). The slow path below works the key from
+// exactly these fields, so the same fields are the same key and the same texture
+struct TexGetKey {
+    uint64_t gpu;
+    uint32_t width, height, depth, levels, stride, tiles;
+    uint16_t format, target;
+    uint8_t samples, linear;
+    bool operator==(const TexGetKey& o) const {
+        return gpu == o.gpu && width == o.width && height == o.height && depth == o.depth && levels == o.levels && stride == o.stride &&
+               tiles == o.tiles && format == o.format && target == o.target && samples == o.samples && linear == o.linear;
+    }
+};
+struct TexGetSlot {
+    TexGetKey key;
+    Texture* tex;
+    uint64_t gen;
+};
+struct TexGetMemo {
+    TexGetSlot slot[64][2];
+    uint64_t victim_bits;
+};
+thread_local TexGetMemo tex_get_memo;
+std::atomic<int64_t> st_tgm_hits{0}, st_tgm_checked{0}, st_tgm_bad{0};
+int tex_get_memo_mode() {
+    static const int m = [] {
+        const char* e = getenv("RX_VK_TEX_GET_MEMO");
+        if (!e) return 0;   // (off by default: the textures' slot section did not get cheaper, 2.98 -> 2.92 ms Market with it off)
+        if (!strcmp(e, "check")) return 2;
+        return atoi(e) != 0 ? 1 : 0;
+    }();
+    return m;
+}
+inline bool tex_get_key(const nvn_tex* t, TexGetKey& k) {
+    const bool linear = nvn_tex_is_linear(&t->d) != 0;
+    const int samples = std::max(1, t->d.samples);
+    if ((uint32_t)t->d.format > 0xFFFFu || (uint32_t)t->d.target > 0xFFFFu || samples > 0xFF || t->L.tileH > 0xFFFFu || t->L.tileD > 0xFFFFu) return false;
+    k.gpu = t->gpu, k.width = t->d.width, k.height = t->d.height, k.depth = t->d.depth, k.levels = t->d.levels;
+    k.stride = linear ? t->d.stride : 0;
+    k.tiles = linear ? 0 : (uint32_t)t->L.tileH << 16 | (uint32_t)t->L.tileD;
+    k.format = (uint16_t)t->d.format, k.target = (uint16_t)t->d.target, k.samples = (uint8_t)samples, k.linear = linear;
+    return true;
+}
+inline uint32_t tex_get_set(const TexGetKey& k) {
+    uint64_t h = k.gpu ^ (k.gpu >> 17) ^ (k.gpu >> 33);
+    h ^= (uint64_t)k.width * 0x9e3779b97f4a7c15ull;
+    h ^= (uint64_t)k.height * 0xbf58476d1ce4e5b9ull;
+    h ^= (uint64_t)k.format << 16 | k.target;
+    h ^= h >> 30;
+    return (uint32_t)h & 63;
+}
+
 Texture* texture_get(const nvn_tex* t, bool for_sampling, bool need_attach) {
     PROF_HOT(PROF_TEXGET);
     if (!t || !t->gpu || t->d.target == NVN_TEXTURE_TARGET_BUFFER) return nullptr;
+    const int memo_mode = tex_get_memo_mode();
+    TexGetKey mk{};
+    bool memo_ok = false;
+    uint32_t memo_set = 0;
+    Texture* memo_hit = nullptr;
+    if (memo_mode && tex_get_key(t, mk)) {
+        memo_ok = true;
+        memo_set = tex_get_set(mk);
+        const uint64_t gen = destroy_gens.generation();
+        for (int w = 0; w < 2; w++) {
+            const TexGetSlot& sl = tex_get_memo.slot[memo_set][w];
+            if (sl.tex && sl.gen == gen && sl.key == mk) {
+                memo_hit = sl.tex;
+                break;
+            }
+        }
+        if (memo_hit && memo_mode == 1 && !(need_attach && memo_hit->no_attach)) return texture_touch(memo_hit, for_sampling);
+    }
     const VkFormatInfo fi = vk_format(t->d.format);
     if (fi.format == VK_FORMAT_UNDEFINED) {
         static int seen[256];
@@ -4329,6 +4400,22 @@ Texture* texture_get(const nvn_tex* t, bool for_sampling, bool need_attach) {
         }
     } else {
         tex = it->second.get();
+    }
+    if (memo_ok) {
+        if (memo_mode == 2 && memo_hit) {
+            const int64_t nchk = st_tgm_checked.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (memo_hit != tex && st_tgm_bad.fetch_add(1, std::memory_order_relaxed) < 8)
+                logf("vk: TEX_GET_MEMO check: gpu %#llx memo %p, the long way %p", (unsigned long long)t->gpu, (const void*)memo_hit, (const void*)tex);
+            if (!(nchk & 0xFFFFF))
+                logf("vk: TEX_GET_MEMO check: %lld memo hits compared, %lld differing", (long long)nchk, (long long)st_tgm_bad.load());
+        }
+        const uint64_t gen = destroy_gens.generation();
+        TexGetMemo& m = tex_get_memo;
+        int w = -1;
+        for (int i = 0; i < 2; i++)
+            if (m.slot[memo_set][i].tex && m.slot[memo_set][i].key == mk) w = i;
+        if (w < 0) w = (m.victim_bits >> memo_set & 1) ? 1 : 0, m.victim_bits ^= 1ull << memo_set;
+        m.slot[memo_set][w] = {mk, tex, gen};
     }
     return texture_touch(tex, for_sampling);
 }
