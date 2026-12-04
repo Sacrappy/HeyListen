@@ -47,6 +47,7 @@
 #include "retired_bound.h"    // (issues 131, 121: which retired imports go back once they pass a bound)
 #include "msync_diff.h"       // (TICK-048: the mirror syncs' diff)
 #include "wb_pool_eager.h"
+#include "wb_cpu_words_set.h"   // (RX_VK_WB_CPU_WORDS_FAST)
 #include "wb_guess.h"   // (issue 50: a CPU write makes a lazy pool eager, RX_VK_WB_POOL_EAGER)
 #include "wb_defer.h"        // (WBL1: the write-back put off to the frame's end, RX_VK_WB_LAZY; ProjectReLink, pixl27)
 #include "gone_ring.h"        // (TICK-052: the recording threads' pool table)
@@ -6002,6 +6003,22 @@ std::mutex cpu_words_mu;
 // once when it filled, ~4% of the replay thread in a Kokiri profile; one sorted vector with every write-back's new words
 // merged in moved the whole of it each time, ~2.4% on a 3900X there (11-08): report words come at new addresses all the time)
 std::vector<uint64_t> cpu_words, cpu_words_recent, cpu_words_new;
+// (RX_VK_WB_CPU_WORDS_FAST, Longshot 54877b1a4's idea: the words as a page-keyed bitset, wb_cpu_words_set.h. 0: the sorted vectors above; 1: the
+// bitset; check or 2: both, the sorted answer used, every cut compared. The bitset keeps the forgetting rule of the vectors: merged_n is the
+// words there were at the last merge (a cut, or a full set), pending_n the words noted since, duplicates counted, as cpu_words_new does)
+constexpr int kCpuwFastDefault = 1;
+int cpuw_fast_mode() {
+    static const int m = [] {
+        const char* v = getenv("RX_VK_WB_CPU_WORDS_FAST");
+        if (!v) return kCpuwFastDefault;
+        if (!strcmp(v, "check") || !strcmp(v, "2")) return 2;
+        return (!strcmp(v, "0") || !strcmp(v, "off") || !strcmp(v, "false") || !strcmp(v, "no")) ? 0 : 1;
+    }();
+    return m;
+}
+mkwvk::CpuWordsSet cpu_set;
+size_t cpuw_merged_n = 0, cpuw_pending_n = 0;
+std::atomic<int64_t> cpuw_checks{0}, cpuw_bad{0};
 void sorted_merge(std::vector<uint64_t>& into, const uint64_t* b, const uint64_t* e) {
     const size_t mid = into.size();
     into.insert(into.end(), b, e);
@@ -6295,11 +6312,19 @@ void memory_cpu_owned(uint64_t guest, uint64_t size) {
         }
     } timed(size);
     std::lock_guard lk(cpu_words_mu);
-    if (cpu_words.size() + cpu_words_recent.size() + cpu_words_new.size() > 65536) {   // (as before: forgotten when it gets this big)
+    const int fast = cpuw_fast_mode();
+    if (fast != 1 && cpu_words.size() + cpu_words_recent.size() + cpu_words_new.size() > 65536) {   // (as before: forgotten when it gets this big)
         cpu_words_merge();   // (which leaves cpu_words_new empty)
         if (cpu_words.size() + cpu_words_recent.size() > 65536) cpu_words.clear(), cpu_words_recent.clear();
     }
-    for (uint64_t a = guest & ~7ull; a < guest + size; a += 8) cpu_words_new.push_back(a);
+    if (fast && cpuw_merged_n + cpuw_pending_n > 65536) {   // (the same rule on the bitset)
+        cpuw_merged_n = cpu_set.size(), cpuw_pending_n = 0;
+        if (cpu_set.size() > 65536) cpu_set.clear(), cpuw_merged_n = 0;
+    }
+    for (uint64_t a = guest & ~7ull; a < guest + size; a += 8) {
+        if (fast != 1) cpu_words_new.push_back(a);
+        if (fast) cpu_set.insert(a), cpuw_pending_n++;
+    }
     // (written on the CPU: their pages unknown to the write-back diff's shadows)
     for (uint64_t pg = guest >> kPageShift; pg <= (guest + std::max<uint64_t>(size, 1) - 1) >> kPageShift; pg++) {
         const uint32_t page = (uint32_t)pg;
@@ -6308,6 +6333,18 @@ void memory_cpu_owned(uint64_t guest, uint64_t size) {
 }
 namespace {
 // (a write-back's runs with the replay's own words cut out of them: runs of p, offsets in the pool)
+void cut_cpu_words_set(const Pool& p, const std::vector<VkBufferCopy>& runs, std::vector<VkBufferCopy>& out) {   // (cpu_words_mu held)
+    for (const VkBufferCopy& r : runs) {
+        uint64_t at = r.srcOffset;
+        const uint64_t end = r.srcOffset + r.size;
+        cpu_set.for_each((p.lo + at) & ~7ull, p.lo + end, [&](uint64_t wa) {
+            const uint64_t w = wa - p.lo;
+            if (w > at) out.push_back({at, at, w - at});
+            at = std::max(at, w + 8);
+        });
+        if (end > at) out.push_back({at, at, end - at});
+    }
+}
 void cut_cpu_words(const Pool& p, std::vector<VkBufferCopy>& runs) {
     const bool stats = cpuw_stats_on();
     const auto t0 = stats ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
@@ -6316,9 +6353,29 @@ void cut_cpu_words(const Pool& p, std::vector<VkBufferCopy>& runs) {
         ~End() { if (on) cpuw_st.cut_ns.fetch_add((int64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count(), std::memory_order_relaxed), cpuw_st.cut_n.fetch_add(1, std::memory_order_relaxed), cpuw_st.cut_runs.fetch_add((int64_t)n, std::memory_order_relaxed); }
     } end_{stats, t0, runs.size()};
     std::lock_guard lk(cpu_words_mu);
+    const int fast = cpuw_fast_mode();
+    std::vector<VkBufferCopy> mine;
+    if (fast) {
+        cpuw_merged_n = cpu_set.size(), cpuw_pending_n = 0;
+        if (fast == 1) {
+            if (cpu_set.empty()) return;
+            cut_cpu_words_set(p, runs, mine);
+            runs.swap(mine);
+            return;
+        }
+        cut_cpu_words_set(p, runs, mine);   // (check: compared with the vectors' answer below, which is the one used)
+    }
     cpu_words_merge();
-    if (cpu_words.empty() && cpu_words_recent.empty()) return;
     std::vector<VkBufferCopy> out;
+    if (cpu_words.empty() && cpu_words_recent.empty()) {
+        if (fast == 2) {
+            const bool same = mine.size() == runs.size() && (mine.empty() || !memcmp(mine.data(), runs.data(), mine.size() * sizeof(VkBufferCopy)));
+            const int64_t n = cpuw_checks.fetch_add(1) + 1;
+            if (!same || !cpu_set.empty()) cpuw_bad.fetch_add(1);
+            if (!(n & 0x3FFF)) logf("vk: cpu words check: %lld cuts compared, %lld differing", (long long)n, (long long)cpuw_bad.load());
+        }
+        return;
+    }
     for (const VkBufferCopy& r : runs) {
         uint64_t at = r.srcOffset;
         const uint64_t end = r.srcOffset + r.size;
@@ -6334,6 +6391,12 @@ void cut_cpu_words(const Pool& p, std::vector<VkBufferCopy>& runs) {
             at = std::max(at, w + 8);
         }
         if (end > at) out.push_back({at, at, end - at});
+    }
+    if (fast == 2) {
+        const bool same = mine.size() == out.size() && (mine.empty() || !memcmp(mine.data(), out.data(), mine.size() * sizeof(VkBufferCopy)));
+        const int64_t n = cpuw_checks.fetch_add(1) + 1;
+        if (!same) cpuw_bad.fetch_add(1);
+        if (!(n & 0x3FFF)) logf("vk: cpu words check: %lld cuts compared, %lld differing", (long long)n, (long long)cpuw_bad.load());
     }
     runs.swap(out);
 }

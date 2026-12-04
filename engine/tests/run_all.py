@@ -445,6 +445,10 @@ def cpp_checks(tools, timeout):
     out.append((regmap, build_and_run(regmap, ["-O1", "-Wno-everything", "-I" + eden, "-I" + compat], [])))
     ldsm = "gpu/vk/tests/ldsm_address_test.cpp"   # (LDSM's row addresses kept apart from its shuffles' registers)
     out.append((ldsm, build_and_run(ldsm, ["-O1", "-Wno-everything", "-I" + eden, "-I" + compat], [])))
+    gp32 = "gpu/vk/tests/guest_page_fast32_test.cpp"   # (RX_VK_GP_FAST32: the 32-bit page lookup against the 64-bit form)
+    out.append((gp32, build_and_run(gp32, ["-O1", "-Wall", "-Wextra", "-Werror"], [])))
+    cw = "gpu/vk/tests/wb_cpu_words_set_test.cpp"   # (RX_VK_WB_CPU_WORDS_FAST: the page bitset against a std::set)
+    out.append((cw, build_and_run(cw, ["-O1", "-Wall", "-Wextra", "-Werror"], [])))
     return out, ([] if cxx else ["a C++ compiler"])
 
 
