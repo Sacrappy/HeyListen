@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1744 switches: 56 players may be told to use, 426 diagnostic, 1262 developer-only; 1514 have a real explanation and 230 are marked `undocumented`.
+1746 switches: 56 players may be told to use, 426 diagnostic, 1264 developer-only; 1516 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -70,7 +70,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
 | [Native engine (`HL_*`)](#native-engine-hl_) | 191 | 1 | 53 | 137 |
-| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
+| [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 149 | 10 | 0 | 139 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 324 | 0 | 324 | 0 |
 | [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 106 | 0 | 0 | 106 |
@@ -11693,7 +11693,7 @@ HL_WRAP_TEST=1 (off by default): the function-wrap proof. Wraps f_800219e0, a ge
 
 ## Host and OS (`HOS_*` and the system's variables)
 
-147 switches of the Horizon OS layer, the window and the system.
+149 switches of the Horizon OS layer, the window and the system.
 
 ### Frame rate and timing
 
@@ -11921,13 +11921,13 @@ Everything between a thread's waits is work (guest code and the runtime under it
 
 #### `HOS_JOB_ORDER` - developer
 
-(HeyListen, TICK-047) HOS_JOB_ORDER=1: the game's long jobs first. Needs a lift made with OOT_JOB_ORDER=1 (the hooks below; the default lift has none, so the switch then does nothing). Not adopted: the A/B is inside the spread (perf-audit.md). The BaseProc scheduler (f_8004ab40's object, S) keeps three levels of lock-free ring queues (bounded MPMC, 16-byte cells with a sequence word): level L at S + 0x40 + L * 0x50, each with an A ring (+0x00: size, +0x08 cells, +0x10 head, +0x18 tail) and a B ring (+0x28: size, +0x30 cells, +0x38 head, +0x40 tail). A job is pushed into a B ring by f_8004fa40(S, job) when it becomes ready (its last predecessor done: job +0x3c); the job's int16 at +0xc picks the level: -2 level 0, 0 level 2 (each when that level's B ring exists), anything else level 1.
+(HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs).
 
-**Values:** text (`1` named). **Default:** unset.
+**Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:58`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:63`.
 
 #### `HOS_JOB_ORDER_US` - developer
 
@@ -11937,7 +11937,27 @@ At the Market, ~15 actor calcs are level-0 jobs pushed in one burst, Link's last
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:58`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:63`.
+
+#### `HOS_JOB_PROF` - developer
+
+(HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:67`.
+
+#### `HOS_JOB_PROF_SECS` - developer
+
+HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run. It does not move any job (HOS_JOB_ORDER stays what orders them) and takes the time of a run with the same clock.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:68`.
 
 #### `HOS_MESA_SUBMIT_THREAD_SET` - developer
 
@@ -13351,13 +13371,13 @@ Files --------------------------------------------------------------------------
 
 #### `HOS_JOB_ORDER_LOG` - diagnostic
 
-The game's semantics are kept: a job is pushed only once it is ready, as before; the jobs ready together are independent (six executors already take them in any order and interleaving); only which ready job an idle executor takes first changes. HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOBTRACE: a JT_MARK for each push seen (a = the job, b = level | moved << 4 | runners << 5 | any executor << 12 | the jobs waiting in its B ring << 16).
+The game's semantics are kept: a job is pushed only once it is ready, as before; the jobs ready together are independent (six executors already take them in any order and interleaving); only which ready job an idle executor takes first changes. HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run.
 
 **Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:60`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_joborder.c:65`.
 
 #### `HOS_LOG_BATCH_MS` - diagnostic
 

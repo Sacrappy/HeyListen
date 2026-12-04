@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1744,
+ "count": 1746,
  "switches": [
   {
    "name": "A64_",
@@ -8661,13 +8661,13 @@
    "files": [
     {
      "path": "host/hos_joborder.c",
-     "line": 58
+     "line": 63
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "(HeyListen, TICK-047) HOS_JOB_ORDER=1: the game's long jobs first. Needs a lift made with OOT_JOB_ORDER=1 (the hooks below; the default lift has none, so the switch then does nothing). Not adopted: the A/B is inside the spread (perf-audit.md). The BaseProc scheduler (f_8004ab40's object, S) keeps three levels of lock-free ring queues (bounded MPMC, 16-byte cells with a sequence word): level L at S + 0x40 + L * 0x50, each with an A ring (+0x00: size, +0x08 cells, +0x10 head, +0x18 tail) and a B ring (+0x28: size, +0x30 cells, +0x38 head, +0x40 tail). A job is pushed into a B ring by f_8004fa40(S, job) when it becomes ready (its last predecessor done: job +0x3c); the job's int16 at +0xc picks the level: -2 level 0, 0 level 2 (each when that level's B ring exists), anything else level 1.",
-   "comment": "(HeyListen, TICK-047) HOS_JOB_ORDER=1: the game's long jobs first. Needs a lift made with OOT_JOB_ORDER=1 (the hooks below; the default lift has none, so the switch then does nothing). Not adopted: the A/B is inside the spread (perf-audit.md). The BaseProc scheduler (f_8004ab40's object, S) keeps three levels of lock-free ring queues (bounded MPMC, 16-byte cells with a sequence word): level L at S + 0x40 + L * 0x50, each with an A ring (+0x00: size, +0x08 cells, +0x10 head, +0x18 tail) and a B ring (+0x28: size, +0x30 cells, +0x38 head, +0x40 tail). A job is pushed into a B ring by f_8004fa40(S, job) when it becomes ready (its last predecessor done: job +0x3c); the job's int16 at +0xc picks the level: -2 level 0, 0 level 2 (each when that level's B ring exists), anything else level 1.",
+   "values": "text",
+   "explanation": "(HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs).",
+   "comment": "(HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs).",
    "documented_in": null,
    "source": "comment at host/hos_joborder.c",
    "documented": true,
@@ -8682,13 +8682,13 @@
    "files": [
     {
      "path": "host/hos_joborder.c",
-     "line": 60
+     "line": 65
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
-   "explanation": "The game's semantics are kept: a job is pushed only once it is ready, as before; the jobs ready together are independent (six executors already take them in any order and interleaving); only which ready job an idle executor takes first changes. HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOBTRACE: a JT_MARK for each push seen (a = the job, b = level | moved << 4 | runners << 5 | any executor << 12 | the jobs waiting in its B ring << 16).",
-   "comment": "The game's semantics are kept: a job is pushed only once it is ready, as before; the jobs ready together are independent (six executors already take them in any order and interleaving); only which ready job an idle executor takes first changes. HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOBTRACE: a JT_MARK for each push seen (a = the job, b = level | moved << 4 | runners << 5 | any executor << 12 | the jobs waiting in its B ring << 16).",
+   "explanation": "The game's semantics are kept: a job is pushed only once it is ready, as before; the jobs ready together are independent (six executors already take them in any order and interleaving); only which ready job an idle executor takes first changes. HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run.",
+   "comment": "The game's semantics are kept: a job is pushed only once it is ready, as before; the jobs ready together are independent (six executors already take them in any order and interleaving); only which ready job an idle executor takes first changes. HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run.",
    "documented_in": null,
    "source": "comment at host/hos_joborder.c",
    "documented": true,
@@ -8703,13 +8703,55 @@
    "files": [
     {
      "path": "host/hos_joborder.c",
-     "line": 58
+     "line": 63
     }
    ],
    "default": "unset",
    "values": "text",
    "explanation": "At the Market, ~15 actor calcs are level-0 jobs pushed in one burst, Link's last of them (#15, ~0.4 ms after the first), and more are level 1 and 2. The switch puts a job whose last runs took longer than HOS_JOB_ORDER_US (default 300 us) into its own level's A ring instead of its B ring, so the next free executor takes it before every job of that level already waiting (and after every job of the levels above, as before). Only a job that runs once (runners 1) and on any executor (job +0x10 = 0x21; a job tied to one executor is forwarded to it from the B ring path, f_810cc640, and the A ring path does not check it): an A ring entry with one runner is then taken, run and finished exactly as from the B ring.",
    "comment": "At the Market, ~15 actor calcs are level-0 jobs pushed in one burst, Link's last of them (#15, ~0.4 ms after the first), and more are level 1 and 2. The switch puts a job whose last runs took longer than HOS_JOB_ORDER_US (default 300 us) into its own level's A ring instead of its B ring, so the next free executor takes it before every job of that level already waiting (and after every job of the levels above, as before). Only a job that runs once (runners 1) and on any executor (job +0x10 = 0x21; a job tied to one executor is forwarded to it from the B ring path, f_810cc640, and the A ring path does not check it): an A ring entry with one runner is then taken, run and finished exactly as from the B ring.",
+   "documented_in": null,
+   "source": "comment at host/hos_joborder.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_JOB_PROF",
+   "area": "host",
+   "group": "Threads and scheduling",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_joborder.c",
+     "line": 67
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs).",
+   "comment": "(HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs).",
+   "documented_in": null,
+   "source": "comment at host/hos_joborder.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_JOB_PROF_SECS",
+   "area": "host",
+   "group": "Threads and scheduling",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_joborder.c",
+     "line": 68
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run. It does not move any job (HOS_JOB_ORDER stays what orders them) and takes the time of a run with the same clock.",
+   "comment": "HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest. HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run. It does not move any job (HOS_JOB_ORDER stays what orders them) and takes the time of a run with the same clock.",
    "documented_in": null,
    "source": "comment at host/hos_joborder.c",
    "documented": true,

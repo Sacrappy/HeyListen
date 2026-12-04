@@ -36,6 +36,9 @@
    changes.
 
    HOS_JOB_ORDER_LOG=1: every 10 s, how many pushes were moved, how many jobs are timed, and the longest.
+   HOS_JOB_PROF=1 (diagnostic, off by default; also needs the lift's hooks): the same timing, summed per job over HOS_JOB_PROF_SECS
+   (default 5) seconds and logged: the 12 jobs that took the most CPU, with their runs a second, ms a second and us a run. It
+   does not move any job (HOS_JOB_ORDER stays what orders them) and takes the time of a run with the same clock.
    HOS_JOBTRACE: a JT_MARK for each push seen (a = the job, b = level | moved << 4 | runners << 5 | any executor << 12 |
    the jobs waiting in its B ring << 16). */
 #include "hos.h"
@@ -46,10 +49,12 @@
 static int jo_on = -1;
 static int64_t jo_long_ns = 300000;
 static int jo_log;
+static int jo_order, jo_prof;   /* (HOS_JOB_ORDER: jobs moved; HOS_JOB_PROF: jobs summed. jo_on: either, the hooks time the runs) */
+static int64_t jo_prof_ns = 5000000000LL;
 
 #define JO_BITS 12
 #define JO_N (1u << JO_BITS)
-typedef struct { volatile uint64_t key; volatile int64_t ns; } JoEnt;   /* (key: the job's object; ns: smoothed run time) */
+typedef struct { volatile uint64_t key; volatile int64_t ns; volatile int64_t tot, cnt; } JoEnt;   /* (key: the job's object; ns: smoothed run time) */
 static JoEnt jo_tab[JO_N];
 static volatile long long jo_moved, jo_pushes;
 
@@ -58,9 +63,12 @@ static int jo_init(void) {
     const char *e = getenv("HOS_JOB_ORDER"), *us = getenv("HOS_JOB_ORDER_US");
     if (us && atoi(us) > 0) jo_long_ns = (int64_t)atoi(us) * 1000;
     jo_log = getenv("HOS_JOB_ORDER_LOG") != NULL;
-    const int on = e && e[0] == '1';
+    jo_order = e && e[0] == '1';
+    jo_prof = getenv("HOS_JOB_PROF") && getenv("HOS_JOB_PROF")[0] == '1';
+    if (getenv("HOS_JOB_PROF_SECS") && atoi(getenv("HOS_JOB_PROF_SECS")) > 0) jo_prof_ns = (int64_t)atoi(getenv("HOS_JOB_PROF_SECS")) * 1000000000LL;
+    const int on = jo_order || jo_prof;
     static volatile long told;
-    if (on && !__sync_lock_test_and_set(&told, 1)) hos_log("joborder: on: jobs over %lld us first in their level", (long long)(jo_long_ns / 1000));
+    if (jo_order && !__sync_lock_test_and_set(&told, 1)) hos_log("joborder: on: jobs over %lld us first in their level", (long long)(jo_long_ns / 1000));
     jo_on = on;
     return on;
 }
@@ -90,6 +98,31 @@ static void jo_report(int64_t now) {
             longs, (unsigned long long)top, (long long)(topns / 1000));
 }
 
+/* (HOS_JOB_PROF) the jobs that took the most CPU since the last report, then the sums start again */
+static void jo_prof_report(int64_t now) {
+    static int64_t last;
+    if (!last) { last = now; return; }
+    if (now - last < jo_prof_ns) return;
+    const double secs = (double)(now - last) / 1e9;
+    last = now;
+    int top[12], n = 0;
+    for (unsigned i = 0; i < JO_N; i++) {
+        if (!jo_tab[i].key || !jo_tab[i].cnt) continue;
+        int at;
+        if (n < 12) at = n++;
+        else if (jo_tab[top[11]].tot >= jo_tab[i].tot) continue;
+        else at = 11;
+        top[at] = (int)i;
+        for (int k = at; k > 0 && jo_tab[top[k]].tot > jo_tab[top[k - 1]].tot; k--) { int t = top[k]; top[k] = top[k - 1]; top[k - 1] = t; }
+    }
+    for (int k = 0; k < n; k++) {
+        const JoEnt *e = &jo_tab[top[k]];
+        hos_log("jobprof: job %llx: %.0f runs/s, %.2f ms/s, %.1f us a run", (unsigned long long)e->key, (double)e->cnt / secs,
+                (double)e->tot / 1e6 / secs, (double)e->tot / 1e3 / (double)e->cnt);
+    }
+    for (unsigned i = 0; i < JO_N; i++) jo_tab[i].tot = jo_tab[i].cnt = 0;
+}
+
 void hos_jo_end(Ctx *c, uint64_t rec, uint64_t t0) {
     if (!t0) return;
     const uint64_t job = recomp_load64(c, rec);
@@ -99,12 +132,21 @@ void hos_jo_end(Ctx *c, uint64_t rec, uint64_t t0) {
         const uint64_t k = jo_tab[h].key;
         if (k == job) {   /* (smoothed: half the last run, half the history; a job long once stays long a few frames) */
             jo_tab[h].ns = (jo_tab[h].ns + d) / 2;
+            if (jo_prof) __sync_fetch_and_add(&jo_tab[h].tot, d), __sync_fetch_and_add(&jo_tab[h].cnt, 1);
             break;
         }
         if (!k) {
-            if (__sync_bool_compare_and_swap(&jo_tab[h].key, 0, job)) { jo_tab[h].ns = d; break; }
+            if (__sync_bool_compare_and_swap(&jo_tab[h].key, 0, job)) {
+                jo_tab[h].ns = d;
+                if (jo_prof) __sync_fetch_and_add(&jo_tab[h].tot, d), __sync_fetch_and_add(&jo_tab[h].cnt, 1);
+                break;
+            }
             if (jo_tab[h].key == job) break;
         }
+    }
+    if (jo_prof) {
+        static volatile long plock;
+        if (!__sync_lock_test_and_set(&plock, 1)) { jo_prof_report(now); __sync_lock_release(&plock); }
     }
     if (jo_log) {
         static volatile long lock;
@@ -117,7 +159,7 @@ void hos_jo_end(Ctx *c, uint64_t rec, uint64_t t0) {
    there only when its level field is 0 / -2 */
 uint64_t hos_jo_shift(Ctx *c, uint64_t sched, uint64_t rec, int level) {
     if (__builtin_expect(jo_on == 0, 1)) return 0;
-    if (!jo_init()) return 0;
+    if (!jo_init() || !jo_order) return 0;
     const int16_t field = (int16_t)recomp_load16(c, rec + 0xc);
     if ((level == 2 && field != 0) || (level == 0 && field != -2)) return 0;
     const uint64_t job = recomp_load64(c, rec);
