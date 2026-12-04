@@ -1233,3 +1233,70 @@ The main thread's CPU falls by 85 % (3.4 to 0.5 ms a frame) and the work moves t
 - **Not done** (not proposed for default, no gain): the five runs of 100 s on each of the four scenes, the four pictures and the replay checks of `HL_MAIN_NOTAKE` (it changes no call's arguments or order within a job, only the thread that runs an any-lane job; the 6 runs here are the only runs of it); `RX_VK_DRAW_CHECK=1` on the four saves for `HOS_NVN_CALL_REF` (nothing of it was changed here); a cut of translated functions with the native-unit method (the top function `0x8009bb80` is the culling item, 6 to 8 % of the main thread's work, i.e. 0.15 ms of sampler time).
 - **What the numbers say about the next lever**: the frame is the executors' critical path (stage wait 2.2 + 0.7 ms in the Market), not the main thread's CPU. The next step is the one WALLS-MAIN and SCHED1 name: the graph's chain itself. The main thread's idle capacity is large (6 % of a core is enough in the steady state).
 - Switches: `HL_LANE_STAT=1` (diagnostic: the lane counts, a line per job function every 10 s, in the log), `HL_MAIN_NOTAKE=1`; both off by default.
+
+
+# Nineteenth session (CRIT1, 4 December 2026): the frame's critical path, job by job and gap by gap
+
+Build `mw1d` for the new runs (this branch's code before the session, `refactor/main-work` 2990993bf), the traces of WALLS-MAIN (build `lg1f`, 18 runs) re-read for the table, 7800X3D + RTX 5070, uncapped (`HL_FPS_LIMIT=360`, vsync 0), scripted keyboard-deaf runs on the scene saves (market-mid / hyrule-field; `map:` Market_Child / HyruleField_Child in every log). Tools: `tools/bench/crit2.py` (new), `tools/bench/critpath.py` (two fixes below). Scripts and outputs (local): `E:\OOT\scratch-crit`.
+
+## 1. Two corrections to earlier measurements
+
+- **The job traces are cut at 2^22 records.** `HOS_JOBTRACE_SECS=5` was asked, but the ring holds 4,194,304 records and the log says "full": the Market's trace ends 2.97 s into the window (330 hand-overs), the Field's 3.72 s (486), while `walls.py` divides by the 560 / 657 cycles of the lag log's whole window. Every per-cycle figure of WALLS-MAIN and MAINWORK1 that comes from the trace (stage wait 2.32, 9-fence wait 0.8, polls, "own work 5.3") is therefore short by the ratio of those counts. Per cycle over the cycles the trace does cover (Market, run A1): stage wait lr `0x80706d40` **3.98 ms**, 9-fence wait `0x802ead44` **1.40**, other event waits 0.12, polls 0.86, so **work is 2.6 ms**, not 5.3 (Field: waits 3.55, polls 1.51, work 2.6). **That is MAINWORK1's "1.5 to 1.9 ms that is neither CPU nor a traced wait": there is none.** The thread's CPU time (3.5 ms Market, 3.9 Field) is that work plus the spin inside the polls and waits; the main thread's own virtual-core waits are 0.02 ms a cycle. (The chain's lengths, taken per frame between hand-overs, are not affected.) New runs below use `HOS_JOBTRACE_SECS=2`, which fits.
+- **`critpath.py`'s walk did not terminate on a zero-length wait** (it looped 100,000 steps on the same instant and lost the rest of the frame: half the frames summed to 3 ms of a 9 ms cycle). Fixed (such waits are not recorded as segments). And its guess for **who a SleepThread poll waits for** (the last signal or job end of any guest thread in the poll's last 5 us) picked bystanders: the culling group's six participants poll on the one that is still working, and the guess named the NavMesh workers, which made a "virtual-core wait of NavMeshCAStepDepWorker1 behind EX1 / MW1" of 0.82 ms (Market) and a physics share of 1.3 ms that **do not exist**. `crit2.py` passes `critpath.walk` a poll setter: a poll at lr `0x8009a478` goes to the other thread running the same job function that has the least poll time in the episode. With it the virtual-core row falls to 0.18 ms (Market) and 0.02 (Field), "setter not traced" to 0, the physics pieces to 1.0 (Market) / 0.45 (Field) ms. (`--no-psetter` gives the old reading.)
+
+## 2. The critical path, ms a frame (`crit2.py`: from each hand-over to the next, walked back on the main thread through the signals and the job marks; each stretch of work split by the innermost job the thread was in; 3 runs a scene, 324 to 488 frames each, medians; the sum of the items is the cycle exactly)
+
+| item | Market (cycle 8.86 ms) | frames | Field (cycle 7.66 ms) | frames |
+|---|---:|---:|---:|---:|
+| **module runner job `0x80083960`** (all its kinds) | **3.40** | 99 % | **4.32** | 100 % |
+| of which: the six jobs of one module group, objects `0x1034665498`..`0x10346655b0` (the culling job `0x800998a0`, `0x8009bb80`: **the one participant that works while five poll**) | 1.18 | | 2.25 | |
+| of which: all other objects of it (the recording jobs, `0x8006cd60`'s object `...5b28` 0.61 / 0.53, the particle-state kind, `0x80084de0`) | 2.2 | | 2.07 | |
+| `0x8004fe90` (Havok physics pieces) | 0.98 | 100 % | 0.45 | 100 % |
+| `0x800b3ce0` (actors: Link, townspeople) | 0.55 | 98 % | 0.21 | 99 % |
+| `0x83b78d80` (small module job) | 0.45 | 98 % | 0.49 | 100 % |
+| `0x80166100` (cloth) | 0.35 | 73 % | (0) | |
+| the main thread outside any job (the frame loop) | 0.34 | 100 % | 0.22 | 100 % |
+| `0x80048090` (physics driver) | 0.33 | 98 % | 0.30 | 100 % |
+| `0x83af59c0` (late actors) | 0.30 | 96 % | 0.05 | |
+| `0x8007f6c0` (module job) | 0.26 | 97 % | 0.28 | 100 % |
+| GAP: wake-up hand-offs (signal to the waiter running; about 12 a frame at 3 to 6 us, 15 us for the module workers) | 0.22 | 100 % | 0.21 | 100 % |
+| `0x83ad04e0` (the fences: sync jobs) | 0.21 | 99 % | 0.27 | 100 % |
+| `0x800aff80` (helper of the 9-fence graph) | 0.20 | 99 % | 0.19 | 100 % |
+| GAP: waiting for a virtual core, no hand-off | 0.18 | 76 % | 0.02 | |
+| `0x800b73d0` (9-fence graph objects) | 0.14 | 12 % | 0.00 | |
+| `0x82bcfae0`, `0x83af6150` | 0.09 + 0.09 | | 0.08 + 0.08 | |
+| GAP: hand-off by a virtual core (the woken waiter's core taken) | 0.04 | 99 % | 0.06 | 96 % |
+| the executors' loop outside jobs (6 threads) | 0.21 | | 0.22 | |
+| GAP: poll lag (a participant's last 20 us sleep) | 0.02 | | 0.02 | |
+| untraced (a block with no signaller) | 0.00 | | 0.01 | |
+| by class: jobs / outside jobs / gaps | 7.87 / 0.63 / 0.47 | | 6.87 / 0.49 / 0.30 | |
+
+What the table says. The path is a chain of **module steps and executor phases**; the module runner `0x80083960` alone is 38 % (Market) and 56 % (Field) of the cycle, split over a few dozen different objects (a step of the frame function's module list: six parallel jobs, or one serial job). The largest single stretch is the culling group's long participant (13 % of the Market cycle, 30 % of the Field's). No gap is large: all gaps together are 0.47 / 0.30 ms. Not separated by this walk: the delay from "ready" to "started" of a job that waited for a free executor (the walk then stays on the executor's previous job); `JT_MARK 40` has it, per job, in `jobphase.py` (JOBS6: 3 to 10 us).
+
+## 3. The culling stretch is a wait on the renderer, in the Field
+
+The group's six jobs (`0x800998a0` through `0x80083960`) start within 15 us of each other and end within 7 us; one participant (it rotates) works the whole span, the other five finish their share in 0.35 to 0.7 ms and poll. What the long one does: `0x8009bb80` (the per-view node loop), `0x80365f00` (the view's result fetch, which calls `rx_nvn_invalidate` on the 0x3980-byte culling-result block: **our** renderer code, the sampler's leaf in `hookshot_vk.dll`: 574 of 2,984 non-poll samples of the group in the Field, 19 %). `RX_VK_RB_PROF=1`: that read costs 0.19 ms a frame in the Market and **0.99 + 0.96 ms in the Field (two reads a frame, `ticket` part)**; the `rbearly` line of the log: Market 1,200 reads, 50 waited for the order thread's recording (0.76 ms each) and 197 for the GPU's copy (0.46 ms each); **Field 421 waited for the order thread's recording (1.23 ms each) and 571 for the GPU's copy (1.01 ms each): 83 % of the reads wait.** Timeline (`loop.py`, lag log + trace, group after each hand-over k, medians of 3 runs a scene): Field, ms after the hand-over of frame k: culling starts 2.5, **ends 4.8, the order thread is done recording frame k at 4.6: the group ends 0.17-0.24 ms after it (p10 -0.1, p90 0.4)**, the next hand-over at 6.6; Market: starts 4.2, ends 5.5, order thread done at 6.1: the group ends 0.7 ms before it (p10 -1.3, p90 +0.2: the 20 % of reads that wait). So the **Field's loop is: hand-over k, the order thread's recording of frame k (0.24 + 4.35 ms), the culling read of frame k+1 (+0.2), the game's tail after it (1.8 ms), hand-over k+1**; the game's own work before the culling (2.5 ms) is hidden under the order thread. The "game chain ends last in 99-100 % of frames" of WALLS-MAIN is true and contains the order thread's recording inside the culling read: it is not a game-side wall. The Market is not on that loop.
+
+## 4. Upper bound of removing the culling read's wait (`RX_VK_RB_EARLY_PREV=1`, not exact)
+
+The read answered with the previous frame's copy never waits (it is not exact: a frame-old culling result; used only to see what the wait is worth). Interleaved A B, uncapped, warm-up round discarded, rounds 2 to 4 (three pairs per scene), medians of the three runs, build `mw1d`:
+
+| | frame period (present trace) | game chain | culling span / order thread recording start (trs0) | order thread done (O) |
+|---|---:|---:|---:|---:|
+| Market A (normal) | 8.48 ms | 8.90 | trs0 0.31 | 7.04 |
+| Market B (PREV) | 8.42 ms | 8.64 | trs0 0.32 | 7.74 |
+| Field A | 7.46 | 7.16 | 0.24 | 5.29 |
+| Field B | 7.38 | 6.97 | 1.53 | 7.93 |
+
+Removing the wait entirely moves the Field's game chain by -0.2 ms and the period by -0.08 ms (inside the run-to-run spread of 0.1 to 0.2 ms): the wait is not what holds the frame. The time goes to the order thread (its start of recording slips from 0.24 to 1.5 ms after the hand-over and it finishes 2.6 ms later), i.e. the renderer's walls bind, as WALLS-MAIN said: the three walls are coupled. The Market gains -0.06 ms of period. Inferred, not shown: the Field frame at its present length is bound by the order thread's replay of the frame (about 4.4 ms) plus the game's tail after the culling read.
+
+## 5. An exact cut tried: the order thread polling for its next job (no gain, removed)
+
+The lag log's `trs0` (hand-over to the order thread's recording start) is 0.24 ms (Field) to 0.30 (Market). A switch `RX_VK_ORDER_SPIN_US=<us>` made the order thread spin on the push counter instead of sleeping on its condition variable (same jobs, started earlier: exact by construction). Interleaved A C, warm-up discarded, three pairs a scene, build `crit1a` (A: switch off, C: 2500 us): `trs0` 0.30 / 0.30 (Market) and 0.24 / 0.23-0.24 (Field), game chain 8.74 / 8.72 and 7.19 / 7.08, frame period 8.45 / 8.42 and 7.40 / 7.41 (medians; the spread between runs of one arm is 0.1 to 0.3 ms). No change: the 0.24 to 0.30 ms is not a wake latency of the order thread but the time the game takes to push the frame's first job after the hand-over mark. The switch was removed from the code (the patch is kept in the scratch folder only).
+
+## 6. What is proven, inferred, and the next step
+
+- Proven (measured, job traces, 3 runs a scene, 324 to 488 frames each): the table of section 2; the trace cap and the two walker faults of section 1; the Field's culling read ends 0.2 ms after the order thread's recording of the same frame and 83 % of its reads wait (`rbearly` line).
+- Not exact and not a gain: `RX_VK_RB_EARLY_PREV=1` (-0.2 ms chain, -0.08 ms period in the Field); the order-thread spin (0).
+- Inferred: the loop pairing (hand-over k, order thread of frame k, culling read of frame k+1) comes from clusters in the lag log, not from a per-frame id; the ready-to-start delay of jobs is not in the path walk's gap items.
+- No gap is large (0.47 / 0.30 ms of 8.86 / 7.66), so no scheduling cut of the exact kind exists on the path as walked. What is left is work: the module runner's recording jobs (`0x80083960`, 2.2 ms a frame in the Market, 2.1 in the Field outside the culling group; the project's `hl::gfx` native-brick domain, replay check 0 mismatches, gate hash) and, in the Field only, the order thread's replay up to the culling-result program (4.35 ms), which the game's chain waits for.
