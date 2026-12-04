@@ -6,6 +6,7 @@
 // 0x811c4160 and its sifts 0x811c41f0, 0x811c4290).
 #include "hl/bridge/JobGroup.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -35,7 +36,26 @@ constexpr uint32_t kOver = loop::kOver;
 constexpr GuestAddr kEndJob = offsetof(guest::Group, end_job);
 constexpr GuestAddr kListHead = offsetof(guest::GroupJob, dep_last);   // (the head node of a job's list of dependents)
 
+// (MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere,
+// and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is
+// kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner
+// (the main thread, in the module stage wait). A line of the top functions in the log every 10 s.
+struct LaneRow {
+    uint64_t n = 0, any = 0, tied_here = 0, tied_other = 0, owner_n = 0, owner_any = 0, owner_tied_here = 0, owner_tied_other = 0;
+    uint64_t lanes = 0;   // (bit k: a job of this function was tied to lane k; k < 64)
+};
+thread_local bool t_owner_wait = false;
+bool lane_stat_on() {
+    static const bool on = [] { const char* e = std::getenv("HL_LANE_STAT"); return e && e[0] == '1'; }();
+    return on;
+}
+std::mutex g_lane_mu;
+std::unordered_map<GuestAddr, LaneRow> g_lane_rows;
+int64_t g_lane_last = 0;
+
 }   // namespace
+
+void jobgroup_owner_wait(bool on) { t_owner_wait = on; }
 
 // The heap as the loop's queue policy (DispatchLoop.h): one per call of the group.
 struct JobGroup::Heap {
@@ -52,7 +72,20 @@ struct JobGroup::Heap {
 
     GuestAddr scheduler() const { return g_at; }
     bool over() const { return ld(&g->flags) & kOver; }
-    int32_t queued() const { return ld(&g->take_count); }
+    // (MAINWORK1, HL_MAIN_NOTAKE) the owner's context takes nothing from the heap while at least four other contexts of the group may run
+    // (the start-up's small groups have the owner alone: it runs them all)
+    bool skip() const {
+        if (loop::g_notake_ctx.load(std::memory_order_relaxed) != cx.at) return false;
+        const int32_t n = context_count();
+        const GuestAddr list = contexts();
+        int others = 0;
+        for (int32_t i = 0; i < n && i < 16; i++) {
+            const GuestAddr c = ld(cx.mem<GuestAddr>(list + (GuestAddr)i * 8));
+            if (c != cx.at && !(ld(&cx.mem<guest::DispatchContext>(c)->flags) & loop::kNotToRun)) others++;
+        }
+        return others >= 4;
+    }
+    int32_t queued() const { return skip() ? 0 : ld(&g->take_count); }
     uint32_t poll_lane() const { return ld(&g->poll_lane); }
     void poll() { d.timed_sleep(cx.as); }
     int32_t context_count() const { return ld(&g->context_count); }
@@ -89,6 +122,11 @@ struct JobGroup::Heap {
 
     // A unit of the take count, then the heap's top under the mutex (0x8007fffc).
     loop::Taken take() {
+        if (__builtin_expect(skip(), 0)) {   // (it readied jobs when it finished one: the others are woken for them, as a taker would)
+            const int32_t tc = ld(&g->take_count);
+            if (tc > 0) cx.wake(d.stats_, tc, context_count(), contexts());
+            return {};
+        }
         Stats& stats = d.stats_;
         int32_t* count = &g->take_count;
         int32_t v = ld(count);
@@ -127,6 +165,10 @@ struct JobGroup::Heap {
         }
         stats.last_takes.fetch_add(1, std::memory_order_relaxed);
         const uint32_t lane = ld(&t->lane);
+        if (__builtin_expect(lane_stat_on(), 0)) {
+            const GuestAddr object = ld(&t->object) & ~(GuestAddr)1;
+            d.lane_note(object ? ld(cx.mem<GuestAddr>(ld(cx.mem<GuestAddr>(object)) + 0x10)) : 0, (uint32_t)ld(&cx.c->lane), lane);
+        }
         d.take_top(g);
         if (lane == kAnyLane || lane == (uint32_t)ld(&cx.c->lane)) {   // (0x80080084)
             d.unlock(cx.as, g_at);
@@ -306,6 +348,31 @@ void JobGroup::violation(const char* what, GuestAddr job) {
     char line[160];
     std::snprintf(line, sizeof line, "hl jobgroup: CHECK: %s (job %#llx)", what, (unsigned long long)job);
     runtime_.log(line);
+}
+
+void JobGroup::lane_note(GuestAddr fn, uint32_t mine, uint32_t lane) {
+    std::lock_guard lock(g_lane_mu);
+    LaneRow& r = g_lane_rows[fn];
+    const bool any = lane == kAnyLane, here = !any && lane == mine;
+    r.n++, r.any += any, r.tied_here += here, r.tied_other += !any && !here;
+    if (!any && lane < 64) r.lanes |= 1ull << lane;
+    if (t_owner_wait) r.owner_n++, r.owner_any += any, r.owner_tied_here += here, r.owner_tied_other += !any && !here;
+    const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (!g_lane_last) g_lane_last = now;
+    if (now - g_lane_last < 10000) return;
+    g_lane_last = now;
+    std::vector<std::pair<GuestAddr, LaneRow>> v(g_lane_rows.begin(), g_lane_rows.end());
+    std::sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.second.n > b.second.n; });
+    for (size_t i = 0; i < v.size() && i < 14; i++) {
+        const LaneRow& q = v[i].second;
+        char line[320];
+        std::snprintf(line, sizeof line,
+                      "hl lane: fn %#llx n %llu any %llu tied(taker's lane) %llu tied(other lane, handed) %llu lanes %#llx | owner takes %llu: any %llu tied here %llu tied other %llu",
+                      (unsigned long long)v[i].first, (unsigned long long)q.n, (unsigned long long)q.any, (unsigned long long)q.tied_here,
+                      (unsigned long long)q.tied_other, (unsigned long long)q.lanes, (unsigned long long)q.owner_n,
+                      (unsigned long long)q.owner_any, (unsigned long long)q.owner_tied_here, (unsigned long long)q.owner_tied_other);
+        runtime_.log(line);
+    }
 }
 
 void JobGroup::run(GuestThread as, GuestAddr g_at, GuestAddr c_at) {

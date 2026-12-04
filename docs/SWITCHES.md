@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1735 switches: 56 players may be told to use, 425 diagnostic, 1254 developer-only; 1505 have a real explanation and 230 are marked `undocumented`.
+1737 switches: 56 players may be told to use, 425 diagnostic, 1256 developer-only; 1506 have a real explanation and 231 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 249 | 10 | 0 | 239 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 192 | 1 | 53 | 138 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 194 | 1 | 53 | 140 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 323 | 0 | 323 | 0 |
@@ -9679,7 +9679,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-192 switches of the native engine (`HL_*`).
+194 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10057,7 +10057,7 @@ It ran every stage on the pool in the castle scene, but one run of four stalled:
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/JobGroup.cpp:180`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/JobGroup.cpp:222`.
 
 #### `HL_MATH_CHECK` - diagnostic
 
@@ -10147,7 +10147,7 @@ The fences' own chain is kept, so the stage's end still waits for every job. HL_
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:259` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:266` and 2 more places.
 
 #### `HL_PROFILE_BATCH_S` - diagnostic
 
@@ -10761,6 +10761,16 @@ HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/JobLen.h:37`.
 
+#### `HL_LANE_STAT` - developer
+
+(MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere, and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner (the main thread, in the module stage wait). A line of the top functions in the log every 10 s. (MAINWORK1, HL_LANE_STAT=1, diagnostic, off by default) Which module-group jobs are tied to a lane and which may run anywhere, and who takes them: per job function, the jobs taken as last runner (one count per job run), those whose lane word is kAnyLane, those tied to the taker's own lane, those tied to another lane (handed over), and the same for the group's owner (the main thread, in the module stage wait).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/JobGroup.cpp:49`.
+
 #### `HL_LOWEND` - developer
 
 Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` never measures, `HL_LOWEND=1` chooses the preset for one run, `HL_LOWEND_FPS` changes the 20. An options file with the old Low-end settings row On (`lowend_settings=1`) reads as this preset.
@@ -10780,6 +10790,16 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_menu.cpp:2849`.
+
+#### `HL_MAIN_NOTAKE` - developer
+
+undocumented: native/src/bridge/Stages.cpp:200 (in `dispatch()`) reads it as a text value: `static const bool notake = [] { const char* e = std::getenv("HL_MAIN_NOTAKE"); return e && e[0] == '1'; }();`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:200`.
 
 #### `HL_MATH` - developer
 
@@ -11109,7 +11129,7 @@ HL_PHASE_OVERLAP=a>b,c>d (JOBS6, off by default): in the actors' stage graph the
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:242`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:249`.
 
 #### `HL_PHASE_WSET` - developer
 
@@ -11219,7 +11239,7 @@ NOT a proof of independence: see game-cpu.md, eighth session. HL_PHYS_LAG=1 (LAG
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:231`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:238`.
 
 #### `HL_PHYS_LAG_JOIN` - developer
 
@@ -11229,7 +11249,7 @@ HL_PHYS_LAG=1 (LAG1, off by default, PROTOTYPE): the second physics graph ends w
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:233`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:240`.
 
 #### `HL_PREFAULT` - developer
 
@@ -11419,7 +11439,7 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:34`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:36`.
 
 #### `HL_SCHED_JOIN_FNS` - developer
 
@@ -11429,7 +11449,7 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:39`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:41`.
 
 #### `HL_SCHED_JOIN_MODULE` - developer
 
@@ -11439,7 +11459,7 @@ HL_SCHED_DETACH=1 (SCHED1, off by default): the frame's last stage (the 9-fence 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:35`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/Stages.cpp:37`.
 
 #### `HL_SHIPPED_STATES` - developer
 

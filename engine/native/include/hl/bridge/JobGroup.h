@@ -24,6 +24,9 @@
 
 namespace hl::bridge {
 
+/// (MAINWORK1, HL_LANE_STAT) marks the calling thread as the group's owner while it runs the module stage wait's own context.
+void jobgroup_owner_wait(bool on);
+
 /// Guest functions and data the native group uses (the supported build's; docs/native-engine/jobs-boundary.md).
 inline constexpr GuestAddr kJobGroup = 0x8007fe60;        ///< answered: run()
 inline constexpr GuestAddr kGroupPush = 0x80083350;       ///< called for a job with a pre-push hook (the mutex held)
@@ -178,6 +181,7 @@ private:
     void over(GuestThread as, GuestAddr g_at);
     void timed_sleep(GuestThread as);
     void violation(const char* what, GuestAddr job);
+    void lane_note(GuestAddr fn, uint32_t mine, uint32_t lane);   // (MAINWORK1, HL_LANE_STAT)
     // (JOBS1, HL_JOBS_WATCH=<ms>, diagnostic: JobGroup.cpp) a group's entry and end, and the dump of one that runs that long
     void watch_enter(GuestAddr group);
     void watch_leave(GuestAddr group);

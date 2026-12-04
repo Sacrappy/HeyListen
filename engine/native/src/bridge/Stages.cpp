@@ -20,6 +20,8 @@
 #include "hl/bridge/Dispatcher.h"
 #include "hl/bridge/JobGroup.h"
 
+#include "DispatchLoop.h"
+
 namespace hl::bridge {
 
 std::atomic<int> g_detached{0};
@@ -194,7 +196,12 @@ void Stages::await_done(GuestThread as, GuestAddr set, GuestAddr worker, int64_t
 void Stages::dispatch(GuestThread as, GuestAddr scheduler, GuestAddr context, bool module) {
     if (module) {
         stats_.mod_owner_runs.fetch_add(1, std::memory_order_relaxed);
+        jobgroup_owner_wait(true);
+        static const bool notake = [] { const char* e = std::getenv("HL_MAIN_NOTAKE"); return e && e[0] == '1'; }();   // (MAINWORK1)
+        if (notake) loop::g_notake_ctx.store(context, std::memory_order_relaxed);
         group_->run(as, scheduler, context);
+        if (notake) loop::g_notake_ctx.store(0, std::memory_order_relaxed);
+        jobgroup_owner_wait(false);
         return;
     }
     stats_.owner_dispatches.fetch_add(1, std::memory_order_relaxed);

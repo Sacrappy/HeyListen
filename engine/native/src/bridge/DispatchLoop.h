@@ -40,6 +40,11 @@ constexpr uint32_t kOver = 2;        // a scheduler's flags (both kinds): the st
 constexpr uint32_t kNotToRun = 2;    // a context's flags
 constexpr uint32_t kSentMessage = 1;
 
+/// (MAINWORK1, HL_MAIN_NOTAKE=1, off by default) The module group's owner context (the main thread's, in the module stage wait)
+/// that takes no job from the group's heap and is not woken for the heap's jobs: the other contexts run them. A job tied to its lane
+/// still reaches it (handed). 0: none.
+inline std::atomic<GuestAddr> g_notake_ctx{0};
+
 /// The frame a tagged job's function gets as its second argument: the scheduler, the job record, and a word that is 1 for
 /// the actors' dispatcher and 0 for the module system's group.
 struct JobFrame {
@@ -122,10 +127,11 @@ public:
     /// Wakes up to `count` sleeping contexts of a scheduler's list (`n` contexts at `list`), in its order.
     template <class Stats>
     void wake(Stats& stats, int32_t count, int32_t n, GuestAddr list) const {
+        const GuestAddr skip = g_notake_ctx.load(std::memory_order_relaxed);
         for (int32_t i = 0; i < n; i++) {
             const GuestAddr ctx = ld(mem<GuestAddr>(list + (GuestAddr)i * 8));
             guest::DispatchContext* other = mem<guest::DispatchContext>(ctx);
-            if (!(ld(&other->flags) & kNotToRun)) {
+            if (ctx != skip && !(ld(&other->flags) & kNotToRun)) {
                 for (uint64_t v = ld(&other->state); v == 1;) {
                     if (cas(&other->state, v, (uint64_t)0)) {
                         call(kEventSet, ctx + offsetof(guest::DispatchContext, wake_event));
