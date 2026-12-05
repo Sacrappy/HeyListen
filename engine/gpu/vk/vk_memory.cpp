@@ -2566,7 +2566,9 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
             // (TICK-060m), so this read and the GPU take the same bytes, the slot's, as with the take's wait. Only past the wait's
             // timeouts (the value not reached in 2 s) guest memory as it is, not kept for the next reads
             if (uint64_t lv = 0; late_fix_slot_pending(e.gen, e.slot, &lv)) {
+                vk_tl_note("lfr-wait+", lv, page);   // (RECRUN7 diag, RX_VK_TL only: the value waited for and the page; the wait's end carries what was completed)
                 vk_timeline_wait_sent(lv);
+                vk_tl_note("lfr-wait-", lv, vk_timeline_completed());
                 memory_late_fix_apply(vk_timeline_completed());
                 st_late_reads.fetch_add(1, std::memory_order_relaxed);
                 if (late_fix_slot_pending(e.gen, e.slot, nullptr)) {
