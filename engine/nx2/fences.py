@@ -391,12 +391,12 @@ def process_function(lines, stats):
     if not any(FENCE in ln for ln in lines):
         return lines
     nodes = build(lines)
-    stats["functions"] = stats.get("functions", 0) + 1
+    stats["fence_functions"] = stats.get("fence_functions", 0) + 1
     if nodes is None:
-        stats["bailed"] = stats.get("bailed", 0) + 1
+        stats["fence_bailed"] = stats.get("fence_bailed", 0) + 1
         return lines
     sites = [(i, e[1], e[2]) for i, nd in enumerate(nodes) for e in nd.ev if e[0] == "F"]
-    stats["fences"] = stats.get("fences", 0) + len(sites)
+    stats["fence_fences"] = stats.get("fence_fences", 0) + len(sites)
     skip = set()
     drop = set()
     if on_c():
@@ -422,10 +422,10 @@ def process_function(lines, stats):
         elif la:
             by_a = set(by_ab)
         drop |= by_ab
-    stats["by_c"] = stats.get("by_c", 0) + n_c
-    stats["by_a"] = stats.get("by_a", 0) + len(by_a - skip)
-    stats["by_b"] = stats.get("by_b", 0) + len(by_ab - by_a - skip)
-    stats["elided"] = stats.get("elided", 0) + len(drop)
+    stats["fence_by_c"] = stats.get("fence_by_c", 0) + n_c
+    stats["fence_by_a"] = stats.get("fence_by_a", 0) + len(by_a - skip)
+    stats["fence_by_b"] = stats.get("fence_by_b", 0) + len(by_ab - by_a - skip)
+    stats["fence_elided"] = stats.get("fence_elided", 0) + len(drop)
     if not drop:
         return lines
     # rewrite: node texts by offsets (descending, so earlier offsets stay valid)
@@ -446,7 +446,7 @@ def process_function(lines, stats):
         raw_pos = [m.start() for m in FENCE_RX.finditer(raw)]
         clean_pos = [e[1] for e in nd.ev if e[0] == "F"]
         if len(raw_pos) != len(clean_pos):
-            stats["mismatch"] = stats.get("mismatch", 0) + 1
+            stats["fence_mismatch"] = stats.get("fence_mismatch", 0) + 1
             continue
         for off in sorted(offs, reverse=True):
             k = clean_pos.index(off)
@@ -490,7 +490,7 @@ def fence_text(text, stats=None):
                 break
             j += 1
         if j >= n or depth != 0 or lines[j] != "}":
-            st["bailed"] = st.get("bailed", 0) + 1       # (a shape this pass does not follow: left as it is)
+            st["fence_bailed"] = st.get("fence_bailed", 0) + 1       # (a shape this pass does not follow: left as it is)
             continue
         m = HEAD.match(lines[h])
         out.extend(lines[i:h + 1])
@@ -527,9 +527,9 @@ def count_fences(paths):
 
 
 def report(stats):
-    if not stats.get("fences") and not stats.get("functions"):
+    if not stats.get("fence_fences") and not stats.get("fence_functions"):
         return ""
-    return ("fences: %d recomp_barrier in %d functions (%d not followed, %d held), %d now compiler barriers (%d after a fence or with no store since, "
+    return ("fences: %d recomp_barrier in %d functions (%d not followed), %d now compiler barriers (%d after a fence or with no store since, "
             "%d after a locked instruction, %d before one)" % (
-                stats.get("fences", 0), stats.get("functions", 0), stats.get("bailed", 0), stats.get("held", 0), stats.get("elided", 0),
-                stats.get("by_a", 0), stats.get("by_b", 0), stats.get("by_c", 0)))
+                stats.get("fence_fences", 0), stats.get("fence_functions", 0), stats.get("fence_bailed", 0), stats.get("fence_elided", 0),
+                stats.get("fence_by_a", 0), stats.get("fence_by_b", 0), stats.get("fence_by_c", 0)))
