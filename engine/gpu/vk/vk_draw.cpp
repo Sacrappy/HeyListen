@@ -9796,11 +9796,16 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
     if (barrier_every) end_pass(cmd);
     {   // (HANG960-2 R3, RX_VK_PASS_SPLIT=<program key prefix>[:<mask>][,...]: the render pass ends before the draws of those programs
         // (mask bit 1), and before the draw that follows them (bit 2); bit 4 adds a full barrier at each such split. Default mask 3.
-        // The narrow form of RX_VK_BARRIER_EVERY_DRAW: two pass breaks a frame instead of one a draw. Off when unset)
+        // The narrow form of RX_VK_BARRIER_EVERY_DRAW: two pass breaks a frame instead of one a draw. Default b37500e0e1cae0f5:2, the
+        // pass ends after the movie's composite draw: on a GTX 960M the device was lost ~20 s after the first present while the draws
+        // that follow it stayed in its pass (:1 lost; :2 and :3 played to the Market, 8 fps as without the title's movie), and the
+        // break costs one pass a frame while the movie plays. RX_VK_PASS_SPLIT=- : none)
         struct SplitRule { uint64_t value, mask; unsigned what; };
         static const std::vector<SplitRule> split_rules = [] {
             std::vector<SplitRule> v;
-            for (const char* q = getenv("RX_VK_PASS_SPLIT"); q && *q;) {
+            const char* env = getenv("RX_VK_PASS_SPLIT");
+            if (!env) env = "b37500e0e1cae0f5:2";
+            for (const char* q = env; *q && strcmp(env, "-") != 0;) {
                 const char* e = q;
                 while (*e && *e != ',' && *e != ':') e++;
                 const size_t n = std::min<size_t>((size_t)(e - q), 16);
