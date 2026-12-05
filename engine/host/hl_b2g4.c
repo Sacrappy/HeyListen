@@ -11,14 +11,15 @@
 
    HL_B2G4=rate        the units named (a list, or "all") native; HL_B2G4_RATE=0|1 the one unit off / on
    HL_MATH=0           nothing native (hl_math.c's switch, read here too)
-   Off by default (placeholder hashes: the gates are TO RETAKE from the integrator's one check build). The write-log replay check of the
-   generic module (hl_replay.c, branch native/replay) is meant to wrap native_rate: see the note at the gate below.
+   Off by default (the quat gate's hash is a placeholder, TO RETAKE from the integrator's one check build). The write-log replay check of the
+   generic module (hl_replay.c): HL_REPLAY=0x81b3a558 or 0x801c0d7c (or all) in a check build; every store goes through hl_replay_store.
    A call is declined (the translated function runs, nothing written, the Ctx untouched but for what a translated callee leaves in the
    scratch registers) for an FPCR with a bit but FZ set, overlapping buffers, or any value outside the exact rules.
    Counters every 10 s and at exit. */
 #include "hl_host.h"
 #include "hl/c/hl_b2g4.h"
 #include "hl_guest.h"
+#include "hl_replay.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,7 +46,6 @@ static B2Unit units[B2G4_UNITS] = {
 static A64Fn t_angle;   /* the callee kept translated: 0x81692750 */
 static volatile LONG started;
 static _Thread_local int bypass;   /* the translated function (or a replay's) runs on this thread: the gate says 0 */
-static _Thread_local int rec;      /* this thread's native run logs its stores (a replay check) */
 
 static int listed(const char *list, const char *name) {
     if (!strcmp(list, "all")) return 1;
@@ -60,31 +60,12 @@ static int listed(const char *list, const char *name) {
     return 0;
 }
 
+static void start(void);
 static void report(int force);
 static void report_at_exit(void) { report(1); }
 
-#if defined(A64_STORE_LOG)
-extern _Thread_local uint32_t a64_slog_on;
-void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v);
-#endif
-/* a store of the native: logged when a replay asks, the page marks as every lifted store */
-static void gstore(uint64_t a, const void *p, uint32_t n) {
-#if defined(A64_STORE_LOG)
-    if (rec) {
-        const uint8_t *s = (const uint8_t *)p;
-        for (uint32_t o = 0; o < n; o += 8) {
-            const uint32_t k = n - o < 8 ? n - o : 8;
-            uint64_t v = 0;
-            memcpy(&v, s + o, k);
-            a64_slog_rec(a + o, k, v);
-        }
-    }
-#else
-    (void)rec;
-#endif
-    memcpy(GP(a), p, n);
-    HOS_WRITTEN(GP(a), n);
-}
+/* a store of the native: logged while it is replayed (host/hl_replay.c), else the plain guest store with its page marks */
+static void gstore(uint64_t a, const void *p, uint32_t n) { hl_replay_store(a, p, n); }
 
 static void zero_upper_d8_d15(Ctx *c, unsigned from, unsigned to) {
     for (unsigned i = from; i < to; i++) memset((char *)c->vreg[i] + 8, 0, 8);
@@ -114,8 +95,10 @@ static float slow_angle(void *u, const float v[4]) {
 
 /* ---- quat: 0x801c0d7c(x0 output (16 bytes), x1 the three rows) ----
    A leaf: it writes the 16 bytes at x0 and only scratch registers (x8, v0-v7, v16-v19), reads the rows (three 16-byte vectors). */
-static int native_quat(Ctx *c) {
+static int native_quat(Ctx *c, void *user) {
+    (void)user;
     B2Unit *u = &units[QUAT];
+    if (started != 1) start();
     if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
     float q[4];
     if (hl_b2g4_quat_rows(GP(c->x[1]), q)) { InterlockedIncrement64(&u->d_value); return 0; }
@@ -124,10 +107,13 @@ static int native_quat(Ctx *c) {
     return 1;
 }
 
-static int native_rate(Ctx *c) {
+static int native_rate(Ctx *c, void *user) {
+    (void)user;
     B2Unit *u = &units[RATE];
+    if (started != 1) start();
+    if (!t_angle) return 0;
     if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
-    const uint64_t x0 = c->x[0], x1 = c->x[1], x2 = c->x[2], sp0 = c->x[31];
+    const uint64_t x0 = c->x[0], x1 = c->x[1], x2 = c->x[2], sp0 = c->x[31], fpsr0 = c->fpsr;
     float dt;
     memcpy(&dt, c->vreg[0], 4);
     Slow slow = {c, sp0 - 0x60};
@@ -146,7 +132,11 @@ static int native_rate(Ctx *c) {
     a.angle = slow_angle;
     float v70[4], v80[4];
     const int why = hl_b2g4_pose_rate(&a, v70, v80);
-    if (why) { InterlockedIncrement64(why == 1 ? &u->d_overlap : &u->d_value); return 0; }
+    if (why) {
+        c->fpsr = fpsr0;   /* (the angle callback may have raised flags: a decline leaves c as it was) */
+        InterlockedIncrement64(why == 1 ? &u->d_overlap : &u->d_value);
+        return 0;
+    }
     /* committed: the guest's stores */
     gstore(x0 + 0x20, GP(x2), 0x50);
     gstore(x0 + 0x70, v70, 16);
@@ -155,6 +145,11 @@ static int native_rate(Ctx *c) {
     zero_upper_d8_d15(c, 8, 9);
     return 1;
 }
+
+/* the replay checks (host/hl_replay.c, docs/native-engine/replay.md): HL_REPLAY=0x81b3a558 / 0x801c0d7c in a check build. Neither function returns a
+   register (rate is void, quat's x0 is its input); d8's upper half is zeroed by both sides. */
+HL_REPLAY_UNIT(rate_replay, 0x81b3a558ULL, "rate", native_rate, NULL, 0, 0, 0, NULL)
+HL_REPLAY_UNIT(quat_replay, 0x801c0d7cULL, "quat", native_quat, NULL, 0, 0, 0, NULL)
 
 static void report(int force) {
     static volatile LONG64 last;
@@ -183,7 +178,7 @@ __attribute__((constructor)) static void hl_b2g4_switches(void) {
         const char *o = getenv(u->env);
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
     }
-    hl_gate_on_801c0d7c = units[QUAT].on;
+    hl_gate_on_801c0d7c = units[QUAT].on || hl_replay_wanted(&quat_replay);
 }
 
 static void start(void) {
@@ -201,7 +196,7 @@ static void start(void) {
         B2Unit *u = &units[i];
         u->translated = hl_translated(u->guest);
         if (!supported || !u->translated || !t_angle) u->on = 0;
-        if (i == QUAT) hl_gate_on_801c0d7c = u->on;
+        if (i == QUAT) hl_gate_on_801c0d7c = u->on || hl_replay_wanted(&quat_replay);
         n += snprintf(line + n, sizeof line - n, " %s %s;", u->name, u->on ? "native" : "off");
     }
     if (!supported) snprintf(line + n, sizeof line - n, " (not the build the native engine's addresses are of)");
@@ -210,14 +205,12 @@ static void start(void) {
     started = 1;
 }
 
-static int gate(B2Unit *u, int (*fn)(Ctx *), Ctx *c) {
+static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
     if (bypass || !u->on) return 0;
     if (started != 1) start();
     if (!u->on) return 0;
     InterlockedIncrement64(&u->calls);
-    /* TO WIRE (native/replay): under HL_REPLAY the generic module runs this unit's translation with the store log, rewinds, runs `fn` with
-       `rec` set and compares (docs/native-engine/replay.md); here the plain native call. */
-    const int done = fn(c);
+    const int done = fn(c, NULL);
     if (done) InterlockedIncrement64(&u->answered);
     report(0);
     return done;
@@ -226,9 +219,15 @@ static int gate(B2Unit *u, int (*fn)(Ctx *), Ctx *c) {
 /* 0x81b3a558 already has its gate in hl_math.c (HL_MATH_TIME's timer: hash 22d464ce57f109b0, one gate a function): that line calls
    hl_b2g4_rate_gate first, and hl_math.c's gates_extra() raises hl_gate_on_81b3a558 when hl_b2g4_rate_on() says so. The hash is that
    file's own (TO RETAKE by the integrator with the others from the one check build's lift). */
-int hl_b2g4_rate_on(void) { return units[RATE].on; }
-int hl_b2g4_rate_gate(Ctx *c) { return gate(&units[RATE], native_rate, c); }
+int hl_b2g4_rate_on(void) { return units[RATE].on || hl_replay_wanted(&rate_replay); }
+int hl_b2g4_rate_gate(Ctx *c) {
+    if (hl_replay_wanted(&rate_replay) && hl_replay_gate(&rate_replay, c)) return 1;
+    return gate(&units[RATE], native_rate, c);
+}
 
 /* 0x801c0d7c has no gate in hl_math.c: its own (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 801c0d7c; until then the lift leaves
    the function alone) */
-HL_GATE(801c0d7c, "00000000b2040002") { return gate(&units[QUAT], native_quat, c); }
+HL_GATE(801c0d7c, "00000000b2040002") {
+    if (hl_replay_wanted(&quat_replay) && hl_replay_gate(&quat_replay, c)) return 1;
+    return gate(&units[QUAT], native_quat, c);
+}
