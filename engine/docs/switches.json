@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1762,
+ "count": 1764,
  "switches": [
   {
    "name": "A64_",
@@ -3543,7 +3543,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 421
+     "line": 613
     }
    ],
    "default": "0",
@@ -3564,7 +3564,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 422
+     "line": 614
     }
    ],
    "default": "10",
@@ -4319,7 +4319,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 167
+     "line": 198
     }
    ],
    "default": "the engine's own value",
@@ -4390,7 +4390,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 230
+     "line": 269
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -4415,7 +4415,7 @@
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 177
+     "line": 208
     }
    ],
    "default": "off (unset)",
@@ -4457,7 +4457,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 445
+     "line": 637
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -4478,7 +4478,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7427
+     "line": 7441
     }
    ],
    "default": "unset",
@@ -4499,7 +4499,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7442
+     "line": 7456
     }
    ],
    "default": "off (unset)",
@@ -4520,7 +4520,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7433
+     "line": 7447
     }
    ],
    "default": "unset",
@@ -4541,7 +4541,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7443
+     "line": 7457
     }
    ],
    "default": "off (unset)",
@@ -4562,11 +4562,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 571
+     "line": 763
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 573
+     "line": 765
     }
    ],
    "default": "0",
@@ -5516,7 +5516,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10027
+     "line": 10043
     },
     {
      "path": "host/hl_trace.c",
@@ -9156,7 +9156,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6403
+     "line": 6417
     },
     {
      "path": "host/hos_main.c",
@@ -9181,7 +9181,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6402
+     "line": 6416
     },
     {
      "path": "host/mkw_glue.c",
@@ -9190,7 +9190,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6402 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6416 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9834,7 +9834,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6401
+     "line": 6415
     },
     {
      "path": "host/hos_memsplit.c",
@@ -18660,7 +18660,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9142
+     "line": 9158
     }
    ],
    "default": "off (unset)",
@@ -18681,7 +18681,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9164
+     "line": 9180
     }
    ],
    "default": "1200",
@@ -18702,7 +18702,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9134
+     "line": 9150
     }
    ],
    "default": "unset",
@@ -18828,7 +18828,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6630
+     "line": 6644
     }
    ],
    "default": "off (unset)",
@@ -19101,7 +19101,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6917
+     "line": 6931
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -19126,7 +19126,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8206
+     "line": 8221
     }
    ],
    "default": "0 (unset)",
@@ -19936,7 +19936,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7892
+     "line": 7906
     }
    ],
    "default": "off (unset)",
@@ -19978,12 +19978,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8092
+     "line": 8107
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8092 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8107 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -20212,11 +20212,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3093
+     "line": 3101
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3102
+     "line": 3110
     },
     {
      "path": "host/hos_main.c",
@@ -20241,11 +20241,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3363
+     "line": 3371
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3752
+     "line": 3760
     }
    ],
    "default": "off (unset)",
@@ -20266,7 +20266,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3898
+     "line": 3906
     }
    ],
    "default": "off (unset)",
@@ -20308,7 +20308,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6915
+     "line": 6929
     }
    ],
    "default": "unset",
@@ -20329,7 +20329,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2984
+     "line": 2992
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20371,7 +20371,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3360
+     "line": 3368
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -20392,7 +20392,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3147
+     "line": 3155
     }
    ],
    "default": "off (unset)",
@@ -20413,7 +20413,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3298
+     "line": 3306
     }
    ],
    "default": "off (unset)",
@@ -20434,7 +20434,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3767
+     "line": 3775
     }
    ],
    "default": "2",
@@ -20455,7 +20455,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2933
+     "line": 2941
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20476,11 +20476,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3171
+     "line": 3179
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3172
+     "line": 3180
     }
    ],
    "default": "2",
@@ -20501,7 +20501,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3751
+     "line": 3759
     }
    ],
    "default": "2",
@@ -20522,7 +20522,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4627
+     "line": 4641
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -20543,7 +20543,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4629
+     "line": 4643
     }
    ],
    "default": "4",
@@ -20564,11 +20564,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4626
+     "line": 4640
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4628
+     "line": 4642
     }
    ],
    "default": "20",
@@ -20589,7 +20589,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3800
+     "line": 3808
     }
    ],
    "default": "off (unset)",
@@ -20652,7 +20652,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6323
+     "line": 6337
     }
    ],
    "default": "off (unset)",
@@ -20694,7 +20694,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8085
+     "line": 8100
     }
    ],
    "default": "off (unset)",
@@ -20866,7 +20866,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6227
+     "line": 6241
     }
    ],
    "default": "unset",
@@ -20887,7 +20887,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6235
+     "line": 6249
     }
    ],
    "default": "20000",
@@ -21238,7 +21238,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3084
+     "line": 3092
     }
    ],
    "default": "unset",
@@ -21603,7 +21603,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6452
+     "line": 6466
     }
    ],
    "default": "off (unset)",
@@ -24101,7 +24101,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2712
+     "line": 2720
     }
    ],
    "default": "unset",
@@ -24499,7 +24499,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7720
+     "line": 7734
     }
    ],
    "default": "off (unset)",
@@ -25350,7 +25350,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3775
+     "line": 3783
     }
    ],
    "default": "off (unset)",
@@ -25844,7 +25844,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5161
+     "line": 5175
     }
    ],
    "default": "16",
@@ -25886,7 +25886,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8541
+     "line": 8557
     }
    ],
    "default": "unset",
@@ -25907,7 +25907,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8901
+     "line": 8917
     }
    ],
    "default": "unset",
@@ -25928,11 +25928,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8908
+     "line": 8924
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8911
+     "line": 8927
     }
    ],
    "default": "75",
@@ -25953,7 +25953,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5252
+     "line": 5266
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -25995,7 +25995,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5169
+     "line": 5183
     }
    ],
    "default": "64",
@@ -26037,7 +26037,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9554
+     "line": 9570
     }
    ],
    "default": "off (unset)",
@@ -26192,7 +26192,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8836
+     "line": 8852
     }
    ],
    "default": "off (unset)",
@@ -26234,19 +26234,19 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8511
+     "line": 8527
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8542
+     "line": 8558
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8590
+     "line": 8606
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8593
+     "line": 8609
     }
    ],
    "default": "unset",
@@ -26359,7 +26359,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4233
+     "line": 4241
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -26380,7 +26380,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4581
+     "line": 4595
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -26422,7 +26422,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4128
+     "line": 4136
     }
    ],
    "default": "off (unset)",
@@ -26443,7 +26443,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4587
+     "line": 4601
     }
    ],
    "default": "off (unset)",
@@ -26566,6 +26566,27 @@
    "use": null
   },
   {
+   "name": "RX_VK_LFR_CHECK",
+   "area": "logging",
+   "group": "Checks and validation",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "gpu/vk/vk_rbring.cpp",
+     "line": 101
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "A behaviour change when the table moves: the recorder scans its pointers L frames late. RX_VK_LFR_CHECK=1: the old path runs, the ring's candidate is compared with the value it read (L = 1 must give no difference).",
+   "comment": "A behaviour change when the table moves: the recorder scans its pointers L frames late. RX_VK_LFR_CHECK=1: the old path runs, the ring's candidate is compared with the value it read (L = 1 must give no difference).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_rbring.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "RX_VK_LFR_DIAG",
    "area": "renderer",
    "group": "Rendering and GPU",
@@ -26573,7 +26594,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4301
+     "line": 4309
     }
    ],
    "default": "off (unset)",
@@ -26582,6 +26603,27 @@
    "comment": "(RECRUN8) RX_VK_LFR_DIAG=1 (off by default): what the late-fix wait of a replay read is for ---- At each wait in memory_read_as_submitted: the read's offset and length in the page, the page's write-back ranges (wb_pages_note's: 'w'; the readback ring's staged ranges at a submission's end: 'r'), the slot's granule mask, the page's generation at the take, the read and the fix. At the fix, the slot's bytes before and after the copy over each waited read's range (those the read takes from the slot: the granules in the mask) are compared and the differing ones counted: \"mism\" is what a read with no wait would have got wrong. Lines \"lfr wait\", \"lfr fix\", \"lfr sum\" in the log.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_memory.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_LFR_LAG",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_rbring.cpp",
+     "line": 94
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(EXPO1: written bindings of a tainted range given their write-back; ranges taken over again) (the span of the learned ranges: a written binding outside it is not looked up) ---- (RECRUN9) RX_VK_LFR_LAG=<L> (0, off, by default; 1..6): the recorders' read of a 0x40 block that waits for a late page's write-back ---- (memory_read_as_submitted) A 0x80 binding a program writes each frame holds two 0x40 tables of 64-bit GPU addresses (0x108c6f5000 ...; RECRUN9 found it with the check's dump: it is NOT the exposure meter), which the CPU never reads (the ring does not know it: no invalidate of it); the recorders read it as submitted (the small-SSBO pointer scan, vk_bank.cpp): its page is a late one, and the read waits for the GPU to finish the frame before (RECRUN7/8: one wait a frame, 0.8 ms, a third of piece 1's first segment).",
+   "comment": "(EXPO1: written bindings of a tainted range given their write-back; ranges taken over again) (the span of the learned ranges: a written binding outside it is not looked up) ---- (RECRUN9) RX_VK_LFR_LAG=<L> (0, off, by default; 1..6): the recorders' read of a 0x40 block that waits for a late page's write-back ---- (memory_read_as_submitted) A 0x80 binding a program writes each frame holds two 0x40 tables of 64-bit GPU addresses (0x108c6f5000 ...; RECRUN9 found it with the check's dump: it is NOT the exposure meter), which the CPU never reads (the ring does not know it: no invalidate of it); the recorders read it as submitted (the small-SSBO pointer scan, vk_bank.cpp): its page is a late one, and the read waits for the GPU to finish the frame before (RECRUN7/8: one wait a frame, 0.8 ms, a third of piece 1's first segment).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_rbring.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -26686,11 +26728,11 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8351
+     "line": 8367
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9490
+     "line": 9506
     }
    ],
    "default": "off (unset)",
@@ -26992,7 +27034,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9580
+     "line": 9596
     }
    ],
    "default": "off (unset)",
@@ -27034,7 +27076,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7229
+     "line": 7243
     }
    ],
    "default": "unset",
@@ -27210,7 +27252,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5638
+     "line": 5652
     }
    ],
    "default": "off (unset)",
@@ -27592,7 +27634,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10814
+     "line": 10830
     }
    ],
    "default": "off (unset)",
@@ -27634,7 +27676,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3173
+     "line": 3181
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
@@ -28284,7 +28326,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5381
+     "line": 5395
     }
    ],
    "default": "unset",
@@ -28305,7 +28347,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8239
+     "line": 8254
     }
    ],
    "default": "off (unset)",
@@ -28326,7 +28368,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9275
+     "line": 9291
     }
    ],
    "default": "0 (unset)",
@@ -28368,7 +28410,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9262
+     "line": 9278
     }
    ],
    "default": "64",
@@ -28389,7 +28431,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8788
+     "line": 8804
     }
    ],
    "default": "off (unset)",
@@ -28410,11 +28452,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5458
+     "line": 5472
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5468
+     "line": 5482
     }
    ],
    "default": "0 (unset)",
@@ -28435,7 +28477,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9267
+     "line": 9283
     }
    ],
    "default": "unset",
@@ -28456,7 +28498,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8324
+     "line": 8340
     }
    ],
    "default": "unset",
@@ -28477,7 +28519,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9447
+     "line": 9463
     }
    ],
    "default": "off (unset)",
@@ -28498,7 +28540,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8804
+     "line": 8820
     }
    ],
    "default": "unset",
@@ -28691,7 +28733,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6893
+     "line": 6907
     }
    ],
    "default": "unset",
@@ -28712,7 +28754,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6925
+     "line": 6939
     }
    ],
    "default": "1",
@@ -28733,7 +28775,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6990
+     "line": 7004
     },
     {
      "path": "host/hos_main.c",
@@ -28758,7 +28800,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6700
+     "line": 6714
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -28779,7 +28821,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6929
+     "line": 6943
     }
    ],
    "default": "off (unset)",
@@ -29394,7 +29436,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8683
+     "line": 8699
     }
    ],
    "default": "unset",
@@ -29436,7 +29478,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6650
+     "line": 6664
     }
    ],
    "default": "off (unset)",
@@ -29671,7 +29713,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9381
+     "line": 9397
     }
    ],
    "default": "off (unset)",
@@ -29763,7 +29805,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7389
+     "line": 7403
     }
    ],
    "default": "off (unset)",
@@ -29784,7 +29826,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2868
+     "line": 2876
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -29997,7 +30039,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10694
+     "line": 10710
     }
    ],
    "default": "off (unset)",
@@ -30416,7 +30458,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 389
+     "line": 581
     }
    ],
    "default": "0",
@@ -30647,7 +30689,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2693
+     "line": 2701
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
@@ -31598,20 +31640,20 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7981
+     "line": 7995
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7999
+     "line": 8013
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8012
+     "line": 8026
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7981 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7995 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -31627,7 +31669,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9019
+     "line": 9035
     }
    ],
    "default": "unset",
@@ -31669,7 +31711,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8387
+     "line": 8403
     }
    ],
    "default": "unset",
@@ -31690,7 +31732,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11609
+     "line": 11625
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -31946,11 +31988,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3445
+     "line": 3453
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3457
+     "line": 3465
     }
    ],
    "default": "2 (set at the start by host/hos_main.c)",
@@ -31971,7 +32013,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3372
+     "line": 3380
     }
    ],
    "default": "250",
@@ -32143,7 +32185,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5124
+     "line": 5138
     }
    ],
    "default": "0",
@@ -32336,7 +32378,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6979
+     "line": 6993
     }
    ],
    "default": "off (unset)",
@@ -32491,7 +32533,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 832
+     "line": 845
     }
    ],
    "default": "unset",
@@ -32512,7 +32554,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 871
+     "line": 884
     }
    ],
    "default": "unset",
@@ -32826,7 +32868,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 374
+     "line": 566
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -32977,7 +33019,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 148
+     "line": 179
     }
    ],
    "default": "off (unset)",
@@ -32998,7 +33040,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7367
+     "line": 7381
     }
    ],
    "default": "off (unset)",
@@ -33019,7 +33061,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7719
+     "line": 7733
     }
    ],
    "default": "off (unset)",
@@ -33040,7 +33082,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7515
+     "line": 7529
     }
    ],
    "default": "off (unset)",
@@ -33170,7 +33212,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2611
+     "line": 2618
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33564,12 +33606,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8523
+     "line": 8539
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8523 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8539 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -33585,7 +33627,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8524
+     "line": 8540
     }
    ],
    "default": "unset",
@@ -33606,7 +33648,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8513
+     "line": 8529
     }
    ],
    "default": "unset",
@@ -33627,7 +33669,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8520
+     "line": 8536
     }
    ],
    "default": "unset",
@@ -33648,7 +33690,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8522
+     "line": 8538
     }
    ],
    "default": "unset",
@@ -33669,7 +33711,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6594
+     "line": 6608
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33690,7 +33732,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9231
+     "line": 9247
     }
    ],
    "default": "0",
@@ -33711,7 +33753,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9232
+     "line": 9248
     }
    ],
    "default": "2",
@@ -33757,7 +33799,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2734
+     "line": 2742
     }
    ],
    "default": "unset",
@@ -34096,7 +34138,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4731
+     "line": 4745
     }
    ],
    "default": "off (unset)",
@@ -34544,7 +34586,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5794
+     "line": 5808
     }
    ],
    "default": "the engine's own value",
@@ -34565,7 +34607,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 832
+     "line": 845
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -35010,7 +35052,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4494
+     "line": 4508
     },
     {
      "path": "host/hos_main.c",
@@ -36000,7 +36042,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5436
+     "line": 5450
     }
    ],
    "default": "0",
@@ -36063,7 +36105,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2669
+     "line": 2677
     }
    ],
    "default": "unset",
@@ -36356,7 +36398,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5017
+     "line": 5031
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -37548,7 +37590,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6179
+     "line": 6193
     }
    ],
    "default": "unset",
@@ -37569,7 +37611,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9688
+     "line": 9704
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37590,7 +37632,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5565
+     "line": 5579
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37611,7 +37653,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5840
+     "line": 5854
     }
    ],
    "default": "off (unset)",
@@ -37632,7 +37674,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8059
+     "line": 8074
     }
    ],
    "default": "unset",
@@ -37653,7 +37695,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9955
+     "line": 9971
     }
    ],
    "default": "unset",
@@ -37674,7 +37716,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5793
+     "line": 5807
     }
    ],
    "default": "unset",
@@ -37695,7 +37737,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5817
+     "line": 5831
     }
    ],
    "default": "off (unset)",
@@ -37716,12 +37758,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10129
+     "line": 10145
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10129 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10145 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37737,12 +37779,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10126
+     "line": 10142
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10126 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10142 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37758,12 +37800,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5826
+     "line": 5840
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `0`",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5826 (in `wbl_flush_own()`) reads it as an on/off switch: `static const bool on = getenv(\"RX_VK_WB_LAZY_OWN\") && atoi(getenv(\"RX_VK_WB_LAZY_OWN\")) != 0;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5840 (in `wbl_flush_own()`) reads it as an on/off switch: `static const bool on = getenv(\"RX_VK_WB_LAZY_OWN\") && atoi(getenv(\"RX_VK_WB_LAZY_OWN\")) != 0;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37779,7 +37821,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5845
+     "line": 5859
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37800,7 +37842,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5822
+     "line": 5836
     }
    ],
    "default": "off (unset)",
@@ -37821,16 +37863,16 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5908
+     "line": 5922
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6071
+     "line": 6085
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5908 (in `wbl_guard_handler()`) reads it as an on/off switch: `static const uint64_t region = wb_defer::region_bytes(getenv(\"RX_VK_WB_LAZY_REGION_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5922 (in `wbl_guard_handler()`) reads it as an on/off switch: `static const uint64_t region = wb_defer::region_bytes(getenv(\"RX_VK_WB_LAZY_REGION_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -37846,11 +37888,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5905
+     "line": 5919
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11374
+     "line": 11390
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37871,7 +37913,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8287
+     "line": 8302
     }
    ],
    "default": "unset",
@@ -37892,7 +37934,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5586
+     "line": 5600
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37913,7 +37955,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6466
+     "line": 6480
     }
    ],
    "default": "off (unset)",
@@ -37934,7 +37976,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9707
+     "line": 9723
     }
    ],
    "default": "0 (unset)",
@@ -37955,7 +37997,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9843
+     "line": 9859
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37976,7 +38018,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5580
+     "line": 5594
     }
    ],
    "default": "unset",
@@ -38064,7 +38106,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10344
+     "line": 10360
     }
    ],
    "default": "unset",

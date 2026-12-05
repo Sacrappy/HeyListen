@@ -2546,6 +2546,11 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
     if (!n || !capture_on() || !captures_seen.load(std::memory_order_relaxed)) return true;
     const uint64_t guest = gpu < (1ull << 40) ? gpu : host->gpu_guest(gpu);
     if (!guest) return true;
+    // (RECRUN9, RX_VK_LFR_LAG=<L>: off) a 0x40 block the replay's reads waited for before (the 0x80 pointer table a GPU pass writes each frame, read by vk_bank's pointer scan; it is not the exposure meter): the readback ring's
+    // entry L frames old, with no wait for the GPU; with RX_VK_LFR_CHECK=1 the old path runs and the ring is compared with what it read
+    static const int lfr_lag = rbring_lfr_lag();
+    const bool lfr_one = lfr_lag && n == 64 && (guest & 4095) + n <= 4096;
+    if (lfr_one && !rbring_lfr_check_on() && rbring_lfr_serve(guest, n, dst)) return true;
     const uint64_t page0 = guest >> kPageShift, page1 = (guest + n - 1) >> kPageShift;
     const uint64_t view = cap_view_gen.load(std::memory_order_acquire);
     if (page0 == page1 && submitted_known(page0, page_gen(page0), view)) return true;
@@ -2555,6 +2560,7 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
     {
         std::lock_guard lk(pools_mu);
         bool late_read = false;
+        const bool lfr_lag_on = lfr_one;
         auto overlay = [&](const uint64_t guest, uint8_t* const dst, const uint64_t n) {   // (the capture's pages over [guest, guest + n) of guest memory, into dst)
         bool stale = false;
         for (uint64_t page = guest >> kPageShift; page < (guest + n + 4095) >> kPageShift; page++) {
@@ -2569,6 +2575,7 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
             // (TICK-060m), so this read and the GPU take the same bytes, the slot's, as with the take's wait. Only past the wait's
             // timeouts (the value not reached in 2 s) guest memory as it is, not kept for the next reads
             if (uint64_t lv = 0; late_fix_slot_pending(e.gen, e.slot, &lv)) {
+                if (lfr_lag_on && n == 64 && a == guest && z - a == n) rbring_lfr_note(guest, n);   // (RECRUN9: this read waits: its range is one to stage)
                 if (lfr_diag_on())   // (RECRUN8: this read's range noted with the fix, before the wait: the fix compares the slot's bytes over it)
                     lfr_diag_wait(e.gen, e.slot, page, a, z, b->second.gmask && e.slot < b->second.gmask->size() ? (*b->second.gmask)[e.slot] : 0xff, gpu, page_gen(page), lv);
                 vk_tl_note("lfr-wait+", lv, page);   // (RECRUN7 diag, RX_VK_TL only: the value waited for and the page; the wait's end carries what was completed)
@@ -2631,6 +2638,7 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
         }
     }
     pages_from += from;
+    if (lfr_one && rbring_lfr_check_on()) rbring_lfr_check(guest, n, dst);   // (RECRUN9, RX_VK_LFR_CHECK=1)
     if (++reads % 20000 == 0)
         logf("vk: replay reads of guest memory as submitted: %lld (%lld pages from the captures); of them %lld took guest memory for a "
              "page written after its capture's copy (at least: counted in batches)",
@@ -4344,6 +4352,12 @@ void lfr_diag_wait(uint32_t gen, uint32_t slot, uint64_t page, uint64_t a, uint6
              (long long)n, (unsigned long long)gpu, (unsigned long long)pb, (unsigned)(a - pb), (unsigned)(z - a), (unsigned)gm,
              (unsigned long long)lv, (unsigned long long)vk_timeline_completed(), gen, pgen_read, pgen_read == gen ? "same" : "CPU WROTE",
              ov_flight, ov_any, line);
+    if (n <= 12) {   // (RECRUN9: what the readback ring knows of the read's range, and of the 0x80 block that starts at the same address)
+        char d1[700], d2[700];
+        rbring_describe(a, z - a, d1, sizeof d1);
+        rbring_describe(a, 0x80, d2, sizeof d2);
+        logf("vk: lfr ring #%lld: %#llx +%llu: %s | +0x80: %s", (long long)n, (unsigned long long)a, (unsigned long long)(z - a), d1, d2);
+    }
 }
 /// (late_fix_mu held, the slot's bytes about to be replaced) before: the slot's bytes as they are
 void lfr_diag_before(const LateFix& f, uint32_t slot, uint8_t* old, bool* have) {
@@ -8018,6 +8032,7 @@ uint64_t gpu_pool_start(uint64_t gpu) {   // (EvilOOT) where it begins
     return p ? p->lo : 0;
 }
 
+uint64_t memory_pools_gen() { return pools_gen.load(std::memory_order_relaxed); }   // (RECRUN9, RX_VK_LFR_LAG)
 // (pools leaving, a mirror made, or the next submission: a remembered read binding is looked up again)
 uint64_t gpu_bind_stamp() {
     return pools_gen.load(std::memory_order_relaxed) ^ (rec_epoch() * 0x9E3779B97F4A7C15ull);
@@ -8305,6 +8320,7 @@ BufferRef gpu_buffer_bind_main(uint64_t gpu, uint64_t size, bool written) {
             lists().writebacks.push_back({p, off, std::min(off + size, p->hi - p->lo), tl_bind_guess && wb_guess_checked_on()});
         diff_gpu_wrote(p->lo + off, std::min(off + size, p->hi - p->lo) - off);   // (TICK-048)
         rb_hazard_locked(p->lo + off, p->lo + std::min(off + size, p->hi - p->lo));   // (memory_rb_refresh)
+        if (rbring_lfr_lag() && p->mirror) rbring_lfr_stage_bind(guest, size, p->mirror, off, lists().rb);   // (RECRUN9, RX_VK_LFR_LAG: its write-back stays)
     }
     return remember({p->mirror, off, size, 0});
 }

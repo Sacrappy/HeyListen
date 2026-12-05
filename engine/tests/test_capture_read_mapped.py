@@ -94,6 +94,11 @@ static void memory_late_fix_apply(uint64_t) {}
 static bool lfr_diag_on() { return false; }   // (RECRUN8, RX_VK_LFR_DIAG)
 static void lfr_diag_wait(uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint8_t, uint64_t, uint32_t, uint64_t) {}
 static uint64_t vk_timeline_completed() { return 0; }
+static int rbring_lfr_lag() { return 0; }   // (RECRUN9, RX_VK_LFR_LAG)
+static bool rbring_lfr_check_on() { return false; }
+static void rbring_lfr_note(uint64_t, uint64_t) {}
+static bool rbring_lfr_serve(uint64_t, uint64_t, void*) { return false; }
+static void rbring_lfr_check(uint64_t, uint64_t, const void*) {}
 static bool guarded_copy(void* d, const void* s, size_t n) { std::memcpy(d, s, n); return true; }
 static void cap_read_copy(void* d, const void* s, size_t n, bool = false) { std::memcpy(d, s, n); }
 #define logf(...) ((void)0)

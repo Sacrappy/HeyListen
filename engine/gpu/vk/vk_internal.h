@@ -566,10 +566,23 @@ struct RbPending {
         uint64_t guest, size;
         VkBuffer buffer;
         VkDeviceSize offset;
+        bool lfr = false;   // (RECRUN9, RX_VK_LFR_LAG: a range the replay's own reads wait for, staged besides its write-back)
     };
     std::vector<Req> reqs;
     uint64_t bytes = 0;
 };
+/// (RECRUN9, RX_VK_LFR_LAG=<L>, off by default; docs/native-engine/readback-ring.md) the recorders' read of a 0x40 block that waits for a late
+/// page's write-back (memory_read_as_submitted) is answered from the readback ring's entry L frames old, with no wait: note (the read
+/// that would wait learns the range), stage_bind (a written binding that holds a learned range stages it too, its write-back stays),
+/// note_written (a written binding that overlaps one), serve (false: the old path, the wait), check (RX_VK_LFR_CHECK=1: the old path
+/// ran, the ring's candidate is compared with what it read)
+int rbring_lfr_lag();
+bool rbring_lfr_check_on();
+uint64_t memory_pools_gen();   // (vk_memory.cpp: bumped when a pool leaves the table or its mirror changes: the learned pointer tables may have moved)
+void rbring_lfr_note(uint64_t guest, uint64_t size);
+void rbring_lfr_stage_bind(uint64_t guest, uint64_t size, VkBuffer buffer, VkDeviceSize offset, RbPending& pending);
+bool rbring_lfr_serve(uint64_t guest, uint64_t size, void* dst);
+void rbring_lfr_check(uint64_t guest, uint64_t size, const void* waited);
 bool rbring_stage_bind(uint64_t guest, uint64_t size, VkBuffer buffer, VkDeviceSize offset, RbPending& pending);
 void rbring_flush(VkCommandBuffer cmd, uint64_t value, RbPending& pending);
 bool rbring_serves(uint64_t guest, uint64_t size);
