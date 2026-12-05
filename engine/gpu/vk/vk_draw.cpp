@@ -7070,7 +7070,22 @@ void probe_log(uint64_t f) {
 namespace {
 TLS_OBJECT(dump_mesh_indirect, std::vector<std::pair<uint64_t, uint64_t>>)   // (program key, indirect address)
 } // namespace
-void end_pass(VkCommandBuffer cmd) {
+struct EndCaller { const char* fn; int line; int64_t n; };
+static EndCaller end_callers[48];
+static std::mutex end_callers_mu;
+static void note_end_caller(const char* fn, int line) {   // (a pass held across a game barrier ended by a call that is not a next draw: which one)
+    std::lock_guard lk(end_callers_mu);
+    for (EndCaller& c : end_callers)
+        if (c.line == line && c.fn == fn) { c.n++; return; }
+    for (EndCaller& c : end_callers)
+        if (!c.fn) { c = {fn, line, 1}; return; }
+}
+static void log_end_callers() {
+    std::lock_guard lk(end_callers_mu);
+    for (const EndCaller& c : end_callers)
+        if (c.fn) logf("vk:   a held pass ended by %s (line %d): %lld", c.fn, c.line, (long long)c.n);
+}
+void end_pass(VkCommandBuffer cmd, int line, const char* fn) {
     Pass& ps = pass();   // (hookshot, once: the accessor is a call and a thread-local read at each use (__tls_get_addr in the shared library). The same object for the thread's life: draw_begin_recording resets it in place)
     if (!ps.open) return;
     vkCmdEndRendering(cmd);
@@ -7140,7 +7155,7 @@ void end_pass(VkCommandBuffer cmd) {
     if (ps.pending_bits) {   // (RX_VK_PASS_ACROSS_BARRIER) the game's barriers this pass was kept open across, now, where the first of them would have been
         const int32_t bits = ps.pending_bits;
         ps.pending_bits = 0;
-        if (!end_why_noted) st_across_end[4]++;
+        if (!end_why_noted) st_across_end[4]++, note_end_caller(fn, line);
         end_why_noted = false;
         if (game_barrier_narrow_on() && (bits & 0x6) && !(bits & ~0x16)) game_fragment_barrier(cmd);
         else if (!hazard_fold_game_barrier(cmd)) full_barrier(cmd, "barrier (the game's nvnCommandBufferBarrier)");
@@ -7165,6 +7180,7 @@ static void pass_across_report() {
          (long long)st_across_why[0].load(), (long long)st_across_why[1].load(), (long long)st_across_why[2].load(), (long long)st_across_why[3].load(),
          (long long)st_across_why[4].load(), (long long)st_across_merged.load(), (long long)st_across_refused.load(), (long long)st_across_end[0].load(), (long long)st_across_end[1].load(),
          (long long)st_across_end[2].load(), (long long)st_across_end[3].load(), (long long)st_across_end[4].load());
+    log_end_callers();
 }
 bool pass_defer_game_barrier(VkCommandBuffer cmd, int32_t bits) {
     (void)cmd;

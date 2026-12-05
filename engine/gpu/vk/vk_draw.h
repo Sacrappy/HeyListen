@@ -59,7 +59,7 @@ void draw_begin_recording(int slot, VkCommandBuffer cmd, uint64_t value);
 /// The recording's stream still holds [at, at + n) in the mapping at base (a reset starts used over)
 bool stream_holds(const uint8_t* base, uint64_t at, uint64_t n);
 /// The open render pass ends (before transfers, clears, barriers and the recording's end)
-void end_pass(VkCommandBuffer cmd);
+void end_pass(VkCommandBuffer cmd, int line = __builtin_LINE(), const char* fn = __builtin_FUNCTION());   // (the caller, for the held pass counters of RX_VK_PASS_ACROSS_BARRIER)
 bool pass_defer_game_barrier(VkCommandBuffer cmd, int32_t bits);
 bool pass_across_wanted();
 void pass_across_note(int why);   // (RX_VK_PASS_ACROSS_BARRIER)
