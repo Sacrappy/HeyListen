@@ -471,7 +471,8 @@ void memory_stamp_gpu(uint64_t guest, uint64_t size);   // (a GPU write: memory_
 void memory_protect_gpu(uint64_t guest, uint64_t size);  // (RX_VK_PROTECT_BARE=1: pages a shader writes through a table pointer)
 /// (vk_replay.cpp) guest memory as the stream's place sees it: as submitted, the stream's uniform updates before it over it
 bool ub_read(uint64_t addr, void* dst, uint64_t n);
-void memory_read_stat(int64_t out[5]);   // (RX_VK_UB_STAT: memory_read_as_submitted's counters)
+void memory_read_stat(int64_t out[5]);
+void replay_watch_kick2();   // (vk_replay.cpp, RX_VK_WATCH_KICK2: the order thread's watch wakes now, when a CPU signal that waited behind a capture is next)   // (RX_VK_UB_STAT: memory_read_as_submitted's counters)
 /// [guest, guest + n) as of the submit being replayed: live itself, or scratch holding it with the kept pages over it. first: a
 /// texture's first upload, which takes only the copies the submission being recorded took (RX_VK_FIRST_UPLOAD_OWN, issue 66);
 /// again: a re-upload, the same (RX_VK_REUPLOAD_OWN)

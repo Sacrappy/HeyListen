@@ -1776,10 +1776,20 @@ HANDLE watch_kick_event() {
     static HANDLE h = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     return h;
 }
+bool watch_kick2_on() {   // (RX_VK_WATCH_KICK2=1 on; off by default: measured no gain, see commit)
+    static const bool v = getenv("RX_VK_WATCH_KICK2") && atoi(getenv("RX_VK_WATCH_KICK2")) != 0;
+    return v;
+}
+bool watch_kick_on();
 bool watch_kick_on() {
     static const bool v = !getenv("RX_VK_WATCH_KICK") || atoi(getenv("RX_VK_WATCH_KICK")) != 0;
     return v;
 }
+}   // namespace (reopened below)
+void replay_watch_kick2() {
+    if (watch_kick2_on() && watch_kick_on()) SetEvent(watch_kick_event());
+}
+namespace {
 std::unordered_set<uint64_t> cpu_events;   // (events the CPU has signalled, nvnEventSignal; ev_cpu_mu)
 // (stream R3, RX_VK_FRAMES_IN_FLIGHT) With the game's CPU a frame ahead of the replay, a capture taken when a stopped queue goes on
 // holds the next frame's writes. So the CPU's event signals go into the capture sequence (vk_memory.cpp: `captures`) at the moment
@@ -6573,8 +6583,10 @@ void sync_watch() {
             // for up to ~100 us, yielding between the tries, before it goes back to waiting
             static const bool retry = getenv("RX_VK_WATCH_RETRY") && atoi(getenv("RX_VK_WATCH_RETRY")) != 0;
             tl_ev("watch-busy");
-            if (retry)
-                for (int k = 0; k < 40 && !lk; k++) {
+            // (RX_VK_WATCH_KICK2) a CPU signal waits and a queue is stopped: tried again for up to ~0.5 ms, not left to the next tick
+            const bool sig = watch_kick2_on() && (ev_cpu_any.load(std::memory_order_acquire) || memory_signals_pending());
+            if (retry || sig)
+                for (int k = 0; k < (sig ? 300 : 40) && !lk; k++) {
                     SwitchToThread();
                     lk.try_lock();
                 }

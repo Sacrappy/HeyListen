@@ -4810,6 +4810,9 @@ bool memory_take_capture(uint64_t value, uint64_t completed) {
         c = std::move(captures.front().c);
         captures.pop_front();
         submits_taken.fetch_add(1, std::memory_order_release);
+        // (RX_VK_WATCH_KICK2) a CPU signal that was behind this capture is at the front now: the order thread's watch wakes at once to let
+        // the stopped queue on, not at its next 1 ms tick (the watch woke at the signal, found it behind a submit's capture and went back to sleep)
+        if (!captures.empty() && captures.front().sig) replay_watch_kick2();
     }
     return take_capture(std::move(c), value, completed);
 }
