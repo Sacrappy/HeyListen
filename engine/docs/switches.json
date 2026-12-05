@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1753,
+ "count": 1754,
  "switches": [
   {
    "name": "A64_",
@@ -31296,13 +31296,34 @@
     },
     {
      "path": "gpu/vk/vk_shader.cpp",
-     "line": 2997
+     "line": 3032
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `1`",
    "explanation": "(Hookshot) the pair of the last picks stood only while nothing at all was bound anew, and OoT binds a uniform buffer for nearly every draw: a draw of the same program with the same textures found its program through the full pick (the key, the answers' handles, a compare). It stands now while the textures its answers are read from do (answer_stage_mask). RX_VK_PICK_BIND_GEN=1: as before.",
    "comment": "(Hookshot) the pair of the last picks stood only while nothing at all was bound anew, and OoT binds a uniform buffer for nearly every draw: a draw of the same program with the same textures found its program through the full pick (the key, the answers' handles, a compare). It stands now while the textures its answers are read from do (answer_stage_mask). RX_VK_PICK_BIND_GEN=1: as before.",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_shader.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_PICK_TIME",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_shader.cpp",
+     "line": 2977
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
+   "explanation": "(RX_VK_PICK_TIME=1) program_for's time by the way it answered: 0 the last two picks, 1 a pick without answers, 2 the same handles, 3 other handles validated before, 4 other handles validated now, 5 the full pick, 6 other; and of it the key (pick_inputs) and the handles read.",
+   "comment": "(RX_VK_PICK_TIME=1) program_for's time by the way it answered: 0 the last two picks, 1 a pick without answers, 2 the same handles, 3 other handles validated before, 4 other handles validated now, 5 the full pick, 6 other; and of it the key (pick_inputs) and the handles read.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_shader.cpp",
    "documented": true,
@@ -33765,7 +33786,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_shader.cpp",
-     "line": 3145
+     "line": 3186
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -35438,7 +35459,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_shader.cpp",
-     "line": 3108
+     "line": 3149
     }
    ],
    "default": "off (unset)",

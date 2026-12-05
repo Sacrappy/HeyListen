@@ -2969,7 +2969,42 @@ struct ProgFast {
 };
 thread_local ProgFast prog_fast[2];
 
+// (RX_VK_PICK_TIME=1) program_for's time by the way it answered: 0 the last two picks, 1 a pick without answers, 2 the same handles, 3 other
+// handles validated before, 4 other handles validated now, 5 the full pick, 6 other; and of it the key (pick_inputs) and the handles read
+static thread_local int pick_path = 6;
+static thread_local int64_t pick_ns[10], pick_n[10];
+static bool pick_time_on() {
+    static const bool on = getenv("RX_VK_PICK_TIME") != nullptr;
+    return on;
+}
+static int64_t pick_now() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+static const Program* program_for_impl(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]);
 const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]) {
+    if (!pick_time_on()) return program_for_impl(s, kind, color_types);
+    pick_path = 6;
+    const int64_t t0 = pick_now();
+    const Program* p = program_for_impl(s, kind, color_types);
+    const int64_t dt = pick_now() - t0;
+    pick_ns[pick_path] += dt, pick_n[pick_path]++;
+    static thread_local int64_t calls;
+    if (++calls % 400000 == 0) {
+        static const char* const names[7] = {"last two picks", "no answers", "same handles", "other handles, known", "other handles, validated",
+                                              "full pick", "other"};
+        std::string out;
+        char b[160];
+        for (int i = 0; i < 7; i++) {
+            snprintf(b, sizeof b, "%s %lld (%.2f us); ", names[i], (long long)pick_n[i], pick_n[i] ? pick_ns[i] / 1e3 / (double)pick_n[i] : 0.0);
+            out += b;
+        }
+        snprintf(b, sizeof b, "of them the key %.2f us, the handles read %.2f us (a call)", pick_n[8] ? pick_ns[8] / 1e3 / (double)pick_n[8] : 0.0,
+                 pick_n[9] ? pick_ns[9] / 1e3 / (double)pick_n[9] : 0.0);
+        logf("vk: program_for by answer (this thread, %lld calls): %s%s", (long long)calls, out.c_str(), b);
+    }
+    return p;
+}
+static const Program* program_for_impl(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]) {
     if (!s.has_prog) return nullptr;
     if (kind == ProgramKind::Mesh) return mesh_program_for(s, color_types);
     {   // (the HDR tone mapper changed: the picks before it name the other variant of the scene mapping programs)
@@ -3008,10 +3043,13 @@ const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t co
         if (prog_same((int)kind, s.prog.serial, stages, bind, reg, ub, s.nvattr, s.vattr, color_types, f.kind, f.serial,
                       f.stages, fbind, f.reg, f.ub, f.nvattr, f.vattr, f.ct)) {
             st_by_tex += by_tex && f.bind != bind;
+            pick_path = 0;
             return st_hit++, f.p;
         }
     }
+    const int64_t tk0 = pick_time_on() ? pick_now() : 0;
     const uint64_t key = (compute ? 0x5EED : pick_inputs(s, color_types)) * 1099511628211ull ^ s.prog.serial;
+    if (tk0) pick_ns[8] += pick_now() - tk0, pick_n[8]++;
     // (hookshot: held across program_pick below and written through after it, though an insert into the FlatMap picks would move it
     // (flat_map.h): nothing in between inserts into this thread's picks. program_pick takes shader_mu, which is not recursive,
     // so it cannot reach program_for again; a callback from it into the draw path would have to look pk up anew)
@@ -3029,12 +3067,14 @@ const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t co
         return p;
     };
     if (pk.p && pk.p->ready.load(std::memory_order_acquire) && !pk.p->failed) {
-        if (pk.p->answers.empty()) return st_hit++, keep(pk.p);
+        if (pk.p->answers.empty()) return pick_path = 1, st_hit++, keep(pk.p);
         static thread_local std::vector<uint32_t> now;
         const int pm = prog_memo_mode();
+        const int64_t th0 = pick_time_on() ? pick_now() : 0;
         if (pm) answer_handles_memo(s, *pk.p, now);
         else answer_handles(s, *pk.p, now);
-        if (now == pk.handles) return st_hit++, keep(pk.p);
+        if (th0) pick_ns[9] += pick_now() - th0, pick_n[9]++;
+        if (now == pk.handles) return pick_path = 2, st_hit++, keep(pk.p);
         st_differ++;
         if (pm) {   // (HL_PROG_MEMO: a vector this variant was validated for stands; another is validated from itself, once)
             const bool kept = pk.valid.has(now);
@@ -3047,15 +3087,16 @@ const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t co
             if (ok) {
                 if (!kept) pk.valid.add(now);
                 pk.handles.swap(now);
-                return keep(pk.p);
+                return pick_path = kept ? 3 : 4, keep(pk.p);
             }
         } else if (still_valid(s, *pk.p)) {   // (other textures of the same types: the same variant)
             pk.handles.swap(now);
-            return keep(pk.p);
+            return pick_path = 4, keep(pk.p);
         }
     } else {
         st_none++;
     }
+    pick_path = 5;
     const Program* picked = program_pick(s, kind, color_types);
     if (picked && picked->ready.load(std::memory_order_acquire) && !picked->failed) {
         if (pk.p != picked) pk.valid.clear();

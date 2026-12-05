@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1753 switches: 56 players may be told to use, 432 diagnostic, 1265 developer-only; 1523 have a real explanation and 230 are marked `undocumented`.
+1754 switches: 56 players may be told to use, 432 diagnostic, 1266 developer-only; 1524 have a real explanation and 230 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -64,7 +64,7 @@ The entries below say what each one does, its values and default, and when it is
 
 | Area | Switches | Player | Diagnostic | Developer |
 |---|---:|---:|---:|---:|
-| [Renderer](#renderer-upscaling-frame-generation-hdr-v-sync-and-presentation) | 545 | 23 | 14 | 508 |
+| [Renderer](#renderer-upscaling-frame-generation-hdr-v-sync-and-presentation) | 546 | 23 | 14 | 509 |
 | [Shaders and pipelines](#shaders-and-pipelines) | 139 | 6 | 0 | 133 |
 | [Memory and textures](#memory-and-textures) | 252 | 10 | 0 | 242 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
@@ -77,7 +77,7 @@ The entries below say what each one does, its values and default, and when it is
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
-545 switches of the renderer: the upscaler, frame generation, HDR, V-Sync and what reaches the screen.
+546 switches of the renderer: the upscaler, frame generation, HDR, V-Sync and what reaches the screen.
 
 ### Upscaling (DLSS, FSR, TAAU)
 
@@ -4047,6 +4047,16 @@ With the order thread on the switch is ignored, and the log says so once. RX_VK_
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:6368`.
 
+#### `RX_VK_PICK_TIME` - developer
+
+(RX_VK_PICK_TIME=1) program_for's time by the way it answered: 0 the last two picks, 1 a pick without answers, 2 the same handles, 3 other handles validated before, 4 other handles validated now, 5 the full pick, 6 other; and of it the key (pick_inputs) and the handles read.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `1`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_shader.cpp:2977`.
+
 #### `RX_VK_POLISH` - developer
 
 undocumented: gpu/vk/spirv_polish.h:62 (in `EnvMask()`) reads it as a text value: `static const std::uint32_t mask = Mask(std::getenv("RX_VK_POLISH"));`. No comment in the source says what it changes.
@@ -5993,7 +6003,7 @@ The shader preparation before the title off or on (on in builds made with `RX_RE
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_shader.cpp:3145`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_shader.cpp:3186`.
 
 #### `RX_VK_SKIP_PROG` - developer
 
@@ -6895,7 +6905,7 @@ The pipeline entry of a draw (a new one is queued for a worker; RX_VK_SYNC_PIPEL
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_shader.cpp:3108`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_shader.cpp:3149`.
 
 #### `RX_VK_SYNC_WAITS` - developer
 
