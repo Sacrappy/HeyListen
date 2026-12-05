@@ -69,6 +69,7 @@
 namespace Shader::Optimization {
 struct PointerDiag {
     uint32_t tracked, fallback, fallback_table, mixed, split, fallback_split;
+    uint32_t exit[10];
 };
 extern thread_local PointerDiag g_pointer_diag;
 // (collect_shader_info_pass.cpp: NVN2 compute's storage buffer table for the program translated on this thread, and
@@ -96,10 +97,14 @@ void ptr_diag_reset() { Shader::Optimization::g_pointer_diag = {}; }
 void ptr_diag_log(uint64_t key, const char* kind) {
     if (!ptr_diag_on()) return;
     const auto& d = Shader::Optimization::g_pointer_diag;
-    if (!d.fallback && !d.mixed && !d.split) return;
+    if (!d.fallback && !d.mixed && !d.split && !d.exit[6]) return;
     mkwvk::logf("vk: pointers %s %016llx: %u bound (%u with memory in the address, %u SPLIT), %u run-time search (%u through a table, "
          "%u split)",
          kind, (unsigned long long)key, d.tracked, d.mixed, d.split, d.fallback, d.fallback_table, d.fallback_split);
+    // (the exits, in the words of the pass's PtrExit)
+    mkwvk::logf("vk: pointer exits %s %016llx: address not tracked %u, several candidates %u, no unique pointer %u, tracking failed %u, "
+                "cbuf-load rule %u, split %u, mixes a loaded pointer %u (not in the run-time search count); of the tracking failures: pointer loaded from memory in the address %u, only a c1 word found %u",
+                kind, (unsigned long long)key, d.exit[0], d.exit[1], d.exit[2], d.exit[3], d.exit[4], d.exit[5], d.exit[6], d.exit[7], d.exit[8]);
 }
 } // namespace
 #include "vk_shader.h"

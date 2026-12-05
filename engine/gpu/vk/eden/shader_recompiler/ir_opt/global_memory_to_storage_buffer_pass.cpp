@@ -41,7 +41,11 @@ namespace Shader::Optimization {
 ///   fallback_split  the same pattern among the fallbacks
 struct PointerDiag {
     u32 tracked, fallback, fallback_table, mixed, split, fallback_split;
+    // (RX_VK_PTR_DIAG) the exit each access left global by, see PtrExit
+    u32 exit[10];   // [7]: of the tracking failures, the address has a pointer loaded from memory; [8]: the only base found is a c1 word
 };
+/// The way out of CollectStorageBuffers an access left global by (RX_VK_PTR_DIAG's per-exit counts)
+enum PtrExit : u32 { kExitLowAddr, kExitSeveralCandidates, kExitNoUniquePointer, kExitTrackFailed, kExitCbufLoadRule, kExitSplit, kExitMixesLoaded };
 thread_local PointerDiag g_pointer_diag{};
 // (collect_shader_info_pass.cpp: NVN2 compute's storage buffer slots for the program translated on this thread, 0: not compute)
 extern thread_local u32 g_nvn2_compute_ssbo_base;
@@ -1351,6 +1355,7 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
     if (!low_addr_info) {
         // Failed to track the low address, use NVN fallbacks
         count_fallback(false);
+        if (diag) ++g_pointer_diag.exit[kExitLowAddr];
         return;
     }
     // (EvilOOT) NVN2 compute: its own storage buffer slots are the bias (collect_shader_info_pass.cpp
@@ -1378,6 +1383,7 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
         // (RX_VK_FOLLOW_STORES=1: the writes too. Off: they made the culling count but drew no leaves, and a GPU faulted in it, #132)
         static const bool no_store{std::getenv("RX_VK_FOLLOW_STORES") == nullptr};
         if (follow && g_follow_stage && (load || (store && !no_store)) && MixesLoadedPointer(low_addr_info->value)) {
+            if (diag) ++g_pointer_diag.exit[kExitMixesLoaded];   // (not in `fallback`: counted apart)
             return;   // (left global: MixesLoadedPointer)
         }
     }
@@ -1448,6 +1454,7 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
                     info.native_runtime_bounds = true;
                 }
                 leave_global();
+                if (diag) ++g_pointer_diag.exit[kExitSeveralCandidates];
                 return;
             }
             if (candidates.size() == 1) {
@@ -1464,6 +1471,7 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
             // again for every dispatch.
             if (!paired_pointer || !info.atomic_pointers.contains(*paired_pointer)) {
                 leave_global();
+                if (diag) ++g_pointer_diag.exit[kExitNoUniquePointer];
                 return;
             }
             storage_buffer = paired_pointer;
@@ -1493,6 +1501,12 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
         if (!storage_buffer) {
             // If that also fails, use NVN fallbacks (and the table it reads the address from, if it does)
             leave_global();
+            if (diag) {
+                ++g_pointer_diag.exit[kExitTrackFailed];
+                g_pointer_diag.exit[7] += origins.load ? 1 : 0;
+                const std::optional<StorageBufferAddr> raw{cached_track(nullptr, info.unbiased_tracks)};
+                g_pointer_diag.exit[8] += raw && raw->index == 1 ? 1 : 0;
+            }
             LOG_WARNING(Shader, "Storage buffer failed to track, using global memory fallbacks");
             return;
         }
@@ -1507,6 +1521,7 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
         static const bool cbuf_load_rule{std::getenv("RX_VK_NO_CBUF_LOAD_RULE") == nullptr};
         if (cbuf_load_rule && storage_buffer->index != 0 && g_graphics_stage && Origins(inst.Arg(0)).load) {
             leave_global();
+            if (diag) ++g_pointer_diag.exit[kExitCbufLoadRule];
             return;
         }
     }
@@ -1524,6 +1539,7 @@ void CollectStorageBuffers(IR::Block& block, IR::Inst& inst, StorageInfo& info, 
             info.competing_bound = true;
         }
         count_fallback(false);   // (counted as a run-time search, split)
+        if (diag) ++g_pointer_diag.exit[kExitSplit];
         return;
     }
     if (diag) {
