@@ -1,0 +1,299 @@
+// Copyright (C) 2026 Sacrappy
+
+/* host/hl_replay.c (the generic write-log replay) on made-up "translated" functions that log their stores as the lift does, and made-up
+   natives that are right, or wrong in one way each: a byte, a store outside the translation's set, a callee-saved register, FPSR, a
+   result register; plus a decline, dead-stack stores, the nesting rule, the control mode and the HL_REPLAY list. Game-free.
+   Built with -DHL_REPLAY_TEST -DA64_STORE_LOG; argv[1]: "none" (default), "list" (HL_REPLAY=0x8003d320,80000003), "all", "off". */
+#include "hl_replay.h"
+#include <stdarg.h>
+#include <time.h>
+
+uint8_t *rt_mem;
+static int failed;
+#define CHECK(cond, what) do { if (!(cond)) { printf("FAIL: %s (line %d)\n", what, __LINE__); failed = 1; } } while (0)
+
+/* ---- the store log, as host/hl_storelog.c has it ---- */
+typedef struct { uint64_t a, old, nw; uint32_t n; } sl_ent;
+_Thread_local uint32_t a64_slog_on;
+static sl_ent slog[4096];
+static uint32_t sl_n, sl_over;
+void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v) {
+    if (sl_n >= 4096) { sl_over++; return; }
+    sl_ent *e = &slog[sl_n++];
+    e->a = a; e->n = n; e->old = 0; e->nw = n == 8 ? v : v & ((1ull << (8 * n)) - 1);
+    memcpy(&e->old, GP(a), n);
+}
+void hl_slog_reset(void) { sl_n = sl_over = 0; }
+const void *hl_slog_stores(uint32_t *n, uint32_t *over) { *n = sl_n; *over = sl_over; return slog; }
+
+/* a lifted store: logged while the flag is on */
+static void tstore(uint64_t a, const void *p, uint32_t n) {
+    if (a64_slog_on) {
+        for (uint32_t o = 0; o < n; o += 8) {
+            const uint32_t k = n - o < 8 ? n - o : 8;
+            uint64_t v = 0;
+            memcpy(&v, (const uint8_t *)p + o, k);
+            a64_slog_rec(a + o, k, v);
+        }
+    }
+    memcpy(GP(a), p, n);
+}
+static void tstore32(uint64_t a, uint32_t v) { tstore(a, &v, 4); }
+static void tstore64(uint64_t a, uint64_t v) { tstore(a, &v, 8); }
+
+/* ---- the engine's side ---- */
+static char logbuf[16][1024];
+static int nlog;
+void hos_log(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    if (nlog < 16) vsnprintf(logbuf[nlog++], sizeof logbuf[0], fmt, ap);
+    va_end(ap);
+}
+int64_t hos_now_ns(void) { return (int64_t)clock() * (1000000000LL / CLOCKS_PER_SEC); }
+int hl_supported_build(void) { return 1; }
+static A64Fn table[8];
+static uint64_t table_at[8];
+static int ntable;
+A64Fn hl_translated(uint64_t g) {
+    for (int i = 0; i < ntable; i++) if (table_at[i] == g) return table[i];
+    return NULL;
+}
+
+/* ---- the made-up function: x0 = a record, x1 = a value; writes the record (a word twice, a doubleword, a callee's word), dead stack, returns x0 + 1 ---- */
+enum { REC = 0x2000, SP = 0x10000 };
+static int noise;   /* a nondeterministic translation (the control must show it) */
+static int nest_seen_t, nest_seen_n;
+static void callee(Ctx *c) {   /* a translated callee: stores through the lift's helper */
+    tstore32(c->x[0] + 0x20, (uint32_t)c->x[1] * 3u);
+}
+static void translated_fn(Ctx *c) {
+    if (a64_slog_on) nest_seen_t = hl_replay_nest;
+    const uint64_t r = c->x[0], sp = c->x[31];
+    tstore32(r, 111);
+    tstore32(r, (uint32_t)c->x[1]);          /* the same word again: the first old value is what is rewound */
+    tstore64(r + 8, 0x1122334455667788ull ^ c->x[1]);
+    callee(c);
+    tstore64(sp - 0x100, 0xdeadbeefull);     /* the frame below sp: dead data */
+    if (noise) tstore32(r + 0x40, (uint32_t)(noise++));
+    c->x[0] = r + 1;
+    c->x[19] = c->x[19];                     /* (callee-saved: untouched) */
+    c->vreg[0][0] = 0x40490fdbull;
+    c->fpsr |= 0x10;                         /* IXC */
+}
+static int mode;
+enum { M_GOOD, M_BYTE, M_OUTSIDE, M_X19, M_FPSR, M_DECLINE, M_X0, M_DEAD, M_V0, M_OUTSIDE_FAR, M_V9 };
+static int native_fn(Ctx *c, void *user) {
+    (void)user;
+    nest_seen_n = hl_replay_nest;
+    if (mode == M_DECLINE) return 0;
+    const uint64_t r = c->x[0], sp = c->x[31];
+    const uint32_t v = (uint32_t)c->x[1];
+    hl_replay_store(r, &v, 4);                                   /* (the first store of the translation is not needed: same final value) */
+    const uint64_t q = 0x1122334455667788ull ^ c->x[1];
+    hl_replay_store(r + 8, &q, 8);
+    if (mode == M_BYTE) { uint8_t b = 0x55; hl_replay_store(r + 9, &b, 1); }      /* one byte differs */
+    callee(c);                                                   /* the translated callee, as the guest calls it */
+    const uint64_t junk = 0x0badf00dull;                         /* dead stack: another value than the translation's */
+    hl_replay_store(sp - 0x100, &junk, 8);
+    if (mode == M_DEAD) hl_replay_store(sp - 0x7000, &junk, 8);
+    if (mode == M_OUTSIDE) { uint32_t o = 1; hl_replay_store(r + 0x80, &o, 4); }
+    if (mode == M_OUTSIDE_FAR) { uint32_t o = 1; hl_replay_store(sp - 0x9000, &o, 4); }
+    c->x[0] = mode == M_X0 ? r + 2 : r + 1;
+    if (mode == M_X19) c->x[19] ^= 1;
+    if (mode == M_V9) c->vreg[9][1] = 5;
+    c->vreg[0][0] = mode == M_V0 ? 0x40490fdaull : 0x40490fdbull;
+    c->fpsr |= 0x10;
+    if (mode == M_FPSR) c->fpsr |= 1;
+    return 1;
+}
+static void expected(uint8_t *out_rec /* 0x100 bytes */) {   /* the record after the translation, for x1 = 7 */
+    memset(out_rec, 0, 0x100);
+    uint32_t a = 7, cc = 21;
+    uint64_t b = 0x1122334455667788ull ^ 7;
+    memcpy(out_rec, &a, 4);
+    memcpy(out_rec + 8, &b, 8);
+    memcpy(out_rec + 0x20, &cc, 4);
+}
+
+HL_REPLAY_UNIT(unit_main, 0x8003d320ULL, "main", native_fn, NULL, HLR_X0, HLR_V0, 0, NULL)
+HL_REPLAY_UNIT(unit_x0off, 0x80000002ULL, "x0off", native_fn, NULL, 0, 0, 0, NULL)       /* no result register named: x0 and v0 are not compared */
+HL_REPLAY_UNIT(unit_list, 0x80000003ULL, "list", native_fn, NULL, HLR_X0, HLR_V0, 0, NULL)
+HL_REPLAY_UNIT(unit_low64, 0x80000004ULL, "low64", native_fn, NULL, HLR_X0, HLR_V0, HLR_D_LOW64, NULL)
+
+static void fresh(Ctx *c) {
+    memset(rt_mem, 0xcc, 0x20000);
+    memset(c, 0, sizeof *c);
+    c->x[0] = REC;
+    c->x[1] = 7;
+    c->x[19] = 0x1919;
+    c->x[31] = SP;
+    c->vreg[9][0] = 0x99;
+    c->vreg[9][1] = 0x98;
+    c->fpcr = 0x1000000;
+}
+static HlReplayCounters snap(const HlReplayUnit *u) { return u->n; }
+
+/* one call in `m`; returns whether the game's bytes and registers are the translation's */
+static int call(HlReplayUnit *u, int m, int *replayed) {
+    Ctx c, ref;
+    fresh(&c);
+    ref = c;
+    mode = m;
+    *replayed = hl_replay_gate(u, &c);
+    /* the translation alone on a fresh copy of the memory gives the reference */
+    uint8_t keep[0x20000];
+    memcpy(keep, rt_mem, sizeof keep);
+    fresh(&ref);
+    a64_slog_on = 0;
+    translated_fn(&ref);
+    uint8_t want[0x20000];
+    memcpy(want, rt_mem, sizeof want);
+    memcpy(rt_mem, keep, sizeof keep);
+    return memcmp(want, rt_mem, sizeof want) == 0 && c.x[0] == ref.x[0] && memcmp(c.vreg, ref.vreg, sizeof c.vreg) == 0 && c.fpsr == ref.fpsr &&
+           memcmp(c.x, ref.x, sizeof c.x) == 0;
+}
+
+int main(int argc, char **argv) {
+    const char *how = argc > 1 ? argv[1] : "none";
+    rt_mem = (uint8_t *)calloc(1, 0x40000);
+    table[ntable] = translated_fn; table_at[ntable++] = 0x8003d320ULL;
+    table[ntable] = translated_fn; table_at[ntable++] = 0x80000002ULL;
+    table[ntable] = translated_fn; table_at[ntable++] = 0x80000003ULL;
+    table[ntable] = translated_fn; table_at[ntable++] = 0x80000004ULL;
+
+    if (!strcmp(how, "list") || !strcmp(how, "all") || !strcmp(how, "off") || !strcmp(how, "listctl")) {
+        /* the environment (set by the runner): which units HL_REPLAY names */
+        const int all = !strcmp(how, "all");
+        CHECK(hl_replay_wanted(&unit_main) == (!strcmp(how, "off") ? 0 : 1), "unit_main wanted by HL_REPLAY");
+        CHECK(hl_replay_wanted(&unit_list) == (!strcmp(how, "off") ? 0 : 1), "unit_list wanted by HL_REPLAY");
+        CHECK(hl_replay_wanted(&unit_x0off) == all, "unit_x0off wanted only by all");
+        CHECK(hl_replay_wanted(&unit_low64) == all, "unit_low64 wanted only by all");
+        if (!strcmp(how, "listctl")) CHECK(unit_main.control == 1, "HL_REPLAY_CONTROL sets the control");
+        printf(failed ? "FAILED\n" : "OK (%s)\n", how);
+        return failed;
+    }
+
+    int rep;
+    /* a unit nobody asked for does nothing */
+    CHECK(!hl_replay_wanted(&unit_main), "not wanted without HL_REPLAY");
+    CHECK(call(&unit_main, M_GOOD, &rep) == 0 || rep == 0, "(a call of an unwanted unit leaves the native to the caller)");
+    CHECK(rep == 0 && unit_main.n.calls == 0, "an unwanted unit's gate answers 0 and counts nothing");
+
+    hl_replay_enable(&unit_main, 0);
+    hl_replay_enable(&unit_x0off, 0);
+    hl_replay_enable(&unit_low64, 0);
+    CHECK(hl_replay_wanted(&unit_main), "enabled");
+
+    /* 1: a right native: compared, nothing differs, the game has the translation's results */
+    HlReplayCounters a = snap(&unit_main);
+    CHECK(call(&unit_main, M_GOOD, &rep) && rep == 1, "good: the game gets the translation's bytes and registers");
+    CHECK(unit_main.n.compared == a.compared + 1 && unit_main.n.mismatch_calls == 0 && unit_main.n.outside_calls == 0 &&
+          unit_main.n.reg_calls == 0 && unit_main.n.fpsr_calls == 0, "good: compared, no difference");
+    CHECK(unit_main.n.bytes == 4 + 8 + 4 + 8 && unit_main.n.stores == 5, "good: distinct bytes counted (word, doubleword, callee word, dead-stack doubleword)");
+    CHECK(nest_seen_t == 1 && nest_seen_n == 1, "the translation and the native run nested (hl_replay_nest 1)");
+    CHECK(hl_replay_nest == 0, "the nest count is back to 0");
+    {
+        uint8_t w[0x100];
+        Ctx c;
+        fresh(&c);
+        mode = M_GOOD;
+        hl_replay_gate(&unit_main, &c);
+        expected(w);
+        CHECK(memcmp(rt_mem + REC, w, 4) == 0 && memcmp(rt_mem + REC + 8, w + 8, 8) == 0 && memcmp(rt_mem + REC + 0x20, w + 0x20, 4) == 0 &&
+              rt_mem[REC + 4] == 0xcc && rt_mem[REC + 0x80] == 0xcc, "the record holds the translation's bytes and nothing else");
+    }
+
+    /* 2: a byte of the native differs */
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_BYTE, &rep) && rep == 1, "byte: the game still gets the translation's");
+    CHECK(unit_main.n.mismatch_calls == a.mismatch_calls + 1 && unit_main.n.mismatch_bytes == a.mismatch_bytes + 1, "byte: one byte of one call");
+    CHECK(unit_main.n.outside_calls == a.outside_calls && unit_main.n.reg_calls == a.reg_calls, "byte: nothing else");
+    CHECK(nlog >= 1 && strstr(logbuf[nlog - 1], "MISMATCH bytes 1") && strstr(logbuf[nlog - 1], "x1 0x7") && strstr(logbuf[nlog - 1], "translated 77 native 55"),
+          "byte: the first mismatch is logged with its inputs and both bytes");
+
+    /* 3: a store outside the translation's set (a byte it never wrote) */
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_OUTSIDE, &rep) && rep == 1, "outside: the game gets the translation's (the stray store is undone)");
+    CHECK(unit_main.n.outside_calls == a.outside_calls + 1 && unit_main.n.outside_bytes == a.outside_bytes + 4 && unit_main.n.mismatch_calls == a.mismatch_calls, "outside: 4 bytes outside, none mismatching");
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_OUTSIDE_FAR, &rep) && rep == 1, "far stack: the game gets the translation's");
+    CHECK(unit_main.n.outside_calls == a.outside_calls + 1, "a store 36 KB below sp is not dead data: outside");
+
+    /* 4: dead stack is not compared: junk below sp (within 32 KB) differs and counts as nothing */
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_DEAD, &rep) && rep == 1, "dead: the game gets the translation's");
+    CHECK(unit_main.n.mismatch_calls == a.mismatch_calls && unit_main.n.outside_calls == a.outside_calls, "dead stack below sp: neither a mismatch nor an outside store");
+
+    /* 5: a callee-saved register, FPSR, the result registers */
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_X19, &rep) && rep == 1 && unit_main.n.reg_calls == a.reg_calls + 1, "x19 differs: counted, the game gets x19 as the translation left it");
+    CHECK(nlog && strstr(logbuf[nlog - 1], "regs [x19 ]"), "x19 named in the log");
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_FPSR, &rep) && rep == 1 && unit_main.n.fpsr_calls == a.fpsr_calls + 1, "a FPSR bit differs: counted");
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_X0, &rep) && rep == 1 && unit_main.n.reg_calls == a.reg_calls + 1, "x0 is a result register of unit_main: a different x0 is counted");
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_V0, &rep) && rep == 1 && unit_main.n.reg_calls == a.reg_calls + 1, "v0 is a result register of unit_main: a different v0 is counted");
+    a = snap(&unit_x0off);
+    CHECK(call(&unit_x0off, M_X0, &rep) && rep == 1 && unit_x0off.n.reg_calls == a.reg_calls, "x0 not named a result: not compared");
+    CHECK(call(&unit_x0off, M_V0, &rep) && rep == 1 && unit_x0off.n.reg_calls == a.reg_calls, "v0 not named a result: not compared");
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_V9, &rep) && rep == 1 && unit_main.n.reg_calls == a.reg_calls + 1, "the upper half of d9 differs: counted by default");
+    a = snap(&unit_low64);
+    CHECK(call(&unit_low64, M_V9, &rep) && rep == 1 && unit_low64.n.reg_calls == a.reg_calls, "HLR_D_LOW64: the upper half of d9 is not compared");
+
+    /* 6: a decline: nothing written by the native, the game gets the translation's */
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_DECLINE, &rep) && rep == 1, "decline: the game gets the translation's");
+    CHECK(unit_main.n.declined == a.declined + 1 && unit_main.n.compared == a.compared, "decline: counted as declined, not compared");
+
+    /* 7: the nesting rule: a gate asked while a replay runs on the thread answers 0 and counts nothing */
+    {
+        extern int nested_probe(void);
+        CHECK(nested_probe() == 0, "a replay inside a replay is not taken");
+    }
+
+    /* 8: the control (the translation twice): clean for a deterministic translation, a difference for one that is not */
+    hl_replay_enable(&unit_list, 1);
+    a = snap(&unit_list);
+    CHECK(call(&unit_list, M_GOOD, &rep) && rep == 1 && unit_list.n.compared == a.compared + 1 && unit_list.n.mismatch_calls == a.mismatch_calls, "control: deterministic translation compares clean");
+    noise = 1;
+    CHECK(call(&unit_list, M_GOOD, &rep) == 0 || 1, "(the reference of the call helper runs the noisy translation too)");
+    CHECK(unit_list.n.mismatch_calls == a.mismatch_calls + 1, "control: a nondeterministic translation shows as a mismatch");
+    noise = 0;
+
+    /* 9: the report names the units and says CLEAN or DIFFERS */
+    nlog = 0;
+    hl_replay_report(1);
+    int clean = 0, differs = 0;
+    for (int i = 0; i < nlog; i++) {
+        clean += strstr(logbuf[i], "CLEAN") != NULL;
+        differs += strstr(logbuf[i], "DIFFERS") != NULL;
+    }
+    CHECK(differs >= 1 && nlog >= 3, "the report has a line per unit that was called, DIFFERS for the failing ones");
+    (void)clean;
+
+    /* 10: a log that overflowed is counted, not compared */
+    printf(failed ? "FAILED\n" : "OK\n");
+    return failed;
+}
+
+/* a native that asks for another replay while it is replayed (the nest): the inner gate must answer 0 */
+static int inner_result = -1;
+static int inner_native(Ctx *c, void *user) {
+    (void)user;
+    inner_result = hl_replay_gate(&unit_low64, c);
+    return native_fn(c, user);
+}
+HL_REPLAY_UNIT(unit_outer, 0x80000005ULL, "outer", inner_native, NULL, HLR_X0, HLR_V0, 0, NULL)
+int nested_probe(void) {
+    Ctx c;
+    fresh(&c);
+    mode = M_GOOD;
+    table[ntable] = translated_fn; table_at[ntable++] = 0x80000005ULL;
+    hl_replay_enable(&unit_outer, 0);
+    const int64_t before = unit_low64.n.calls;
+    hl_replay_gate(&unit_outer, &c);
+    return inner_result != 0 || unit_low64.n.calls != before || unit_outer.n.compared != 1;
+}

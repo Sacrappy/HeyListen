@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1777 switches: 56 players may be told to use, 432 diagnostic, 1289 developer-only; 1535 have a real explanation and 242 are marked `undocumented`.
+1785 switches: 56 players may be told to use, 434 diagnostic, 1295 developer-only; 1543 have a real explanation and 242 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 254 | 10 | 0 | 244 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 208 | 1 | 57 | 150 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 216 | 1 | 59 | 156 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 326 | 0 | 326 | 0 |
@@ -9799,7 +9799,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-208 switches of the native engine (`HL_*`).
+216 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9895,7 +9895,7 @@ HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:421`.
 
 #### `HL_COOP_TRACE` - diagnostic
 
@@ -10127,7 +10127,7 @@ HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:421`.
 
 #### `HL_CLOTH_DUMP_N` - diagnostic
 
@@ -10137,7 +10137,7 @@ HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:421`.
 
 #### `HL_COOP_DUMP` - diagnostic
 
@@ -10228,6 +10228,16 @@ HL_HITCH_LOG=<ms> (diagnostic): every frame of that many ms or more is logged wi
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/perf_report.cpp:175`.
+
+#### `HL_INTEGRATE_SAMPLE` - diagnostic
+
+Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:304`.
 
 #### `HL_JOBGROUP_CHECK` - diagnostic
 
@@ -10429,6 +10439,16 @@ undocumented: gpu/vk/vk_rbring.cpp:42 (in `frame_log_on()`) reads it as an on/of
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_memory.cpp:7333`.
 
+#### `HL_REPLAY_LOG` - diagnostic
+
+HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_replay.c:55`.
+
 #### `HL_STACK_WATCH_CHECK` - diagnostic
 
 (HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).
@@ -10579,7 +10599,7 @@ HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:421`.
 
 #### `HL_CLOTH_TIME` - developer
 
@@ -10589,7 +10609,7 @@ HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:421`.
 
 #### `HL_COOP_BASIS_AT` - developer
 
@@ -10981,6 +11001,26 @@ Link's head through its bone: its local scale 0 while first person is on, so the
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_main.c:1609`.
 
+#### `HL_INTEGRATE` - developer
+
+The mode with the "collide" bits 0x60 (a second routine, 0x80ab1820) and any virtual accessor are declined: the translation runs. HL_INTEGRATE=1 native (default off until the check passes; HL_MATH=0 turns it off too) HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.
+
+**Values:** text (`1`, `0`, `2` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:297` and 1 more place.
+
+#### `HL_INTEGRATE_REPLAY` - developer
+
+The mode with the "collide" bits 0x60 (a second routine, 0x80ab1820) and any virtual accessor are declined: the translation runs. HL_INTEGRATE=1 native (default off until the check passes; HL_MATH=0 turns it off too) HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs.
+
+**Values:** text (`1`, `0`, `2` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:297` and 1 more place.
+
 #### `HL_JOBGROUP` - developer
 
 HL_JOBGROUP=1 (the default, with HL_JOBS on): the module system's job group 0x8007fe60 is native (hl/bridge/JobGroup.h; docs/native-engine/jobs-boundary.md, "The module system's job group"): an entry gate on it, which both of its callers reach (the module workers' message and the main thread's stage wait twin). The group scheduler, its heap, mutex and take count, the contexts' words and the guest's events stay in place. HL_JOBGROUP=0: the translated function, as before. HL_JOBGROUP_CHECK=1: its invariants are counted and the counters logged every 10 s. HL_MODSTAGES=1 (the default, with HL_JOBS and HL_JOBGROUP on): the module system's twins of the registration 0x800711c0 (with the group's seed) and of the stage wait 0x80070b20 are native too (hl/bridge/Stages.h; docs/native-engine/jobs-boundary.md, "The module system's twins"), through two entry gates.
@@ -11069,7 +11109,7 @@ Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame buil
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 3 more places.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -11159,7 +11199,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 2 more places.
 
 #### `HL_MATH_UNITS` - developer
 
@@ -11690,6 +11730,46 @@ That memset is the cost; no fault is taken by a loader, and nothing is read by t
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hos_regionkeep.c:55`.
+
+#### `HL_REPLAY` - developer
+
+HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_replay.c:55`.
+
+#### `HL_REPLAY_CONTROL` - developer
+
+HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_replay.c:55`.
+
+#### `HL_REPLAY_EVERY` - developer
+
+HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_replay.c:55`.
+
+#### `HL_REPLAY_REPORT_S` - developer
+
+HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_replay.c:56`.
 
 #### `HL_SCHED_DETACH` - developer
 

@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1777,
+ "count": 1785,
  "switches": [
   {
    "name": "A64_",
@@ -1318,7 +1318,7 @@
    "files": [
     {
      "path": "host/hl_cloth.c",
-     "line": 419
+     "line": 421
     }
    ],
    "default": "unset",
@@ -1339,7 +1339,7 @@
    "files": [
     {
      "path": "host/hl_cloth.c",
-     "line": 419
+     "line": 421
     }
    ],
    "default": "unset",
@@ -1360,7 +1360,7 @@
    "files": [
     {
      "path": "host/hl_cloth.c",
-     "line": 419
+     "line": 421
     }
    ],
    "default": "unset",
@@ -1381,7 +1381,7 @@
    "files": [
     {
      "path": "host/hl_cloth.c",
-     "line": 419
+     "line": 421
     }
    ],
    "default": "unset",
@@ -1402,7 +1402,7 @@
    "files": [
     {
      "path": "host/hl_cloth.c",
-     "line": 419
+     "line": 421
     }
    ],
    "default": "unset",
@@ -2729,6 +2729,77 @@
    "use": null
   },
   {
+   "name": "HL_INTEGRATE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_integrate.c",
+     "line": 297
+    },
+    {
+     "path": "host/hl_integrate.c",
+     "line": 304
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0`, `2` named)",
+   "explanation": "The mode with the \"collide\" bits 0x60 (a second routine, 0x80ab1820) and any virtual accessor are declined: the translation runs. HL_INTEGRATE=1 native (default off until the check passes; HL_MATH=0 turns it off too) HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.",
+   "comment": "The mode with the \"collide\" bits 0x60 (a second routine, 0x80ab1820) and any virtual accessor are declined: the translation runs. HL_INTEGRATE=1 native (default off until the check passes; HL_MATH=0 turns it off too) HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.",
+   "documented_in": null,
+   "source": "comment at host/hl_integrate.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_INTEGRATE_REPLAY",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_integrate.c",
+     "line": 297
+    },
+    {
+     "path": "host/hl_integrate.c",
+     "line": 304
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0`, `2` named)",
+   "explanation": "The mode with the \"collide\" bits 0x60 (a second routine, 0x80ab1820) and any virtual accessor are declined: the translation runs. HL_INTEGRATE=1 native (default off until the check passes; HL_MATH=0 turns it off too) HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs.",
+   "comment": "The mode with the \"collide\" bits 0x60 (a second routine, 0x80ab1820) and any virtual accessor are declined: the translation runs. HL_INTEGRATE=1 native (default off until the check passes; HL_MATH=0 turns it off too) HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs.",
+   "documented_in": null,
+   "source": "comment at host/hl_integrate.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_INTEGRATE_SAMPLE",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_integrate.c",
+     "line": 304
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.",
+   "comment": "Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.",
+   "documented_in": null,
+   "source": "comment at host/hl_integrate.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_JOBGROUP",
    "area": "native",
    "group": "Native engine",
@@ -3058,6 +3129,14 @@
      "line": 81
     },
     {
+     "path": "host/hl_integrate.c",
+     "line": 297
+    },
+    {
+     "path": "host/hl_integrate.c",
+     "line": 304
+    },
+    {
      "path": "host/hl_math.c",
      "line": 368
     }
@@ -3362,6 +3441,10 @@
     {
      "path": "host/hl_b1c.c",
      "line": 81
+    },
+    {
+     "path": "host/hl_integrate.c",
+     "line": 304
     },
     {
      "path": "host/hl_math.c",
@@ -4976,6 +5059,111 @@
    "comment": "That memset is the cost; no fault is taken by a loader, and nothing is read by the game that it did not write. - Not re-allocated for <seconds> (try 20): discarded as before, by a thread of its own (1 s granularity). - The list is capped at HL_REGION_KEEP_MB resident megabytes (default 2048): over it the oldest are discarded first. While the system's available RAM is under 1024 MB (HL_REGION_KEEP_LOWMEM_MB) the oldest are discarded too, one after another until it is not. - A region with pages the Vulkan back end imported, one that touches the guest-pages substrate (HOS_GUEST_PAGES) and one with under 1 MB resident are discarded at once, as before.",
    "documented_in": null,
    "source": "comment at host/hos_regionkeep.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REPLAY",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_replay.c",
+     "line": 55
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "comment": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "documented_in": null,
+   "source": "comment at host/hl_replay.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REPLAY_CONTROL",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_replay.c",
+     "line": 55
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "comment": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "documented_in": null,
+   "source": "comment at host/hl_replay.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REPLAY_EVERY",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_replay.c",
+     "line": 55
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "comment": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "documented_in": null,
+   "source": "comment at host/hl_replay.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REPLAY_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_replay.c",
+     "line": 55
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "comment": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "documented_in": null,
+   "source": "comment at host/hl_replay.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REPLAY_REPORT_S",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_replay.c",
+     "line": 56
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "comment": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "documented_in": null,
+   "source": "comment at host/hl_replay.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null

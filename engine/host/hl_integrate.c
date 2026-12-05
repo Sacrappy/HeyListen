@@ -12,17 +12,14 @@
    routine, 0x80ab1820) and any virtual accessor are declined: the translation runs.
 
    HL_INTEGRATE=1        native (default off until the check passes; HL_MATH=0 turns it off too)
-   HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) every call: the translation runs with the store log on; the logged bytes are put back
-                         to their old values; the native runs on the same registers with its stores logged; every logged byte is compared and
-                         no store may land outside the logged set (below the entry stack pointer is dead data, not compared); x19..x30, sp,
-                         d8..d15, FPCR and FPSR (with IXC) are compared. The game gets the translation's bytes and registers.
-                         =2 the control: the translation runs twice (the method's own noise).
-                         Run it with HL_MATH_UNITS=none (a nested native unit's stores are not logged).
+   HL_INTEGRATE_REPLAY=1 (a CHECK build: RX_STORE_LOG=1) the replay check of host/hl_replay.c on every call (=2 the control: the translation
+                         twice); the same as HL_REPLAY=0x8003d320 (docs/native-engine/replay.md). Other native units answer 0 while it runs.
    HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls
    Counters every 10 s and at exit. */
 #include "hl_host.h"
 #include "hl/c/hl_integrate.h"
 #include "hl_guest.h"
+#include "hl_replay.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,18 +29,15 @@
 #define FPCR_FZ (1ull << 24)
 #define FPSR_IXC 0x10ull
 
-static int on, replay_mode, time_on, sample_n;
+static int on, replay_legacy, time_on, sample_n;
 static A64Fn t_self, t_dac0, t_powf;
 static volatile LONG started;
 static _Thread_local int bypass;
-static _Thread_local int rec;   /* this thread's native run logs its stores (replay) */
 
 /* counters */
 static volatile LONG64 n_calls, n_native, n_noop, n_exit, n_slow_powf, n_loop_calls, n_particles;
 static volatile LONG64 d_fpcr, d_mode, d_virtual, d_value, d_unsupported;
 static volatile LONG64 t_n[2], t_ticks[2]; /* [native, translated sample] */
-static volatile LONG64 r_compared, r_mismatch_calls, r_mismatch_bytes, r_outside, r_reg, r_fpsr, r_overflow, r_declined, r_bytes, r_stores;
-static volatile LONG logged;
 static volatile LONG64 last_report;
 static void report(int force);
 static void report_at_exit(void) { report(1); }
@@ -56,30 +50,9 @@ static int plainf(float f) { return plain(u32(f)); }
 static uint16_t g16(uint64_t a) { return *(uint16_t *)GP(a); }
 static uint8_t g8(uint64_t a) { return *(uint8_t *)GP(a); }
 
-#if defined(A64_STORE_LOG)
-extern _Thread_local uint32_t a64_slog_on;
-void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v);
-void hl_slog_reset(void);
-const void *hl_slog_stores(uint32_t *n, uint32_t *over);
-typedef struct { uint64_t a, old, nw; uint32_t n; } sl_ent;
-#endif
 
-/* a store of the native: logged (replay) when asked */
-static void gstore(uint64_t a, const void *p, uint32_t n) {
-#if defined(A64_STORE_LOG)
-    if (rec) {
-        const uint8_t *s = (const uint8_t *)p;
-        for (uint32_t o = 0; o < n; o += 8) {
-            const uint32_t k = n - o < 8 ? n - o : 8;
-            uint64_t v = 0;
-            memcpy(&v, s + o, k);
-            a64_slog_rec(a + o, k, v);
-        }
-    }
-#endif
-    memcpy(GP(a), p, n);
-    HOS_WRITTEN(GP(a), n);
-}
+/* a store of the native: logged while it is replayed (hl_replay_store) */
+static void gstore(uint64_t a, const void *p, uint32_t n) { hl_replay_store(a, p, n); }
 
 typedef struct { Ctx *c; uint64_t sp1; } Slow;
 static float slow_powf(void *u, float x, float y) {
@@ -281,131 +254,16 @@ leave:
     return 1;
 }
 
-/* ---- the replay check ---- */
-#if defined(A64_STORE_LOG)
-typedef struct { uint64_t a; uint32_t seq; uint8_t oldb, newb, fin; } Bt;
-static int cmp_bt(const void *x, const void *y) {
-    const Bt *a = x, *b = y;
-    if (a->a != b->a) return a->a < b->a ? -1 : 1;
-    return a->seq < b->seq ? -1 : a->seq > b->seq;
+/* ---- the replay check: host/hl_replay.c. x0, x1, x2 and dt are the inputs; the function returns nothing (no result register is compared) ---- */
+static int replay_native(Ctx *c, void *user) { (void)user; return native(c); }
+static void replay_describe(const Ctx *c0, char *buf, size_t n, void *user) {
+    (void)user;
+    uint32_t dtb;
+    memcpy(&dtb, c0->vreg[0], 4);
+    const uint64_t x20 = G64(c0->x[0] + 0x20);
+    snprintf(buf, n, "dt %08x n %d flags %#x", dtb, (int)G32(c0->x[1] + 0x28), g16(x20 + 0x18));
 }
-static int find_addr(const Bt *t, uint32_t n, uint64_t a) {
-    uint32_t lo = 0, hi = n;
-    while (lo < hi) {
-        const uint32_t m = (lo + hi) / 2;
-        if (t[m].a < a) lo = m + 1; else hi = m;
-    }
-    return lo < n && t[lo].a == a ? (int)lo : -1;
-}
-static int dead(uint64_t a, uint64_t sp) { return a < sp && a + 0x8000 >= sp; }
-
-static int do_replay(Ctx *c) {
-    const Ctx c0 = *c;
-    const uint64_t sp0 = c0.x[31];
-    hl_slog_reset();
-    a64_slog_on = 1;
-    bypass = 1;
-    t_self(c);
-    bypass = 0;
-    a64_slog_on = 0;
-    const Ctx c1 = *c;
-    uint32_t ns = 0, over = 0;
-    const sl_ent *log = (const sl_ent *)hl_slog_stores(&ns, &over);
-    if (over || (!log && ns)) { InterlockedIncrement64(&r_overflow); return 1; }
-    uint64_t total = 0;
-    for (uint32_t i = 0; i < ns; i++) total += log[i].n;
-    Bt *t = (Bt *)malloc(sizeof(Bt) * (total ? total : 1));
-    if (!t) return 1;
-    uint32_t nb = 0;
-    for (uint32_t i = 0; i < ns; i++)
-        for (uint32_t j = 0; j < log[i].n; j++) {
-            t[nb].a = log[i].a + j;
-            t[nb].seq = nb;
-            t[nb].oldb = (uint8_t)(log[i].old >> (8 * j));
-            t[nb].newb = (uint8_t)(log[i].nw >> (8 * j));
-            nb++;
-        }
-    qsort(t, nb, sizeof(Bt), cmp_bt);
-    uint32_t nd = 0;   /* distinct: the first old value, the last logged new value */
-    for (uint32_t i = 0; i < nb;) {
-        uint32_t k = i;
-        while (k + 1 < nb && t[k + 1].a == t[i].a) k++;
-        t[nd] = t[i];
-        t[nd].newb = t[k].newb;
-        t[nd].fin = *(uint8_t *)GP(t[i].a);   /* the translation's final byte, as memory holds it */
-        nd++;
-        i = k + 1;
-    }
-    InterlockedAdd64(&r_stores, ns);
-    InterlockedAdd64(&r_bytes, nd);
-    for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].oldb;   /* rewind */
-    *c = c0;
-    hl_slog_reset();
-    a64_slog_on = 1;
-    int answered = 0;
-    if (replay_mode == 2) {
-        bypass = 1;
-        t_self(c);
-        bypass = 0;
-        answered = 1;
-    } else {
-        rec = 1;
-        bypass = 1;
-        answered = native(c);
-        bypass = 0;
-        rec = 0;
-    }
-    a64_slog_on = 0;
-    uint32_t ns2 = 0, over2 = 0;
-    const sl_ent *log2 = (const sl_ent *)hl_slog_stores(&ns2, &over2);
-    if (!answered) {
-        /* declined: nothing was written; the translation's bytes and registers go back */
-        InterlockedIncrement64(&r_declined);
-        for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].fin;
-        *c = c1;
-        free(t);
-        return 1;
-    }
-    InterlockedIncrement64(&r_compared);
-    uint32_t bad = 0, out = 0, first_bad = ~0u;
-    for (uint32_t i = 0; i < nd; i++) {
-        if (dead(t[i].a, sp0)) continue;
-        if (*(uint8_t *)GP(t[i].a) != t[i].fin) { if (first_bad == ~0u) first_bad = i; bad++; }
-    }
-    uint64_t first_out = 0;
-    for (uint32_t i = 0; log2 && i < ns2; i++)
-        for (uint32_t j = 0; j < log2[i].n; j++) {
-            const uint64_t a = log2[i].a + j;
-            if (dead(a, sp0) || find_addr(t, nd, a) >= 0) continue;
-            if (!out) first_out = a;
-            out++;
-        }
-    int regbad = 0;
-    for (int i = 19; i <= 31; i++) regbad |= c->x[i] != c1.x[i];
-    for (int i = 8; i < 16; i++) regbad |= memcmp(c->vreg[i], c1.vreg[i], 16) != 0;
-    regbad |= c->fpcr != c1.fpcr;
-    const int fpsrbad = ((c->fpsr | FPSR_IXC) != (c1.fpsr | FPSR_IXC));
-    if (bad) { InterlockedIncrement64(&r_mismatch_calls); InterlockedAdd64(&r_mismatch_bytes, bad); }
-    if (out) InterlockedAdd64(&r_outside, out);
-    if (regbad) InterlockedIncrement64(&r_reg);
-    if (fpsrbad) InterlockedIncrement64(&r_fpsr);
-    if ((bad || out || regbad || fpsrbad) && InterlockedIncrement(&logged) <= 12) {
-        uint32_t dtb;
-        memcpy(&dtb, c0.vreg[0], 4);
-        const uint64_t x20 = G64(c0.x[0] + 0x20);
-        hos_log("hl integrate: REPLAY MISMATCH bytes %u outside %u (first %#llx) regs %d fpsr %d (%#llx vs %#llx): x0 %#llx x1 %#llx x2 %#llx dt %08x n %d flags %#x; first bad byte %#llx translated %02x native %02x",
-                bad, out, (unsigned long long)first_out, regbad, fpsrbad, (unsigned long long)c1.fpsr, (unsigned long long)c->fpsr,
-                (unsigned long long)c0.x[0], (unsigned long long)c0.x[1], (unsigned long long)c0.x[2], dtb, (int)G32(c0.x[1] + 0x28), g16(x20 + 0x18),
-                first_bad != ~0u ? (unsigned long long)t[first_bad].a : 0ULL, first_bad != ~0u ? t[first_bad].fin : 0, first_bad != ~0u ? *(uint8_t *)GP(t[first_bad].a) : 0);
-    }
-    /* the aftermath: undo what the second run stored (newest first), then put the translation's final bytes back */
-    for (uint32_t i = ns2; log2 && i-- > 0;) memcpy(GP(log2[i].a), &log2[i].old, log2[i].n);
-    for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].fin;
-    *c = c1;
-    free(t);
-    return 1;
-}
-#endif
+HL_REPLAY_UNIT(replay_unit, 0x8003d320ULL, "integrate", replay_native, NULL, 0, 0, 0, replay_describe)
 
 static void report(int force) {
     const int64_t now = hos_now_ns(), was = last_report;
@@ -414,10 +272,6 @@ static void report(int force) {
     hos_log("hl integrate: calls %lld native %lld (no-op %lld) declined: fpcr %lld mode %lld virtual %lld value %lld; particles %lld slow powf %lld",
             (long long)n_calls, (long long)n_native, (long long)n_noop, (long long)d_fpcr, (long long)d_mode, (long long)d_virtual, (long long)d_value,
             (long long)n_particles, (long long)n_slow_powf);
-    if (replay_mode)
-        hos_log("hl integrate: replay (%s): compared %lld declined %lld; mismatching calls %lld (%lld bytes), stores outside the set %lld, register differences %lld, fpsr differences %lld, log overflows %lld; %lld stores, %lld distinct bytes",
-                replay_mode == 2 ? "control" : "native", (long long)r_compared, (long long)r_declined, (long long)r_mismatch_calls, (long long)r_mismatch_bytes,
-                (long long)r_outside, (long long)r_reg, (long long)r_fpsr, (long long)r_overflow, (long long)r_stores, (long long)r_bytes);
     if (t_n[0] || t_n[1])
         hos_log("hl integrate time: native %lld calls, %.0f ticks a call; translated (sampled) %lld calls, %.0f ticks a call", (long long)t_n[0],
                 t_n[0] ? (double)t_ticks[0] / t_n[0] : 0.0, (long long)t_n[1], t_n[1] ? (double)t_ticks[1] / t_n[1] : 0.0);
@@ -433,44 +287,38 @@ static void start(void) {
     t_self = hl_translated(0x8003d320ULL);
     t_dac0 = hl_translated(0x8003dac0ULL);
     t_powf = hl_translated(0x85751000ULL);
-    if (!hl_supported_build() || !t_self || !t_dac0 || !t_powf) on = replay_mode = time_on = 0;
-#if !defined(A64_STORE_LOG)
-    replay_mode = 0;
-#endif
-    hos_log("hl integrate: %s", replay_mode ? (replay_mode == 2 ? "replay control (translation twice)" : "replay check (native against the translation)") : on ? "native" : "off");
-    if (on || replay_mode) atexit(report_at_exit);
+    if (!hl_supported_build() || !t_self || !t_dac0 || !t_powf) on = time_on = 0;
+    hos_log("hl integrate: %s", hl_replay_wanted(&replay_unit) ? "replay check (host/hl_replay.c)" : on ? "native" : "off");
+    if (on) atexit(report_at_exit);
     started = 1;
 }
 
 int hl_integrate_on(void) {
     const char *a = getenv("HL_INTEGRATE"), *r = getenv("HL_INTEGRATE_REPLAY"), *m = getenv("HL_MATH");
     const int mode = m && m[0] ? atoi(m) : 1;
-    return (a && atoi(a) == 1 && mode != 0) || (r && atoi(r) > 0);
+    (void)r;
+    return (a && atoi(a) == 1 && mode != 0) || hl_replay_wanted(&replay_unit);
 }
 
 __attribute__((constructor)) static void hl_integrate_switches(void) {
     const char *a = getenv("HL_INTEGRATE"), *r = getenv("HL_INTEGRATE_REPLAY"), *t = getenv("HL_MATH_TIME"), *s = getenv("HL_INTEGRATE_SAMPLE"), *m = getenv("HL_MATH");
     const int mode = m && m[0] ? atoi(m) : 1;
     on = a && atoi(a) == 1 && mode != 0;
-    replay_mode = r ? atoi(r) : 0;
-    if (replay_mode < 0 || replay_mode > 2) replay_mode = 0;
+    replay_legacy = r ? atoi(r) : 0;
+    if (replay_legacy > 0 && replay_legacy <= 2) hl_replay_enable(&replay_unit, replay_legacy == 2);
     time_on = t && atoi(t) == 1;
     sample_n = s ? atoi(s) : 0;
 }
 
 /* the gate of 0x8003d320 (hl_math.c's HL_GATE calls it first): 1 when answered */
 int hl_integrate_gate(Ctx *c) {
-    if (bypass || !(on || replay_mode)) return 0;
+    if (bypass || !(on || hl_replay_wanted(&replay_unit))) return 0;
     if (started != 1) start();
-    if (!(on || replay_mode)) return 0;
+    if (!(on || hl_replay_wanted(&replay_unit))) return 0;
     InterlockedIncrement64(&n_calls);
     int done = 0;
-#if defined(A64_STORE_LOG)
-    if (replay_mode) {
-        done = do_replay(c);
-        if (done) { InterlockedIncrement64(&n_native); report(0); return 1; }
-    }
-#endif
+    if (hl_replay_wanted(&replay_unit) && hl_replay_gate(&replay_unit, c)) { InterlockedIncrement64(&n_native); report(0); return 1; }
+    if (!on) return 0;   /* (the replay alone: a call it did not take runs translated) */
     static volatile LONG64 cnt;
     const int sampled = sample_n > 0 && InterlockedIncrement64(&cnt) % sample_n == 0;
     const int timed = time_on || sample_n > 0;
