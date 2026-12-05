@@ -5408,6 +5408,7 @@ void buffer_markers_watch() {
 } // namespace
 
 void draw_records_log(uint64_t lo, uint64_t hi);
+void pass_traces_log(uint64_t lo, uint64_t hi);   // (HANG960-2 R3: RX_VK_PASS_TRACE=1's passes of the last frames, at a device lost too)
 void checkpoints_report() {
     static bool done;
     if (done) return;
@@ -5416,6 +5417,7 @@ void checkpoints_report() {
     {   // (RX_VK_FLASH_RECORD=<program,...>: those programs' last draws, sizes and all)
         const uint64_t f = texture_frame_no();
         draw_records_log(f > 6 ? f - 6 : 0, f);
+        pass_traces_log(f > 2 ? f - 2 : 0, f);   // (RX_VK_PASS_TRACE=1: every pass and dispatch of the last frames, targets and sampled textures)
     }
     // (checkpoints first: on NVIDIA vkGetDeviceFaultInfoEXT has not come back after a fault, which lost the report)
     logf("vk: device lost: reading %s", dev.checkpoints ? "the checkpoints"
@@ -9792,6 +9794,44 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
     }
     static const bool barrier_every = getenv("RX_VK_BARRIER_EVERY_DRAW") != nullptr;   // (an experiment: a pass each)
     if (barrier_every) end_pass(cmd);
+    {   // (HANG960-2 R3, RX_VK_PASS_SPLIT=<program key prefix>[:<mask>][,...]: the render pass ends before the draws of those programs
+        // (mask bit 1), and before the draw that follows them (bit 2); bit 4 adds a full barrier at each such split. Default mask 3.
+        // The narrow form of RX_VK_BARRIER_EVERY_DRAW: two pass breaks a frame instead of one a draw. Off when unset)
+        struct SplitRule { uint64_t value, mask; unsigned what; };
+        static const std::vector<SplitRule> split_rules = [] {
+            std::vector<SplitRule> v;
+            for (const char* q = getenv("RX_VK_PASS_SPLIT"); q && *q;) {
+                const char* e = q;
+                while (*e && *e != ',' && *e != ':') e++;
+                const size_t n = std::min<size_t>((size_t)(e - q), 16);
+                unsigned what = 3;
+                const char* next = e;
+                if (*e == ':') what = (unsigned)strtoul(e + 1, const_cast<char**>(&next), 10);
+                if (n)
+                    v.push_back({strtoull(std::string(q, n).c_str(), nullptr, 16) << (4 * (16 - n)),
+                                 n == 16 ? ~0ull : ~(~0ull >> (4 * n)), what});
+                while (*next && *next != ',') next++;
+                q = *next ? next + 1 : next;
+            }
+            return v;
+        }();
+        if (!split_rules.empty()) {
+            thread_local unsigned split_pending = 0;   // (bit 1: split before the next draw; bit 4: with a barrier)
+            unsigned now = split_pending;
+            split_pending = 0;
+            for (const SplitRule& r : split_rules)
+                if ((p.key & r.mask) == r.value) {
+                    if (r.what & 1) now |= 1u | (r.what & 4u);
+                    if (r.what & 2) split_pending = 1u | (r.what & 4u);
+                }
+            if (now & 1) {
+                end_pass(cmd);
+                if (now & 4) full_barrier(cmd, "barrier (pass split)");
+                static std::atomic<int> told{0};
+                if (told++ < 6) logf("vk: pass split before a draw of program %016llx (RX_VK_PASS_SPLIT, %s)", (unsigned long long)p.key, now & 4 ? "with a full barrier" : "pass break only");
+            }
+        }
+    }
     uint16_t writes, samples;
     {
         FINE_SCOPE(FT_HAZARD);
