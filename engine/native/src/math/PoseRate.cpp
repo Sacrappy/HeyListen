@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "hl/math/Exact.h"
+#include "hl/math/QuatRows.h"
 #include "hl/math/Vec.h"
 
 #if defined(__clang__)
@@ -82,8 +83,7 @@ int pose_rate(const PoseRateArgs& a, PoseRateOut& o) {
     const F4 dt = _mm_set1_ps(a.dt);
     // the quaternions of the two records
     alignas(16) float qa4[4], qb4[4];
-    a.quat_rows(a.user, a.a, qa4);
-    a.quat_rows(a.user, a.b, qb4);
+    if (quat_from_rows(a.a, qa4) || quat_from_rows(a.b, qb4)) return 2;
     F4 qa = load4(qa4), qb = load4(qb4);
     b.chk(qa, lanes(15));
     b.chk(qb, lanes(15));

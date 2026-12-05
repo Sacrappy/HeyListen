@@ -5,8 +5,9 @@
 
    Units:
      rate  0x81b3a558  the relative motion of two pose records (hl/math/PoseRate.h): the +0x70 and +0x80 vectors of an object and the copy of
-                       the second record; the quaternion build 0x801c0d7c and the angle function 0x81692750 stay translated (called
-                       back into, on the guest's stack below the entry stack pointer, as 0x8003d320's native does for 0x8003dac0)
+                       the second record; the angle function 0x81692750 stays translated (called back into, on the guest's stack below
+                       the entry stack pointer, as 0x8003d320's native does for 0x8003dac0); the quaternion build is the quat unit's kernel
+     quat  0x801c0d7c  the leaf that turns three rows into a quaternion (hl/math/QuatRows.h), 34 direct callers; a gate of its own
 
    HL_B2G4=rate        the units named (a list, or "all") native; HL_B2G4_RATE=0|1 the one unit off / on
    HL_MATH=0           nothing native (hl_math.c's switch, read here too)
@@ -27,22 +28,21 @@
 #define FPCR_FZ (1ull << 24)
 #define FPSR_IXC 0x10ull
 
-enum { RATE, B2G4_UNITS };
+enum { RATE, QUAT, B2G4_UNITS };
 
 typedef struct {
     const char *name, *env;
     uint64_t guest;
     int on;
-    volatile int *gate;
     A64Fn translated;
     volatile LONG64 calls, answered, d_fpcr, d_overlap, d_value;
 } B2Unit;
 
-extern volatile int hl_gate_on_81b3a558;
 static B2Unit units[B2G4_UNITS] = {
-    [RATE] = {.name = "rate", .env = "HL_B2G4_RATE", .guest = 0x81b3a558ULL, .gate = &hl_gate_on_81b3a558},
+    [RATE] = {.name = "rate", .env = "HL_B2G4_RATE", .guest = 0x81b3a558ULL},
+    [QUAT] = {.name = "quat", .env = "HL_B2G4_QUAT", .guest = 0x801c0d7cULL},
 };
-static A64Fn t_quat, t_angle;   /* the callees kept translated: 0x801c0d7c, 0x81692750 */
+static A64Fn t_angle;   /* the callee kept translated: 0x81692750 */
 static volatile LONG started;
 static _Thread_local int bypass;   /* the translated function (or a replay's) runs on this thread: the gate says 0 */
 static _Thread_local int rec;      /* this thread's native run logs its stores (a replay check) */
@@ -79,6 +79,8 @@ static void gstore(uint64_t a, const void *p, uint32_t n) {
             a64_slog_rec(a + o, k, v);
         }
     }
+#else
+    (void)rec;
 #endif
     memcpy(GP(a), p, n);
     HOS_WRITTEN(GP(a), n);
@@ -94,19 +96,6 @@ static void zero_upper_d8_d15(Ctx *c, unsigned from, unsigned to) {
    Its own frame (sp - 0x60 .. sp) is dead data below the entry stack pointer. The one call site is 0x81b47afc (the simulate operator's
    mode 1), which reads nothing of the scratch registers after it. */
 typedef struct { Ctx *c; uint64_t sp1; } Slow;
-static void slow_quat(void *u, const uint8_t *rows, float q[4]) {
-    Slow *s = (Slow *)u;
-    Ctx *c = s->c;
-    const Ctx keep = *c;
-    c->x[0] = s->sp1 + 0x20;
-    c->x[1] = (uint64_t)(rows - (const uint8_t *)GP(0));
-    c->x[31] = s->sp1;
-    t_quat(c);
-    const uint64_t fps = c->fpsr;
-    *c = keep;
-    c->fpsr = fps;
-    memcpy(q, GP(s->sp1 + 0x20), 16);
-}
 static float slow_angle(void *u, const float v[4]) {
     Slow *s = (Slow *)u;
     Ctx *c = s->c;
@@ -121,6 +110,18 @@ static float slow_angle(void *u, const float v[4]) {
     *c = keep;
     c->fpsr = fps;
     return r;
+}
+
+/* ---- quat: 0x801c0d7c(x0 output (16 bytes), x1 the three rows) ----
+   A leaf: it writes the 16 bytes at x0 and only scratch registers (x8, v0-v7, v16-v19), reads the rows (three 16-byte vectors). */
+static int native_quat(Ctx *c) {
+    B2Unit *u = &units[QUAT];
+    if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
+    float q[4];
+    if (hl_b2g4_quat_rows(GP(c->x[1]), q)) { InterlockedIncrement64(&u->d_value); return 0; }
+    gstore(c->x[0], q, 16);
+    c->fpsr |= FPSR_IXC;
+    return 1;
 }
 
 static int native_rate(Ctx *c) {
@@ -142,7 +143,6 @@ static int native_rate(Ctx *c) {
     for (int i = 0; i < 5; i++) a.tbl[i] = (const uint8_t *)GP(tbl[i]);
     a.thr = (const uint8_t *)GP(0x83eb0c40ULL);
     a.user = &slow;
-    a.quat_rows = slow_quat;
     a.angle = slow_angle;
     float v70[4], v80[4];
     const int why = hl_b2g4_pose_rate(&a, v70, v80);
@@ -171,6 +171,7 @@ static void report(int force) {
 
 static int mode = 1;
 static const char *chosen;
+extern volatile int hl_gate_on_801c0d7c;
 __attribute__((constructor)) static void hl_b2g4_switches(void) {
     const char *m = getenv("HL_MATH");
     mode = m && m[0] ? atoi(m) : 1;
@@ -181,8 +182,8 @@ __attribute__((constructor)) static void hl_b2g4_switches(void) {
         u->on = mode != 0 && chosen && listed(chosen, u->name);
         const char *o = getenv(u->env);
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
-        *u->gate = u->on;
     }
+    hl_gate_on_801c0d7c = units[QUAT].on;
 }
 
 static void start(void) {
@@ -193,15 +194,14 @@ static void start(void) {
         Sleep(0);
     }
     const int supported = hl_supported_build();
-    t_quat = hl_translated(0x801c0d7cULL);
     t_angle = hl_translated(0x81692750ULL);
     char line[256];
     int n = snprintf(line, sizeof line, "hl b2g4:");
     for (int i = 0; i < B2G4_UNITS; i++) {
         B2Unit *u = &units[i];
         u->translated = hl_translated(u->guest);
-        if (!supported || !u->translated || !t_quat || !t_angle) u->on = 0;
-        *u->gate = u->on;
+        if (!supported || !u->translated || !t_angle) u->on = 0;
+        if (i == QUAT) hl_gate_on_801c0d7c = u->on;
         n += snprintf(line + n, sizeof line - n, " %s %s;", u->name, u->on ? "native" : "off");
     }
     if (!supported) snprintf(line + n, sizeof line - n, " (not the build the native engine's addresses are of)");
@@ -223,5 +223,12 @@ static int gate(B2Unit *u, int (*fn)(Ctx *), Ctx *c) {
     return done;
 }
 
-/* (the hash is a placeholder: TO RETAKE from the lift of the integrator's one check build with nx2/hl_gates.py --hash 81b3a558) */
-HL_GATE(81b3a558, "00000000b2040001") { return gate(&units[RATE], native_rate, c); }
+/* 0x81b3a558 already has its gate in hl_math.c (HL_MATH_TIME's timer: hash 22d464ce57f109b0, one gate a function): that line calls
+   hl_b2g4_rate_gate first, and hl_math.c's gates_extra() raises hl_gate_on_81b3a558 when hl_b2g4_rate_on() says so. The hash is that
+   file's own (TO RETAKE by the integrator with the others from the one check build's lift). */
+int hl_b2g4_rate_on(void) { return units[RATE].on; }
+int hl_b2g4_rate_gate(Ctx *c) { return gate(&units[RATE], native_rate, c); }
+
+/* 0x801c0d7c has no gate in hl_math.c: its own (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 801c0d7c; until then the lift leaves
+   the function alone) */
+HL_GATE(801c0d7c, "00000000b2040002") { return gate(&units[QUAT], native_quat, c); }

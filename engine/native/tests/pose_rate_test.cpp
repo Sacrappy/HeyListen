@@ -36,21 +36,38 @@ float frnd(float lo, float hi) { return lo + (hi - lo) * ((float)(rnd() & 0xffff
 float ld(const uint8_t* p) { float f; std::memcpy(&f, p, 4); return f; }
 void st(uint8_t* p, float f) { std::memcpy(p, &f, 4); }
 
-// stand-ins: a quaternion from three rows (trace method), an angle from a quaternion (any pure function does)
-void quat_rows(void* user, const uint8_t* rows, float q[4]) {
-    ++*static_cast<int*>(user);
-    float m[3][3];
-    for (int r = 0; r < 3; r++)
-        for (int c = 0; c < 3; c++) m[r][c] = ld(rows + 16 * r + 4 * c);
-    const float t = m[0][0] + m[1][1] + m[2][2];
-    const float s = std::sqrt(std::fabs(1.0f + t)) * 2.0f;
-    q[3] = 0.25f * s;
-    const float inv = s != 0.0f ? 1.0f / s : 0.0f;
-    q[0] = (m[2][1] - m[1][2]) * inv;
-    q[1] = (m[0][2] - m[2][0]) * inv;
-    q[2] = (m[1][0] - m[0][1]) * inv;
+// the reference of 0x801c0d7c: the rows to a quaternion with plain float operations in the guest's order
+void quat_ref(const uint8_t* rows, float q[4]) {
+    const float r0x = ld(rows), r0y = ld(rows + 4), r0z = ld(rows + 8), r1x = ld(rows + 16), r1y = ld(rows + 20), r1z = ld(rows + 24);
+    const float r2x = ld(rows + 32), r2y = ld(rows + 36), r2z = ld(rows + 40);
+    float c[4];
+    if (r2z < 0.0f) {
+        if (r0x > r1y) {
+            c[0] = (r0x - r1y) + (1.0f - r2z), c[1] = r0y + r1x, c[2] = r0z + r2x, c[3] = r1z - r2y;
+        } else {
+            c[0] = r0y + r1x, c[1] = (1.0f - r2z) - (r0x - r1y), c[2] = r1z + r2y, c[3] = r2x - r0z;
+        }
+    } else {
+        if (r0x < -r1y) {
+            c[0] = r0z + r2x, c[1] = r1z + r2y, c[2] = (r2z + 1.0f) - (r0x + r1y), c[3] = r0y - r1x;
+        } else {
+            c[0] = r1z - r2y, c[1] = r2x - r0z, c[2] = r0y - r1x, c[3] = (r0x + r1y) + (r2z + 1.0f);
+        }
+    }
+    const float s = (c[0] * c[0] + c[1] * c[1]) + (c[2] * c[2] + c[3] * c[3]);
+    if (!(bits(s) & 0x7f800000u)) {
+        for (int i = 0; i < 4; i++) q[i] = c[i] * 0.0f;
+    } else {
+        const float r = std::sqrt(s);
+        for (int i = 0; i < 4; i++) q[i] = c[i] / r;
+    }
 }
-float angle_fn(void*, const float v[4]) { return 2.0f * std::acos(std::fmin(std::fabs(v[3]), 1.0f)) - 0.001f; }
+// the angle function stand-in (any pure function does; the game's is the translated 0x81692750)
+int angle_calls = 0;
+float angle_fn(void*, const float v[4]) {
+    angle_calls++;
+    return 2.0f * std::acos(std::fmin(std::fabs(v[3]), 1.0f)) - 0.001f;
+}
 
 struct Tables {
     uint8_t t[5][16];
@@ -92,10 +109,9 @@ void ref(const uint8_t* a, const uint8_t* b, float dt, bool normalise, const Tab
         const double da = (double)ld(a + p0[i]) + (double)ld(a + p1[i]), db = (double)ld(b + p0[i]) + (double)ld(b + p1[i]);
         diff[i] = (float)(da - db);
     }
-    int dummy = 0;
     float qa[4], qb[4];
-    quat_rows(&dummy, a, qa);
-    quat_rows(&dummy, b, qb);
+    quat_ref(a, qa);
+    quat_ref(b, qb);
     if (normalise) {
         norm_ref(qa);
         norm_ref(qb);
@@ -162,7 +178,6 @@ hl_b2g4_rate_args make_args(uint8_t* out, const Rec& a, const Rec& b, float dt, 
     for (int i = 0; i < 5; i++) k.tbl[i] = tb.t[i];
     k.thr = reinterpret_cast<const uint8_t*>(&tb.thr);
     k.user = calls;
-    k.quat_rows = quat_rows;
     k.angle = angle_fn;
     return k;
 }
@@ -170,6 +185,33 @@ hl_b2g4_rate_args make_args(uint8_t* out, const Rec& a, const Rec& b, float dt, 
 }   // namespace
 
 int main() {
+    // 0x801c0d7c: random rotations (every branch), a zero matrix (the zero path), declines
+    {
+        int n = 0, ans = 0;
+        for (int it = 0; it < 100000; it++) {
+            Rec r;
+            make_rec(r);
+            if (it % 7 == 0)
+                for (int k = 0; k < 12; k++) st(r.d + 4 * k + (k / 3) * 4, frnd(-1.0f, 1.0f));   // arbitrary rows (lane 3 of each left alone)
+            if (it % 997 == 0) std::memset(r.d, 0, 0x30);
+            float e[4], g[4];
+            quat_ref(r.d, e);
+            n++;
+            if (hl_b2g4_quat_rows(r.d, g) == 0) {
+                ans++;
+                CHECK(std::memcmp(e, g, 16) == 0);
+            }
+        }
+        CHECK(ans > n * 99 / 100);
+        Rec r;
+        make_rec(r);
+        float g[4] = {7, 7, 7, 7};
+        st(r.d + 0x14, f32(0x7fc00000u));
+        CHECK(hl_b2g4_quat_rows(r.d, g) == 2 && g[0] == 7.0f);
+        make_rec(r);
+        st(r.d + 0x28, f32(0x00000050u));
+        CHECK(hl_b2g4_quat_rows(r.d, g) == 2 && g[0] == 7.0f);
+    }
     Tables tb;
     make_tables(tb);
     static uint8_t obj[0xa0];
@@ -193,7 +235,7 @@ int main() {
             declined++;
     }
     CHECK(answered > 28000);
-    CHECK(calls > 0);
+    CHECK(angle_calls > 0);
 
     // the declines: a NaN, an infinity, a subnormal field, a zero step, overlapping buffers
     Rec a, b;

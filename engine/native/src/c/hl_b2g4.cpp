@@ -6,8 +6,13 @@
 #include <cstring>
 
 #include "hl/math/PoseRate.h"
+#include "hl/math/QuatRows.h"
 
 using namespace hl;
+
+extern "C" int hl_b2g4_quat_rows(const void* rows, float q[4]) {
+    return math::quat_from_rows(static_cast<const uint8_t*>(rows), q);
+}
 
 extern "C" int hl_b2g4_pose_rate(const hl_b2g4_rate_args* a, float out70[4], float out80[4]) {
     math::PoseRateArgs k;
@@ -20,7 +25,6 @@ extern "C" int hl_b2g4_pose_rate(const hl_b2g4_rate_args* a, float out70[4], flo
     for (int i = 0; i < 5; i++) k.tbl[i] = a->tbl[i];
     k.thr = a->thr;
     k.user = a->user;
-    k.quat_rows = a->quat_rows;
     k.angle = a->angle;
     math::PoseRateOut o;
     const int why = math::pose_rate(k, o);
