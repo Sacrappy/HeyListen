@@ -91,6 +91,8 @@ static bool late_fix_slot_pending(uint32_t, uint32_t, uint64_t*) { return false;
 static void vk_tl_note(const char*, uint64_t = 0, uint64_t = 0) {}   // (RECRUN7: the late-read wait's timeline marks)
 static void vk_timeline_wait_sent(uint64_t) {}
 static void memory_late_fix_apply(uint64_t) {}
+static bool lfr_diag_on() { return false; }   // (RECRUN8, RX_VK_LFR_DIAG)
+static void lfr_diag_wait(uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint8_t, uint64_t, uint32_t, uint64_t) {}
 static uint64_t vk_timeline_completed() { return 0; }
 static bool guarded_copy(void* d, const void* s, size_t n) { std::memcpy(d, s, n); return true; }
 static void cap_read_copy(void* d, const void* s, size_t n, bool = false) { std::memcpy(d, s, n); }

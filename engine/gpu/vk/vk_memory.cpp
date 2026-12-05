@@ -2527,6 +2527,9 @@ inline bool submitted_known(uint64_t page, uint32_t pgen, uint64_t view) {
     return submitted_page_reuse(page, pgen, view, sp.page, sp.pgen, sp.view);
 }
 bool late_fix_slot_pending(uint32_t gen, uint32_t slot, uint64_t* value);   // (TICK-060, below)
+bool lfr_diag_on();   // (RECRUN8, RX_VK_LFR_DIAG=1: below)
+void lfr_diag_wb(uint64_t guest_lo, uint64_t guest_hi, uint64_t value, char kind);
+void lfr_diag_wait(uint32_t gen, uint32_t slot, uint64_t page, uint64_t a, uint64_t z, uint8_t gm, uint64_t gpu, uint32_t pgen_read, uint64_t lv);
 bool guarded_copy(void* dst, const void* src, size_t n);   // (below)
 std::atomic<int64_t> st_late_def_full{0}, st_late_reads{0}, st_late_syncs{0};   // (TICK-060)
 // (PIPE3) reads that took guest memory for a page whose capture entry was taken before a write since (the capture's copy is not
@@ -2566,6 +2569,8 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
             // (TICK-060m), so this read and the GPU take the same bytes, the slot's, as with the take's wait. Only past the wait's
             // timeouts (the value not reached in 2 s) guest memory as it is, not kept for the next reads
             if (uint64_t lv = 0; late_fix_slot_pending(e.gen, e.slot, &lv)) {
+                if (lfr_diag_on())   // (RECRUN8: this read's range noted with the fix, before the wait: the fix compares the slot's bytes over it)
+                    lfr_diag_wait(e.gen, e.slot, page, a, z, b->second.gmask && e.slot < b->second.gmask->size() ? (*b->second.gmask)[e.slot] : 0xff, gpu, page_gen(page), lv);
                 vk_tl_note("lfr-wait+", lv, page);   // (RECRUN7 diag, RX_VK_TL only: the value waited for and the page; the wait's end carries what was completed)
                 vk_timeline_wait_sent(lv);
                 vk_tl_note("lfr-wait-", lv, vk_timeline_completed());
@@ -2864,6 +2869,7 @@ void wb_pages_note(uint64_t guest_lo, uint64_t guest_hi, uint64_t value, bool tr
     // (trace false: a checked staged write-back, traced where it lands, memory_staged_apply)
     if (trace && guest_hi > guest_lo) trace_gpu(MKWVK_TRACE_WRITEBACK, guest_lo, guest_hi - guest_lo, 0, value);
     if (off || !value || guest_hi <= guest_lo) return;
+    if (lfr_diag_on()) lfr_diag_wb(guest_lo, guest_hi, value, 'w');   // (RECRUN8, RX_VK_LFR_DIAG=1)
     std::lock_guard lk(wb_pages_mu);
     for (uint64_t p = guest_lo >> kPageShift; p <= (guest_hi - 1) >> kPageShift; p++) wb_pages.set(p, value);
 }
@@ -4230,7 +4236,15 @@ bool late_defer_on() {   // (TICK-060: on by default after the PC 3050 confirm; 
     }();
     return v;
 }
+struct LfrRead {   // (RECRUN8 diag: a read that waited at a pending fix: its range in the slot's page)
+    uint32_t slot, off, len;
+    uint8_t gm;
+    uint32_t pgen_read;
+    uint64_t page;
+};
 struct LateFix {
+    std::vector<LfrRead> lfr;                            // (RECRUN8, RX_VK_LFR_DIAG only)
+    uint64_t done_at_take = 0;                           // (RECRUN8: completed() when the take began)
     uint64_t value = 0;                                  // (the late pages' write-back: their slots copied again once it is done)
     uint32_t gen = 0;                                    // (the capture's generation: its slots in the capture table)
     uint8_t* map = nullptr;                              // (the capture's buffer, kept in cap_bufs until its submission is done)
@@ -4269,6 +4283,114 @@ size_t late_fix_count() {
     std::lock_guard lk(late_fix_mu);
     return late_fixes.size();
 }
+// ---- (RECRUN8) RX_VK_LFR_DIAG=1 (off by default): what the late-fix wait of a replay read is for ----
+// At each wait in memory_read_as_submitted: the read's offset and length in the page, the page's write-back ranges (wb_pages_note's:
+// 'w'; the readback ring's staged ranges at a submission's end: 'r'), the slot's granule mask, the page's generation at the take, the
+// read and the fix. At the fix, the slot's bytes before and after the copy over each waited read's range (those the read takes from the
+// slot: the granules in the mask) are compared and the differing ones counted: "mism" is what a read with no wait would have got wrong.
+// Lines "lfr wait", "lfr fix", "lfr sum" in the log.
+namespace {
+struct LfrWbRec { uint64_t lo, hi, value; char kind; };
+std::mutex lfr_mu;
+std::deque<LfrWbRec> lfr_wbs;   // (lfr_mu; the last 40,000 write-back registrations)
+std::atomic<int64_t> lfr_n_waits{0}, lfr_n_wait_ovl_flight{0}, lfr_n_wait_ovl_any{0}, lfr_n_wait_pgen{0}, lfr_n_reads_fixed{0},
+    lfr_n_mism_reads{0}, lfr_n_mism_bytes{0}, lfr_n_raw_reads{0}, lfr_n_raw_bytes{0}, lfr_n_fix_pgen{0}, lfr_n_page_changed{0},
+    lfr_n_page_changed_outside{0}, lfr_n_lines{0};
+}
+bool lfr_diag_on() {
+    static const bool v = getenv("RX_VK_LFR_DIAG") && atoi(getenv("RX_VK_LFR_DIAG")) != 0;
+    return v;
+}
+void lfr_diag_wb(uint64_t lo, uint64_t hi, uint64_t value, char kind) {
+    std::lock_guard lk(lfr_mu);
+    lfr_wbs.push_back({lo, hi, value, kind});
+    if (lfr_wbs.size() > 40000) lfr_wbs.pop_front();
+}
+void lfr_diag_wait(uint32_t gen, uint32_t slot, uint64_t page, uint64_t a, uint64_t z, uint8_t gm, uint64_t gpu, uint32_t pgen_read, uint64_t lv) {
+    std::lock_guard lk(late_fix_mu);
+    LateFix* fx = nullptr;
+    for (LateFix& f : late_fixes) {
+        if (f.gen != gen) continue;
+        const auto it = std::lower_bound(f.slots.begin(), f.slots.end(), std::make_pair(slot, 0u));
+        if (it != f.slots.end() && it->first == slot) { fx = &f; break; }
+    }
+    if (!fx) return;   // (the fix was applied meanwhile: no wait)
+    const uint64_t pb = page << kPageShift;
+    fx->lfr.push_back({slot, (uint32_t)(a - pb), (uint32_t)(z - a), gm, pgen_read, page});
+    int ov_flight = 0, ov_any = 0, shown = 0;
+    char line[512];
+    int m = 0;
+    line[0] = 0;
+    {
+        std::lock_guard wl(lfr_mu);
+        for (const LfrWbRec& r : lfr_wbs) {
+            if (r.lo >= pb + 4096 || r.hi <= pb) continue;   // (not in this page)
+            const bool inr = r.lo < z && r.hi > a;
+            const bool flight = r.value > fx->done_at_take;
+            ov_any += inr, ov_flight += inr && flight;
+            if (flight && shown < 6) {
+                shown++;
+                m += snprintf(line + m, sizeof line - m, " %c%u-%u@%llu%s", r.kind, (unsigned)(r.lo > pb ? r.lo - pb : 0),
+                              (unsigned)(r.hi < pb + 4096 ? r.hi - pb : 4096), (unsigned long long)r.value, inr ? "!" : "");
+            }
+        }
+    }
+    const int64_t n = lfr_n_waits.fetch_add(1, std::memory_order_relaxed) + 1;
+    lfr_n_wait_ovl_flight.fetch_add(ov_flight > 0, std::memory_order_relaxed);
+    lfr_n_wait_ovl_any.fetch_add(ov_any > 0, std::memory_order_relaxed);
+    lfr_n_wait_pgen.fetch_add(pgen_read != gen, std::memory_order_relaxed);
+    if (lfr_n_lines.fetch_add(1, std::memory_order_relaxed) < 40000)
+        logf("vk: lfr wait #%lld: gpu %#llx page %#llx off %u len %u gm %02x lv %llu done %llu take_gen %u read_gen %u (%s) ovl_flight %d ovl_any %d; wb in flight:%s",
+             (long long)n, (unsigned long long)gpu, (unsigned long long)pb, (unsigned)(a - pb), (unsigned)(z - a), (unsigned)gm,
+             (unsigned long long)lv, (unsigned long long)vk_timeline_completed(), gen, pgen_read, pgen_read == gen ? "same" : "CPU WROTE",
+             ov_flight, ov_any, line);
+}
+/// (late_fix_mu held, the slot's bytes about to be replaced) before: the slot's bytes as they are
+void lfr_diag_before(const LateFix& f, uint32_t slot, uint8_t* old, bool* have) {
+    *have = false;
+    for (const LfrRead& r : f.lfr)
+        if (r.slot == slot) { *have = true; break; }
+    if (*have) std::memcpy(old, f.map + (uint64_t)slot * 4096, 4096);
+}
+void lfr_diag_after(const LateFix& f, uint32_t slot, uint64_t page, const uint8_t* old) {
+    const uint8_t* nw = f.map + (uint64_t)slot * 4096;
+    uint32_t first = 4096, last = 0, nd = 0;
+    for (uint32_t i = 0; i < 4096; i++)
+        if (old[i] != nw[i]) nd++, first = std::min(first, i), last = i;
+    const uint32_t pg_fix = page_gen(page);
+    lfr_n_fix_pgen.fetch_add(pg_fix != f.gen, std::memory_order_relaxed);
+    if (nd) lfr_n_page_changed.fetch_add(1, std::memory_order_relaxed);
+    bool any_read_hit = false;
+    for (const LfrRead& r : f.lfr) {
+        if (r.slot != slot) continue;
+        int64_t eff = 0, raw = 0;
+        for (uint32_t i = r.off; i < r.off + r.len; i++) {
+            if (old[i] == nw[i]) continue;
+            raw++;
+            if (r.gm == 0xff || (r.gm >> (i / 512) & 1)) eff++;
+        }
+        uint64_t hn = 1469598103934665603ull, ho = hn;   // (the range's bytes after and before the fix, FNV-1a: how often the values move at all)
+        for (uint32_t i = r.off; i < r.off + r.len; i++) hn = (hn ^ nw[i]) * 1099511628211ull, ho = (ho ^ old[i]) * 1099511628211ull;
+        any_read_hit |= raw > 0;
+        lfr_n_reads_fixed.fetch_add(1, std::memory_order_relaxed);
+        lfr_n_mism_reads.fetch_add(eff > 0, std::memory_order_relaxed);
+        lfr_n_mism_bytes.fetch_add(eff, std::memory_order_relaxed);
+        lfr_n_raw_reads.fetch_add(raw > 0, std::memory_order_relaxed);
+        lfr_n_raw_bytes.fetch_add(raw, std::memory_order_relaxed);
+        if (eff || lfr_n_lines.fetch_add(1, std::memory_order_relaxed) < 40000)
+            logf("vk: lfr fix: page %#llx off %u len %u gm %02x: mism %lld (raw %lld); slot changed %u bytes in %u..%u; take_gen %u read_gen %u fix_gen %u; hash before %016llx after %016llx%s",
+                 (unsigned long long)page << kPageShift, (unsigned)r.off, (unsigned)r.len, (unsigned)r.gm, (long long)eff, (long long)raw,
+                 nd, nd ? first : 0, nd ? last : 0, f.gen, r.pgen_read, pg_fix, (unsigned long long)ho, (unsigned long long)hn, eff ? "  MISMATCH" : "");
+    }
+    if (nd && !any_read_hit) lfr_n_page_changed_outside.fetch_add(1, std::memory_order_relaxed);
+    static std::atomic<int64_t> k{0};
+    if (k.fetch_add(1, std::memory_order_relaxed) % 100 == 99)
+        logf("vk: lfr sum: waits %lld (write-back overlapping the read: in flight %lld, any recorded %lld; CPU wrote since take %lld); reads fixed %lld: "
+             "mismatching %lld (%lld bytes), raw-differing %lld (%lld bytes); slots changed by the fix %lld (%lld with no waited read's range changed); fix_gen differs %lld",
+             (long long)lfr_n_waits.load(), (long long)lfr_n_wait_ovl_flight.load(), (long long)lfr_n_wait_ovl_any.load(), (long long)lfr_n_wait_pgen.load(),
+             (long long)lfr_n_reads_fixed.load(), (long long)lfr_n_mism_reads.load(), (long long)lfr_n_mism_bytes.load(), (long long)lfr_n_raw_reads.load(),
+             (long long)lfr_n_raw_bytes.load(), (long long)lfr_n_page_changed.load(), (long long)lfr_n_page_changed_outside.load(), (long long)lfr_n_fix_pgen.load());
+}
 /// The pending fixes whose value done has reached: their late pages copied again from guest memory into their slots (as the
 /// take did after its wait). Called before anything goes to the queue (vk_replay.cpp, the queue's lock held), and by the CPU's
 /// readers of a pending slot once its value is reached (late_fix_mu alone orders them: late_fix_top drops only after the copies).
@@ -4289,6 +4411,15 @@ void memory_late_fix_apply(uint64_t done) {
             ++it;
             continue;
         }
+        if (!f.lfr.empty()) {   // (RECRUN8, RX_VK_LFR_DIAG: the slots a waited read is in compared before and after the copy)
+            static thread_local uint8_t old[4096];
+            for (const auto& [slot, page] : f.slots) {
+                bool have = false;
+                lfr_diag_before(f, slot, old, &have);
+                guarded_copy(f.map + (uint64_t)slot * 4096, base + ((uint64_t)page << kPageShift), 4096);
+                if (have) lfr_diag_after(f, slot, page, old);
+            }
+        } else
         for (const auto& [slot, page] : f.slots)
             guarded_copy(f.map + (uint64_t)slot * 4096, base + ((uint64_t)page << kPageShift), 4096);
         flush_mapped(f.alloc, f.nbytes);
@@ -4713,6 +4844,7 @@ bool take_capture(std::unique_ptr<Capture> c, uint64_t value, uint64_t completed
         if (late_defer) {   // (TICK-060: the late slots copied again once their write-back is done, before anything reads them)
             LateFix f;
             f.value = c->late_value, f.gen = g, f.map = (uint8_t*)b.map, f.alloc = b.alloc, f.nbytes = c->nbytes;
+            f.done_at_take = completed;   // (RECRUN8 diag)
             for (uint32_t i : c->late) f.slots.push_back({i, c->pages[i]});
             static int logged;
             for (uint32_t i : c->late)

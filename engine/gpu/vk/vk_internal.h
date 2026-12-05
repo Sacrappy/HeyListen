@@ -622,6 +622,8 @@ void gpu_tail_note_late(uint64_t v);   // (TICK-057, vk_replay.cpp: a capture wa
 /// the queue signals; the fix thread woken for a fix of value v
 uint64_t memory_late_fix_pending();
 void memory_late_fix_apply(uint64_t done);
+bool lfr_diag_on();   // (RECRUN8, RX_VK_LFR_DIAG=1: the late-fix wait's diag, vk_memory.cpp)
+void lfr_diag_wb(uint64_t guest_lo, uint64_t guest_hi, uint64_t value, char kind);   // (a write-back range, 'w'; the readback ring's staged range, 'r')
 void memory_late_fix_wait_range(uint64_t guest, uint64_t n);   // (TICK-060m: before a CPU upload reads guest memory: a pending late page's value)
 uint64_t vk_timeline_signal_sent();
 uint64_t vk_timeline_held_present();   // (DECOUPLE3: a present the order thread holds, not recorded yet: 0 none; timeline_order.h)

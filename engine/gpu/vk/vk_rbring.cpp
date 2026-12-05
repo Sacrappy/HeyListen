@@ -294,6 +294,7 @@ void rbring_flush(VkCommandBuffer cmd, uint64_t value, RbPending& pend) {
             e.cum = arena_total;
             e.at = rb_ring::allocate(arena_at, arena_total, n);
             rb_ring::push(a.ents, a.n, e);
+            if (lfr_diag_on()) lfr_diag_wb(r.guest, r.guest + r.size, value, 'r');   // (RECRUN8, RX_VK_LFR_DIAG)
             rb_ring::settle_at(a, value);   // (EXPO1: a range taken over again is answered once the GPU is past this submission)
             regions.push_back({r.offset, e.at, n});
             st_staged++, st_staged_bytes += (int64_t)n;
