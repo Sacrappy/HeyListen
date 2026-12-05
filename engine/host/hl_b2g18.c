@@ -4,10 +4,12 @@
    and counters; the shared hl_math.c stays as it is). Notes: docs/native-engine/b2-g18.md.
 
    Units:
+     angle 0x8031c540  the relative angle of two quaternions and, with an output, the rotation axis (hl/math/QuatAngle.h); the arc cosine
+                       (the game's libm, reached through the import stub 0x83c61d90 -> the table entry at 0x84cdf090) stays translated
      pose  0x8031ef80  the lazy world-transform lookup of a pose: x0 pose, w1 bone index; answers x0 = the address of the bone's 28-byte
                        world transform, bringing the dirty chain of ancestors up to date first (hl/math/PoseWorld.h)
 
-   HL_B2G18=pose       the units named (a list, or "all") native; HL_B2G18_POSE=0|1 the one unit off / on
+   HL_B2G18=pose,angle       the units named (a list, or "all") native; HL_B2G18_POSE=0|1 the one unit off / on
    HL_MATH=0           nothing native (hl_math.c's switch, read here too)
    Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80).
    The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x8031ef80 (or all) in a check build; every store goes through
@@ -26,7 +28,7 @@
 #define FPCR_FZ (1ull << 24)
 #define FPSR_IXC 0x10ull
 
-enum { POSE, B2G18_UNITS };
+enum { POSE, ANGLE, B2G18_UNITS };
 
 typedef struct {
     const char *name, *env;
@@ -38,7 +40,9 @@ typedef struct {
 
 static B2Unit units[B2G18_UNITS] = {
     [POSE] = {.name = "pose", .env = "HL_B2G18_POSE", .guest = 0x8031ef80ULL},
+    [ANGLE] = {.name = "angle", .env = "HL_B2G18_ANGLE", .guest = 0x8031c540ULL},
 };
+static A64Fn t_acos;   /* the callee kept translated: the game's arc cosine, read from the import table at start */
 static volatile LONG started;
 
 static int listed(const char *list, const char *name) {
@@ -79,8 +83,46 @@ static int native_pose(Ctx *c, void *user) {
     return 1;
 }
 
-/* the replay check (host/hl_replay.c, docs/native-engine/replay.md): HL_REPLAY=0x8031ef80 in a check build; the result register is x0 */
+/* ---- angle: 0x8031c540(x0 quaternion a, x1 quaternion b, x2 output or 0) -> s0 the angle ----
+   The kernel does the arithmetic; the arc cosine is called back (translated) from the entry stack pointer minus 0x10, as the guest's own
+   frame does; the Ctx is restored but for FPSR (the callee's flags are the guest's too). Stores: the three floats at x2 (12 bytes), made
+   after the callee has run and only once its result is known to be an ordinary number. Result: v0 = {2 * acos, 0, 0, 0}; nothing else
+   callee-saved is touched. */
+static int native_angle(Ctx *c, void *user) {
+    (void)user;
+    B2Unit *u = &units[ANGLE];
+    if (started != 1) start();
+    if (!t_acos) return 0;
+    if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
+    float thr;
+    memcpy(&thr, GP(0x83e604acULL), 4);
+    hl_b2g18_angle_out o;
+    if (hl_b2g18_quat_angle(GP(c->x[0]), GP(c->x[1]), thr, c->x[2] != 0, &o)) { InterlockedIncrement64(&u->d_value); return 0; }
+    const Ctx keep = *c;
+    c->x[31] = keep.x[31] - 0x10;
+    memset(c->vreg[0], 0, 16);
+    memcpy(c->vreg[0], &o.acos_arg, 4);
+    t_acos(c);
+    float r;
+    memcpy(&r, c->vreg[0], 4);
+    const uint64_t fps = c->fpsr;
+    *c = keep;
+    const float r2 = r + r;
+    uint32_t b2;
+    memcpy(&b2, &r2, 4);
+    const uint32_t e = b2 & 0x7f800000u;
+    if (e == 0x7f800000u || (e == 0 && (b2 & 0x7fffffffu))) { InterlockedIncrement64(&u->d_value); return 0; }   /* (nothing stored yet) */
+    if (c->x[2]) gstore(c->x[2], o.axis, 12);
+    c->fpsr = fps | FPSR_IXC;
+    memset(c->vreg[0], 0, 16);
+    memcpy(c->vreg[0], &r2, 4);
+    return 1;
+}
+
+/* the replay checks (host/hl_replay.c, docs/native-engine/replay.md): HL_REPLAY=0x8031ef80 / 0x8031c540 in a check build; the result
+   register of pose is x0, of angle v0 */
 HL_REPLAY_UNIT(pose_replay, 0x8031ef80ULL, "pose", native_pose, NULL, HLR_X0, 0, 0, NULL)
+HL_REPLAY_UNIT(angle_replay, 0x8031c540ULL, "angle", native_angle, NULL, 0, HLR_V0, 0, NULL)
 
 static void report(int force) {
     static volatile LONG64 last;
@@ -97,7 +139,7 @@ static void report(int force) {
 
 static int mode = 1;
 static const char *chosen;
-extern volatile int hl_gate_on_8031ef80;
+extern volatile int hl_gate_on_8031ef80, hl_gate_on_8031c540;
 __attribute__((constructor)) static void hl_b2g18_switches(void) {
     const char *m = getenv("HL_MATH");
     mode = m && m[0] ? atoi(m) : 1;
@@ -110,6 +152,7 @@ __attribute__((constructor)) static void hl_b2g18_switches(void) {
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
     }
     hl_gate_on_8031ef80 = units[POSE].on || hl_replay_wanted(&pose_replay);
+    hl_gate_on_8031c540 = units[ANGLE].on || hl_replay_wanted(&angle_replay);
 }
 
 static void start(void) {
@@ -120,13 +163,17 @@ static void start(void) {
         Sleep(0);
     }
     const int supported = hl_supported_build();
+    uint64_t acos_target = 0;
+    memcpy(&acos_target, GP(0x84cdf090ULL), 8);   /* the import table entry the game's stub 0x83c61d90 jumps through */
+    t_acos = acos_target ? hl_translated(acos_target) : NULL;
     char line[256];
     int n = snprintf(line, sizeof line, "hl b2g18:");
     for (int i = 0; i < B2G18_UNITS; i++) {
         B2Unit *u = &units[i];
         u->translated = hl_translated(u->guest);
-        if (!supported || !u->translated) u->on = 0;
+        if (!supported || !u->translated || (i == ANGLE && !t_acos)) u->on = 0;
         if (i == POSE) hl_gate_on_8031ef80 = u->on || hl_replay_wanted(&pose_replay);
+        if (i == ANGLE) hl_gate_on_8031c540 = u->on || hl_replay_wanted(&angle_replay);
         n += snprintf(line + n, sizeof line - n, " %s %s;", u->name, u->on ? "native" : "off");
     }
     if (!supported) snprintf(line + n, sizeof line - n, " (not the build the native engine's addresses are of)");
@@ -151,4 +198,10 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 HL_GATE(8031ef80, "00000000b2180001") {
     if (hl_replay_wanted(&pose_replay) && hl_replay_gate(&pose_replay, c)) return 1;
     return gate(&units[POSE], native_pose, c);
+}
+
+/* 0x8031c540 likewise (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 8031c540) */
+HL_GATE(8031c540, "00000000b2180002") {
+    if (hl_replay_wanted(&angle_replay) && hl_replay_gate(&angle_replay, c)) return 1;
+    return gate(&units[ANGLE], native_angle, c);
 }

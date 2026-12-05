@@ -22,6 +22,15 @@ typedef struct {
    arrays or a chain past the limits (nothing to commit in both) */
 int hl_b2g18_pose_world(const uint8_t *mem, uint64_t pose, uint32_t index, hl_b2g18_pose_out *out);
 
+typedef struct {
+    float acos_arg;   /* the argument of the arc cosine */
+    float axis[3];    /* the three floats for x2 (only with an output) */
+} hl_b2g18_angle_out;
+
+/* 0x8031c540 (hl/math/QuatAngle.h): 0 done (the host calls the translated arc cosine on acos_arg, doubles it, stores axis at x2 when x2 is
+   not zero), 2 a value outside the exact rules. thr is the guest's float at 0x83e604ac, read by the host */
+int hl_b2g18_quat_angle(const void *a, const void *b, float thr, int want_axis, hl_b2g18_angle_out *out);
+
 #ifdef __cplusplus
 }
 #endif

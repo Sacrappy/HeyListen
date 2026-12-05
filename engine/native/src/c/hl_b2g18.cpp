@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "hl/math/PoseWorld.h"
+#include "hl/math/QuatAngle.h"
 
 using namespace hl;
 
@@ -26,5 +27,14 @@ extern "C" int hl_b2g18_pose_world(const uint8_t* mem, uint64_t pose, uint32_t i
         out->flag[i].addr = k.flag[i].addr;
         out->flag[i].val = k.flag[i].val;
     }
+    return 0;
+}
+
+extern "C" int hl_b2g18_quat_angle(const void* a, const void* b, float thr, int want_axis, hl_b2g18_angle_out* out) {
+    math::QuatAngleOut k{};
+    const int why = math::quat_angle(static_cast<const uint8_t*>(a), static_cast<const uint8_t*>(b), thr, want_axis != 0, k);
+    if (why) return why;
+    out->acos_arg = k.acos_arg;
+    std::memcpy(out->axis, k.axis, 12);
     return 0;
 }

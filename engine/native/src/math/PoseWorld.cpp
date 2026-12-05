@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "hl/math/Exact.h"
+#include "hl/math/FmaZero.h"
 
 #if defined(__clang__)
 #pragma clang fp contract(off)
@@ -171,45 +172,45 @@ int pose_world(const uint8_t* mem, uint64_t pose, uint32_t index, PoseWorldOut& 
                 float s16 = gd.mul(qz, px);
                 float s5 = neg(gd.mul(py, qz));
                 float s17 = neg(gd.mul(px, qy));
-                s5 = gd.fma(s5, qy, pz);
-                s17 = gd.fma(s17, qx, py);
-                s16 = gd.fma(s16, neg(qx), pz);
-                s5 = gd.fma(s5, qw, px);
-                s17 = gd.fma(s17, qw, pz);
-                s16 = gd.fma(s16, qw, py);
+                s5 = fmz(gd, s5, qy, pz);
+                s17 = fmz(gd, s17, qx, py);
+                s16 = fmz(gd, s16, neg(qx), pz);
+                s5 = fmz(gd, s5, qw, px);
+                s17 = fmz(gd, s17, qw, pz);
+                s16 = fmz(gd, s16, qw, py);
                 float s3 = neg(gd.mul(py, qy));
-                s3 = gd.fma(s3, neg(qx), px);
-                float s1 = gd.fma(s3, neg(qz), pz);
+                s3 = fmz(gd, s3, neg(qx), px);
+                float s1 = fmz(gd, s3, neg(qz), pz);
                 s3 = neg(gd.mul(qz, s16));
                 float s4 = gd.mul(qw, s16);
                 s16 = gd.mul(qx, s16);
-                s3 = gd.fma(s3, s5, qw);
-                s4 = gd.fma(s4, s5, qz);
-                s5 = gd.fma(s16, neg(s5), qy);
-                s3 = gd.fma(s3, s17, qy);
-                s4 = gd.fma(s4, neg(s17), qx);
-                s5 = gd.fma(s5, s17, qw);
-                s3 = gd.fma(s3, neg(s1), qx);
-                s4 = gd.fma(s4, neg(s1), qy);
-                s1 = gd.fma(s5, neg(s1), qz);
+                s3 = fmz(gd, s3, s5, qw);
+                s4 = fmz(gd, s4, s5, qz);
+                s5 = fmz(gd, s16, neg(s5), qy);
+                s3 = fmz(gd, s3, s17, qy);
+                s4 = fmz(gd, s4, neg(s17), qx);
+                s5 = fmz(gd, s5, s17, qw);
+                s3 = fmz(gd, s3, neg(s1), qx);
+                s4 = fmz(gd, s4, neg(s1), qy);
+                s1 = fmz(gd, s5, neg(s1), qz);
                 const float rx = gd.add(ppx, s3), ry = gd.add(ppy, s4), rz = gd.add(ppz, s1);
                 // the quaternion product
                 float t17 = gd.mul(qx, lw);
                 float t4 = neg(gd.mul(lx, qx));
                 float t18 = neg(gd.mul(lz, qx));
-                t4 = gd.fma(t4, qw, lw);
-                t18 = gd.fma(t18, qw, ly);
-                t17 = gd.fma(t17, qw, lx);
-                t4 = gd.fma(t4, neg(qy), ly);
-                t18 = gd.fma(t18, qy, lw);
-                t17 = gd.fma(t17, qy, lz);
-                t18 = gd.fma(t18, qz, lx);
-                t4 = gd.fma(t4, neg(qz), lz);
-                t17 = gd.fma(t17, neg(qz), ly);
+                t4 = fmz(gd, t4, qw, lw);
+                t18 = fmz(gd, t18, qw, ly);
+                t17 = fmz(gd, t17, qw, lx);
+                t4 = fmz(gd, t4, neg(qy), ly);
+                t18 = fmz(gd, t18, qy, lw);
+                t17 = fmz(gd, t17, qy, lz);
+                t18 = fmz(gd, t18, qz, lx);
+                t4 = fmz(gd, t4, neg(qz), lz);
+                t17 = fmz(gd, t17, neg(qz), ly);
                 float t3 = gd.mul(qx, ly);
-                const float t2 = gd.fma(t3, qw, lz);
-                const float t1 = gd.fma(t2, neg(qy), lx);
-                const float t0 = gd.fma(t1, qz, lw);
+                const float t2 = fmz(gd, t3, qw, lz);
+                const float t1 = fmz(gd, t2, neg(qy), lx);
+                const float t0 = fmz(gd, t1, qz, lw);
                 if (!gd.ok) return 2;
                 uint8_t nb[28];
                 put4(nb, t17), put4(nb + 4, t18), put4(nb + 8, t0), put4(nb + 12, t4);
@@ -234,9 +235,9 @@ int pose_world(const uint8_t* mem, uint64_t pose, uint32_t index, PoseWorldOut& 
     float x = gd.in(fl4(ab)), y = gd.in(fl4(ab + 4)), z = gd.in(fl4(ab + 8)), w = gd.in(fl4(ab + 12));
     if (!gd.ok) return 2;
     float n4 = gd.mul(x, x);
-    n4 = gd.fma(n4, w, w);
-    n4 = gd.fma(n4, y, y);
-    n4 = gd.fma(n4, z, z);
+    n4 = fmz(gd, n4, w, w);
+    n4 = fmz(gd, n4, y, y);
+    n4 = fmz(gd, n4, z, z);
     n4 = gd.sqrt(n4);
     if (!gd.ok) return 2;
     if (n4 > f32(0x29cccccdu)) {
