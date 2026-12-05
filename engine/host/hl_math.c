@@ -5084,7 +5084,9 @@ int hl_dac0_gate(Ctx *c);   /* (hl_dac0.c: NATIVE batch 2, group g1b: the integr
 int hl_dac0_on(void);
 HL_GATE(8003dac0, "71fc7e13c22860ec") { return hl_dac0_gate(c) || cl_timer(9, c); }
 HL_GATE(80168320, "490bee0648016b49") { return cl_timer(10, c); }
-HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
+int hl_b2g3c_gate(Ctx *c);   /* (hl_b2g3c.c: group g3c's native collider frame setup and its replay check) */
+int hl_b2g3c_on(void);
+HL_GATE(80162aa0, "1da772215b3ca0c3") { return hl_b2g3c_gate(c) || cl_timer(11, c); }
 HL_GATE(81db9a40, "49dd9a819cf8cc8a") { return cl_timer(12, c); }
 /* ---- skin: 0x81cdff40, the skinning step's matrix kernel (physics-loops.md 39) ----
    x0 the post matrix (64 bytes), x1 the palette (64-byte matrices), x2 the 16-bit palette indices, x3 the matrices to skin
@@ -5313,7 +5315,8 @@ static void gates_extra(void) {
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = time_on;
     hl_gate_on_8003dac0 = time_on || hl_dac0_on();
     hl_gate_on_8003d320 = time_on || hl_cloth_integrate_on() || hl_integrate_on();
-    hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
+    hl_gate_on_80168320 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
+    hl_gate_on_80162aa0 = time_on || hl_b2g3c_on();
     hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;
     hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;
     hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;

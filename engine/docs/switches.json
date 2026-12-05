@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1785,
+ "count": 1787,
  "switches": [
   {
    "name": "A64_",
@@ -1308,6 +1308,48 @@
    "source": "undocumented",
    "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3C_COLLIDER",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g3c.c",
+     "line": 87
+    }
+   ],
+   "default": "unset",
+   "values": "a path (text)",
+   "explanation": "The call is declined, before a byte is written, for a set flag or a record flag that selects a path with a virtual call or a callee of the translation (0x8002b0a0, 0x803c76b0, 0x8016ae60, 0x839f93e0, the sin / cos helper), a blend weight other than 1.0, an owner class with other accessors than the default, a value outside the exact float rules, and the guest's own failure exits (the translation then runs, logs and returns 0). HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3C_COLLIDER=0|1 the unit off / on (default OFF until the replay check has passed) (the replay check itself needs no switch of the unit: HL_REPLAY=80162aa0) HL_B2G3C_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds): HL_REPLAY=80162aa0; the native's stores go through hl_replay_store(); inner gates answer 0 meanwhile.",
+   "comment": "The call is declined, before a byte is written, for a set flag or a record flag that selects a path with a virtual call or a callee of the translation (0x8002b0a0, 0x803c76b0, 0x8016ae60, 0x839f93e0, the sin / cos helper), a blend weight other than 1.0, an owner class with other accessors than the default, a value outside the exact float rules, and the guest's own failure exits (the translation then runs, logs and returns 0). HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3C_COLLIDER=0|1 the unit off / on (default OFF until the replay check has passed) (the replay check itself needs no switch of the unit: HL_REPLAY=80162aa0) HL_B2G3C_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds): HL_REPLAY=80162aa0; the native's stores go through hl_replay_store(); inner gates answer 0 meanwhile.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3c.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3C_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2g3c.c",
+     "line": 87
+    }
+   ],
+   "default": "unset",
+   "values": "a path (text)",
+   "explanation": "The call is declined, before a byte is written, for a set flag or a record flag that selects a path with a virtual call or a callee of the translation (0x8002b0a0, 0x803c76b0, 0x8016ae60, 0x839f93e0, the sin / cos helper), a blend weight other than 1.0, an owner class with other accessors than the default, a value outside the exact float rules, and the guest's own failure exits (the translation then runs, logs and returns 0). HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3C_COLLIDER=0|1 the unit off / on (default OFF until the replay check has passed) (the replay check itself needs no switch of the unit: HL_REPLAY=80162aa0) HL_B2G3C_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds): HL_REPLAY=80162aa0; the native's stores go through hl_replay_store(); inner gates answer 0 meanwhile.",
+   "comment": "The call is declined, before a byte is written, for a set flag or a record flag that selects a path with a virtual call or a callee of the translation (0x8002b0a0, 0x803c76b0, 0x8016ae60, 0x839f93e0, the sin / cos helper), a blend weight other than 1.0, an owner class with other accessors than the default, a value outside the exact float rules, and the guest's own failure exits (the translation then runs, logs and returns 0). HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3C_COLLIDER=0|1 the unit off / on (default OFF until the replay check has passed) (the replay check itself needs no switch of the unit: HL_REPLAY=80162aa0) HL_B2G3C_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds): HL_REPLAY=80162aa0; the native's stores go through hl_replay_store(); inner gates answer 0 meanwhile.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3c.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
   {
@@ -3127,6 +3169,10 @@
     {
      "path": "host/hl_b1c.c",
      "line": 81
+    },
+    {
+     "path": "host/hl_b2g3c.c",
+     "line": 87
     },
     {
      "path": "host/hl_integrate.c",
