@@ -5303,7 +5303,9 @@ HL_GATE(85751760, "336f164ea0805865") {
 }
 HL_GATE(81c1a240, "dab1235b0bb71989") { return cl_timer(16, c); }
 HL_GATE(81b574bc, "67ce9007e33f5a2e") { return cl_timer(17, c); }
-HL_GATE(81cdefa0, "9d6b409a64d3ea63") { return cl_timer(18, c); }
+int hl_b2g4b_skin_pair_gate(Ctx *c);   /* (hl_b2g4b.c: NATIVE batch 2, group g4b) */
+int hl_b2g4b_on(void);
+HL_GATE(81cdefa0, "9d6b409a64d3ea63") { return hl_b2g4b_skin_pair_gate(c) || cl_timer(18, c); }
 HL_GATE(81b56000, "dfcd61aa21a2630d") { return cl_timer(19, c); }
 HL_GATE(80ab8e00, "69a6f264021f0e4c") { return cl_timer(20, c); }
 /* (the probe's and the collide unit's gates: 0x81b5a3c0 also for HL_MATH_PROBE_CLOTH, 0x81b8c000 for the probe, the
@@ -5323,6 +5325,7 @@ static void gates_extra(void) {
     hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;
     hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;
     hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
+    hl_gate_on_81cdefa0 = time_on || hl_b2g4b_on();
     hl_gate_on_81785c60 = hl_gate_on_817893a0 = hl_gate_on_81784840 = hl_gate_on_81784a80 = time_on;
     hl_gate_on_81784260 = hl_gate_on_81784460 = hl_gate_on_81784620 = hl_gate_on_8178413c = hl_gate_on_81775920 = time_on;
 }
