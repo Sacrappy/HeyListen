@@ -2455,6 +2455,11 @@ void translate_into(Program& p, const NvnState& s, const Code* vsc, const Code* 
                     Shader::Optimization::GuardFragmentOutputs(fs->program, float_targets);
                 }
                 const std::vector<uint32_t> fspirv = Shader::Backend::SPIRV::EmitSPIRV(profile(VK_SHADER_STAGE_FRAGMENT_BIT), frt, fs->program, bindings);
+                if (const char* dir = getenv("RX_VK_DUMP_SPV"); dir) {   // (a graphics program's stages, with the compute ones above: RX_VK_DUMP_SPV=<folder>; v = vertex, f = fragment)
+                    char path[512];
+                    snprintf(path, sizeof path, "%s/%016llx.f.spv", dir, (unsigned long long)p.key);
+                    if (FILE* f2 = fopen(path, "wb")) fwrite(fspirv.data(), 4, fspirv.size(), f2), fclose(f2);
+                }
                 dump_ir(p, "fragment", fs->program);
                 Stage f;
                 f.nvn_stage = 1;
