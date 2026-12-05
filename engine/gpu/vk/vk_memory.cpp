@@ -2502,6 +2502,11 @@ std::atomic<int64_t> st_late_def_full{0}, st_late_reads{0}, st_late_syncs{0};   
 // replay's hot path).
 std::atomic<int64_t> st_read_late{0};
 
+// (RX_VK_UB_STAT=1) memory_read_as_submitted: calls, those answered by the kept page, the ones that took pools_mu and the wall they waited for it
+std::atomic<int64_t> st_mras_calls{0}, st_mras_known{0}, st_mras_locked{0}, st_mras_wait_ns{0}, st_mras_held_ns{0};
+void memory_read_stat(int64_t out[5]) {
+    out[0] = st_mras_calls, out[1] = st_mras_known, out[2] = st_mras_locked, out[3] = st_mras_wait_ns, out[4] = st_mras_held_ns;
+}
 bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
     if (cap_only_gpu()) cap_excl_note(gpu, n, "a replay read as submitted");
     // (once a capture exists, every uniform word took pools_mu to ask whether its page was in one. A page in none keeps that
@@ -2512,12 +2517,24 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
     if (!guest) return true;
     const uint64_t page0 = guest >> kPageShift, page1 = (guest + n - 1) >> kPageShift;
     const uint64_t view = cap_view_gen.load(std::memory_order_acquire);
-    if (page0 == page1 && submitted_known(page0, page_gen(page0), view)) return true;
+    static const bool stat = getenv("RX_VK_UB_STAT") != nullptr;
+    if (stat) st_mras_calls++;
+    if (page0 == page1 && submitted_known(page0, page_gen(page0), view)) {
+        if (stat) st_mras_known++;
+        return true;
+    }
     if (memory_late_fix_pending()) replay_sub_complete_if_pending();   // (stream SUB1: a late slot's wait below may be for a submission whose end is not sent yet: sent first, outside pools_mu)
     static std::atomic<int64_t> reads{0}, pages_from{0};
     int64_t from = 0;
+    const auto mras_t0 = stat ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     {
         std::lock_guard lk(pools_mu);
+        const auto mras_t1 = stat ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+        if (stat) {
+            st_mras_locked++;
+            st_mras_wait_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(mras_t1 - mras_t0).count();
+        }
+        struct Held { bool on; std::chrono::steady_clock::time_point t; ~Held() { if (on) st_mras_held_ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t).count(); } } held{stat, mras_t1};
         bool late_read = false;
         auto overlay = [&](const uint64_t guest, uint8_t* const dst, const uint64_t n) {   // (the capture's pages over [guest, guest + n) of guest memory, into dst)
         bool stale = false;

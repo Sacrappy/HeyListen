@@ -2178,13 +2178,22 @@ struct UbWord {
     uint32_t page = 0, v = 0;
     bool on = false;
 };
-thread_local UbWord ub_words[128];
+thread_local UbWord ub_words[512];
+// (RX_VK_UB_BLOCK: =1 a word-cache miss reads its 64-byte block once (one take of pools_mu, not one a word) and keeps the block's 16 words; =check
+// does the same and compares every cache hit with a fresh read of the word, counting the differences. Unset or =0: a word a read, as before)
+int ub_block_mode() {
+    static const int m = [] {
+        const char* e = getenv("RX_VK_UB_BLOCK");
+        return !e || !*e || *e == '0' ? 0 : !strcmp(e, "check") ? 2 : 1;
+    }();
+    return m;
+}
 uint32_t ub_word_index(uint64_t addr) {
     // Words 512 bytes or a page apart share the low seven word bits. Add higher bits to separate those strides
     // while keeping runs of up to 64 words collision-free. Hits still compare the full address in ub_word_hit.
     static const bool linear = getenv("RX_VK_UB_WORD_HASH") && atoi(getenv("RX_VK_UB_WORD_HASH")) == 0;
     const uint64_t word = addr >> 2;
-    return (uint32_t)((linear ? word : word + (word >> 7) + (word >> 14)) & 127);
+    return (uint32_t)((linear ? word : word + (word >> 7) + (word >> 14)) & (ub_block_mode() ? 511 : 127));
 }
 bool ub_word_hit(uint64_t addr, size_t lim, uint32_t* out) {
     UbWord& w = ub_words[ub_word_index(addr)];
@@ -2275,21 +2284,96 @@ void ub_overlay_onto(uint64_t addr, uint64_t n, uint8_t* p) {
 /// Guest memory as the stream's place sees it: as it was at the submission (the capture), with the uniform updates
 /// the stream made before this place (a worker: before its segment) over it. For what the replay reads on the CPU for
 /// the GPU's sake (handles in uniform and storage buffers): the game's memory now may be its next frames'.
+// (RX_VK_UB_STAT=1) ub_read by thread: calls, answers from the word cache, ones the kept gap answered, the list walks (ub_try_gap, the final
+// loop) and the updates they went over, and the list's size before the thread's place (lim - ub_base)
+struct UbReadStat { int64_t calls = 0, word = 0, gap = 0, try_n = 0, try_len = 0, loop_n = 0, loop_len = 0, size_sum = 0, ns = 0; };
+static thread_local UbReadStat ub_rs;
+static bool ub_stat_on() {
+    static const bool on = getenv("RX_VK_UB_STAT") != nullptr;
+    return on;
+}
+static void ub_stat_log() {
+    wchar_t* wd = nullptr;
+    char nm[64] = "?";
+    if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &wd)) && wd) {
+        WideCharToMultiByte(CP_UTF8, 0, wd, -1, nm, sizeof nm - 1, nullptr, nullptr);
+        LocalFree(wd);
+    }
+    const UbReadStat& r = ub_rs;
+    logf("vk: ub_read (thread %lu '%s'): %lld calls, list before its place %.1f updates on average (ub_base..limit), word cache %lld, gap kept %lld, "
+         "list walks %lld (%.1f updates each, the gap search) + %lld (%.1f each, the copy loop), %.3f us a call",
+         (unsigned long)GetCurrentThreadId(), nm, (long long)r.calls, r.size_sum / (double)r.calls, (long long)r.word, (long long)r.gap, (long long)r.try_n,
+         r.try_n ? r.try_len / (double)r.try_n : 0.0, (long long)r.loop_n, r.loop_n ? r.loop_len / (double)r.loop_n : 0.0, r.ns / 1e3 / (double)r.calls);
+}
+bool ub_read_impl(uint64_t addr, void* dst, uint64_t n);
 bool ub_read(uint64_t addr, void* dst, uint64_t n) {
+    if (!ub_stat_on()) return ub_read_impl(addr, dst, n);
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = ub_read_impl(addr, dst, n);
+    UbReadStat& r = ub_rs;
+    r.ns += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+    r.calls++;
+    r.size_sum += (int64_t)(ub_limit ? std::min(ub_limit, ub_end()) : 0) - (int64_t)ub_base;
+    if (r.calls % 400000 == 0) {
+        ub_stat_log();
+        int64_t m[5];
+        memory_read_stat(m);
+        logf("vk: memory_read_as_submitted: %lld calls to the capture check, %lld answered by the kept page, %lld took pools_mu (waited %.3f us each, held %.3f us each)",
+             (long long)m[0], (long long)m[1], (long long)m[2], m[2] ? m[3] / 1e3 / (double)m[2] : 0.0, m[2] ? m[4] / 1e3 / (double)m[2] : 0.0);
+    }
+    return ok;
+}
+bool ub_read_impl(uint64_t addr, void* dst, uint64_t n) {
     UbReadGuard ug;   // (TICK-056: the list may grow meanwhile, RX_VK_SEG_EARLY)
     const size_t lim = ub_limit ? std::min(ub_limit, ub_end()) : 0;
     if (n == 4) {
         uint32_t v = 0;
         if (ub_word_hit(addr, lim, &v)) {
+            ub_rs.word++;
+            if (ub_block_mode() == 2) {   // (check: the word as a single read gives it now)
+                uint32_t ref = 0;
+                static std::atomic<int64_t> checked{0}, wrong{0};
+                if (memory_read_as_submitted(addr, &ref, 4)) {
+                    for (size_t i = ub_base; i < lim; i++) {
+                        const UbUpdate& u = ub_at(i);
+                        const uint64_t lo = std::max(addr, u.dst), hi = std::min(addr + 4, u.dst + u.bytes.size());
+                        if (lo < hi) std::memcpy((uint8_t*)&ref + (lo - addr), u.bytes.data() + (lo - u.dst), hi - lo);
+                    }
+                    const int64_t c = ++checked;
+                    if (ref != v) {
+                        const int64_t w = ++wrong;
+                        if (w <= 12) logf("vk: UB_BLOCK check: word %#llx cached %#x, read now %#x (%lld checked, %lld wrong)", (unsigned long long)addr, v, ref, (long long)c, (long long)w);
+                    }
+                    if (c % 2000000 == 0) logf("vk: UB_BLOCK check: %lld word-cache hits compared with a fresh read, %lld differ", (long long)c, (long long)wrong.load());
+                }
+            }
             std::memcpy(dst, &v, 4);
             return true;
         }
     }
     const uint32_t page = n == 4 ? memory_page_stamp(addr) : 0;
+    if (n == 4 && ub_block_mode()) {   // (the block of 64 bytes around the word, inside its page and its 512-byte granule: one read, and its words kept)
+        const uint64_t blo = addr & ~63ull;
+        uint8_t blk[64];
+        static std::atomic<int64_t> filled{0}, refused{0};
+        if (memory_read_as_submitted(blo, blk, 64) && (ub_gap_holds(blo, 64, ub_base, lim) || ub_try_gap(ub_base, lim, blo, 64)) &&
+            page == memory_page_stamp(addr)) {
+            for (int k = 0; k < 16; k++) {
+                UbWord& w = ub_words[ub_word_index(blo + 4 * k)];
+                w = {};
+                w.on = true, w.addr = blo + 4 * k, w.rec = rec_value_now, w.page = page;
+                std::memcpy(&w.v, blk + 4 * k, 4);
+            }
+            std::memcpy(dst, blk + (addr - blo), 4);
+            if (++filled % 2000000 == 0) logf("vk: UB_BLOCK: %lld blocks kept, %lld left to the word read", (long long)filled.load(), (long long)refused.load());
+            return true;
+        }
+        refused++;
+    }
     if (!memory_read_as_submitted(addr, dst, n)) return false;
     // (most words are not inside an inline update: the scan that finds that is kept for the gap, and the next words
     // in the gap do not walk the list. A word kept from that gap is the capture's own bytes)
-    if (ub_gap_holds(addr, n, ub_base, lim) || ub_try_gap(ub_base, lim, addr, n)) {
+    if (ub_gap_holds(addr, n, ub_base, lim) ? (ub_rs.gap++, true) : (ub_rs.try_n++, ub_rs.try_len += (int64_t)lim - (int64_t)ub_base, ub_try_gap(ub_base, lim, addr, n))) {
         if (n == 4 && page == memory_page_stamp(addr)) {
             UbWord& w = ub_words[ub_word_index(addr)];
             uint32_t v = 0;
@@ -2299,6 +2383,7 @@ bool ub_read(uint64_t addr, void* dst, uint64_t n) {
         }
         return true;
     }
+    ub_rs.loop_n++, ub_rs.loop_len += (int64_t)lim - (int64_t)ub_base;
     for (size_t i = ub_base; i < lim; i++) {
         const UbUpdate& u = ub_at(i);
         const uint64_t lo = std::max(addr, u.dst), hi = std::min(addr + n, u.dst + u.bytes.size());
@@ -6033,7 +6118,9 @@ void finish_recording_deferred(uint64_t value) {
 void burst_end() {
     if (!burst_open) return;
     burst_open = false;
+    tl_ev("burst-end+");
     ReplayLock lk(false);   // (stream SUB1: a pending group is handed off with the burst's last recording, or completed first)
+    tl_ev("burst-end-locked");
     if (!rec_cur) {
         sub_complete_now();
         return;
@@ -6049,13 +6136,18 @@ void burst_end() {
 /// The recording being made: ended and submitted, the timeline signalled as far as no older submission is unfinished
 void finish_recording(uint64_t value) {
     (void)value;
+    tl_ev("fin+", value);
     small_pend_flush();   // (stream SMALL1: the small command buffers left pending, recorded whole before the recording ends)
     Recording& r = *rec_cur;
     rec_cur = nullptr;
+    tl_ev("fin-small", value);
     end_pass(r.cmd);
+    tl_ev("fin-pass", value);
     flush_ub_updates(r.cmd);
+    tl_ev("fin-ub", value);
     rec_shared_note(kRsEndSubmission);
     memory_end_submission(r.cmd);
+    tl_ev("fin-mem", value);
     full_barrier(r.cmd, "barrier (recording end)");
     const uint64_t at = timeline_order::signal_at(done_max, oldest_unfinished(), ot_held_present.load(std::memory_order_acquire));
     const bool signal = timeline_order::signal_moves(at, std::max(signaled, tl_signal_sent.load(std::memory_order_acquire))) && !test_cap_suppress();   // (DECOUPLE3: below a present the order thread holds; HANG2: and the CPU catch-up)
@@ -6162,6 +6254,7 @@ bool run_submit(const uint64_t* handles, int n, uint64_t value, uint64_t queue, 
     }
     VkCommandBuffer cmd = rec_cur->cmd;
     const uint8_t* stop = nullptr;
+    tl_ev("run-begun", value);
     if (small_log_on() && cb == 0) small_subs++, small_cbs_all += n;
     for (; cb < n; cb++, p = nullptr) {
         if (!handles[cb]) continue;
@@ -6183,6 +6276,7 @@ bool run_submit(const uint64_t* handles, int n, uint64_t value, uint64_t queue, 
         }
         if (stop) break;
     }
+    tl_ev("run-looped", value);
     if (!burst_open) small_pend_flush();   // (stream SMALL1: in a burst they go on to the next piece; else recorded whole before the recording's end)
     if (small_log_on()) small_seq_note(-1, false);   // (the submission's end)
     // (stream SUB1, RX_VK_SUB_OVERLAP) the join that ends the loop is left to the next submission's first need of the queue (or any thread's wait) when the
@@ -6194,6 +6288,8 @@ bool run_submit(const uint64_t* handles, int n, uint64_t value, uint64_t queue, 
         sub_stats.not_ok[why].fetch_add(1, std::memory_order_relaxed);
     }
     if (!pend_ok) defer_join_now(kJoinLoopEnd);
+    tl_ev("run-joined", value);
+    if (!pend_ok) {}
     else if (burst_open) {   // (the group stays pending past this piece: whatever takes replay_mu or submits completes it first)
         sub_pend = true, sub_pend_value = value, sub_pend_flag.store(true, std::memory_order_release);
         sub_pend_value_a.store(value, std::memory_order_release);

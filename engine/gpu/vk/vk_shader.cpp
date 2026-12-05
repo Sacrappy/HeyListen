@@ -2972,7 +2972,12 @@ thread_local ProgFast prog_fast[2];
 // (RX_VK_PICK_TIME=1) program_for's time by the way it answered: 0 the last two picks, 1 a pick without answers, 2 the same handles, 3 other
 // handles validated before, 4 other handles validated now, 5 the full pick, 6 other; and of it the key (pick_inputs) and the handles read
 static thread_local int pick_path = 6;
-static thread_local int64_t pick_ns[10], pick_n[10];
+static thread_local int64_t pick_ns[10], pick_n[10], pick_cyc[10];   // (cyc: this thread's own CPU cycles, not counting the time it was not running)
+static int64_t pick_cycles() {
+    ULONG64 c = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &c);
+    return (int64_t)c;
+}
 static bool pick_time_on() {
     static const bool on = getenv("RX_VK_PICK_TIME") != nullptr;
     return on;
@@ -2984,23 +2989,32 @@ static const Program* program_for_impl(const NvnState& s, ProgramKind kind, cons
 const Program* program_for(const NvnState& s, ProgramKind kind, const uint8_t color_types[8]) {
     if (!pick_time_on()) return program_for_impl(s, kind, color_types);
     pick_path = 6;
-    const int64_t t0 = pick_now();
+    const int64_t t0 = pick_now(), c0 = pick_cycles();
     const Program* p = program_for_impl(s, kind, color_types);
     const int64_t dt = pick_now() - t0;
+    pick_cyc[pick_path] += pick_cycles() - c0;
     pick_ns[pick_path] += dt, pick_n[pick_path]++;
     static thread_local int64_t calls;
-    if (++calls % 400000 == 0) {
+    if (++calls % 100000 == 0) {
         static const char* const names[7] = {"last two picks", "no answers", "same handles", "other handles, known", "other handles, validated",
                                               "full pick", "other"};
         std::string out;
         char b[160];
         for (int i = 0; i < 7; i++) {
-            snprintf(b, sizeof b, "%s %lld (%.2f us); ", names[i], (long long)pick_n[i], pick_n[i] ? pick_ns[i] / 1e3 / (double)pick_n[i] : 0.0);
+            snprintf(b, sizeof b, "%s %lld (%.2f us, %.0f cycles); ", names[i], (long long)pick_n[i], pick_n[i] ? pick_ns[i] / 1e3 / (double)pick_n[i] : 0.0,
+                     pick_n[i] ? (double)pick_cyc[i] / (double)pick_n[i] : 0.0);
             out += b;
         }
         snprintf(b, sizeof b, "of them the key %.2f us, the handles read %.2f us (a call)", pick_n[8] ? pick_ns[8] / 1e3 / (double)pick_n[8] : 0.0,
                  pick_n[9] ? pick_ns[9] / 1e3 / (double)pick_n[9] : 0.0);
-        logf("vk: program_for by answer (this thread, %lld calls): %s%s", (long long)calls, out.c_str(), b);
+        wchar_t* wd = nullptr;
+        char nm[64] = "?";
+        if (SUCCEEDED(GetThreadDescription(GetCurrentThread(), &wd)) && wd) {
+            WideCharToMultiByte(CP_UTF8, 0, wd, -1, nm, sizeof nm - 1, nullptr, nullptr);
+            LocalFree(wd);
+        }
+        logf("vk: program_for by answer (thread %lu '%s' on cpu %lu, %lld calls): %s%s", (unsigned long)GetCurrentThreadId(), nm,
+             (unsigned long)GetCurrentProcessorNumber(), (long long)calls, out.c_str(), b);
     }
     return p;
 }
