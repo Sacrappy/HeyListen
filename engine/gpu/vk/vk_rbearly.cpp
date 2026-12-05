@@ -13,6 +13,7 @@
 
 #include "vk_internal.h"
 #include "rb_early.h"
+#include "vk_hostread.h"
 
 namespace mkwvk {
 namespace {
@@ -50,13 +51,7 @@ bool ring_init() {   // (mu held)
     if (vkCreateBuffer(dev.device, &bi, nullptr, &buffer) != VK_SUCCESS) return false;
     VkMemoryRequirements req;
     vkGetBufferMemoryRequirements(dev.device, buffer, &req);
-    const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    uint32_t type = UINT32_MAX;
-    for (int pass = 0; pass < 2 && type == UINT32_MAX; pass++)   // (system memory first: the host reads it every frame)
-        for (uint32_t i = 0; i < dev.memory.memoryTypeCount && type == UINT32_MAX; i++) {
-            const VkMemoryPropertyFlags f = dev.memory.memoryTypes[i].propertyFlags;
-            if ((req.memoryTypeBits >> i & 1) && (f & want) == want && (pass || !(f & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))) type = i;
-        }
+    const uint32_t type = host_read_memory_type(req.memoryTypeBits, "RX_VK_RB_EARLY");   // (vk_hostread.h: host cached first)
     VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = type;
