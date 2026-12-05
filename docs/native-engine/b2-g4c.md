@@ -36,7 +36,7 @@ Writes (all, in the guest's final state): the count word at x3 + 8 when it diffe
 0xf0 .. entry sp) is dead data. Callee-saved: x19-x25, x29, x30 as at entry (x29, x30, sp are set to the guest's frame values for the two timer calls
 and restored); d8-d15 untouched (the guest touches none).
 Result: no register in the guest's sense; x0 is left as the guest leaves it (0 when there is no timer, else what the closing timer call returned);
-no caller reads it (the six sites in 0x81db9a40 overwrite x0 at once; the others were not read one by one: the replay does not compare x0).
+no caller reads it (the six sites in 0x81db9a40 overwrite x0 at once; the 54 others were not read one by one: the replay does not compare x0).
 
 Callees kept translated: the two phive timer calls 0x800430a0 and 0x800431c8 (a64_icall from the guest's frame values: sp = entry sp - 0xf0, x29 =
 entry sp - 0x50, x30 the return address after the guest's own call site, 0x81b56120 / 0x81b56434). The quaternion build is the native `quat`
@@ -71,9 +71,16 @@ directory on PATH). The host file syntax-checks in both modes (with and without 
 replay check is the proof against the guest.
 
 Risks / for the integrator:
-- Run `HL_REPLAY=0x81b56000` in a check build, then once with `HL_REPLAY_CONTROL=1`. If the timer context is live (`+0x3e0` non-null) the begin
-  and end calls write the timer's own records (a clock reading perhaps): the control run would show it as a difference of the method, not of the unit;
-  in that case the unit is checked on a thread without a timer or the records' bytes are the noise to read past.
+- Run `HL_REPLAY=0x81b56000` in a check build, then once with `HL_REPLAY_CONTROL=1`. **Expect noise from the timer record, not from the unit**: the
+  phive timer's begin call 0x800430a0 (read in the ARM) calls a thunk to an SDK clock (0x83c61fd0 -> a PLT slot) and stores the reading at +8 of a
+  16-byte record in the timer's buffer (`[timer + 0x10]`, when that is not null), whatever the profiler byte says; the end call 0x800431c8 does the
+  same (a second reading at its own record). The two runs of a replay read different clocks, so those 8-byte readings differ in the translated run
+  and the native run, and in the control run too. The mismatch line gives the first six bad bytes: if they are all at +8 of a record in the timer's
+  buffer, the unit is clean; if the timer's context `+0x3e0` is null on the replayed thread there is no noise at all. The count at `[timer + 0x6c]` is
+  deterministic. If this noise makes the report unreadable, run the check with the timer context's `+0x3e0` zeroed (a test scene's choice) or ask
+  for the clock to be fixed under a replay (host/hl_replay.c's job, not this unit's).
+- Lane 3 of each element's vector (+0x3c) is multiplied and tested (its flags are real in the guest even though the product is thrown away): if the
+  game leaves junk there (a NaN, or a value that overflows against the scale), the unit declines every such call; the `value` counter shows it.
 - It uses the g4 `quat` kernel (0x801c0d7c) inside its body: that kernel is checked on its own by `HL_REPLAY=0x801c0d7c`; a mismatch here with quat clean
   would be in the pose step's own math. (When 0x81b56000 is replayed, the nested rule keeps every other gate off.)
 - The array is computed whole before the first store: an array of up to 16384 elements needs 0x20 x n bytes of thread-local buffer (grown, kept).

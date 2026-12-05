@@ -199,11 +199,15 @@ int main() {
         std::vector<uint8_t> x = in;
         st(x.data() + 0x3c, f32(0x00000123u));
         CHECK(hl_b2g4c_skin_pose(x.data(), 3, ref8, sc8, tp, 1, g) == 2);
-        // a product that overflows
-        st(x.data() + 0x38, 1e38f);
+        // a product that overflows (a clean array: the subnormal above is gone)
+        x = in;
+        st(x.data() + 0x38, 1e30f);
         float big[2] = {1e30f, 1.0f};
         CHECK(hl_b2g4c_skin_pose(x.data(), 3, ref8, reinterpret_cast<const uint8_t*>(big), tp, 0, g) == 2);
-        // a product that is tiny (below the smallest normal, not a zero of a zero operand)
+        CHECK(hl_b2g4c_skin_pose(x.data(), 3, ref8, sc8, tp, 0, g) == 0);   // (1e30 times an ordinary scale is fine: the huge scale made it overflow)
+        // a product that is tiny (below the smallest normal, not a zero of a zero operand); the other lanes ordinary
+        x = in;
+        CHECK(hl_b2g4c_skin_pose(x.data(), 3, ref8, sc8, tp, 0, g) == 0);
         float tiny[2] = {1e-30f, 1.0f};
         st(x.data() + 0x30, 1e-20f);
         CHECK(hl_b2g4c_skin_pose(x.data(), 3, ref8, reinterpret_cast<const uint8_t*>(tiny), tp, 0, g) == 2);

@@ -159,6 +159,7 @@ static void report(int force) {
                 (long long)skin.d_fpcr, (long long)skin.d_setup, (long long)skin.d_overlap, (long long)skin.d_value);
 }
 
+extern volatile int hl_gate_on_81b56000;
 static int mode = 1;
 __attribute__((constructor)) static void hl_b2g4c_switches(void) {
     const char *m = getenv("HL_MATH");
@@ -167,6 +168,7 @@ __attribute__((constructor)) static void hl_b2g4c_switches(void) {
     skin.on = mode != 0 && chosen && chosen[0] && listed(chosen, "skin");
     const char *o = getenv("HL_B2G4C_SKIN");
     if (o && o[0]) skin.on = atoi(o) != 0 && mode != 0;
+    hl_gate_on_81b56000 = skin.on || hl_replay_wanted(&skin_replay);   /* (hl_math.c's gates_extra() sets it again, from hl_b2g4c_on()) */
 }
 
 static void start(void) {
@@ -178,6 +180,7 @@ static void start(void) {
     }
     skin.translated = hl_translated(SKIN_GUEST);
     if (!hl_supported_build() || !skin.translated) skin.on = 0;
+    hl_gate_on_81b56000 = skin.on || hl_replay_wanted(&skin_replay);
     hos_log("hl b2g4c: skinpose %s%s", skin.on ? "native" : "off", hl_supported_build() ? "" : " (not the build the native engine's addresses are of)");
     atexit(report_at_exit);
     started = 1;
