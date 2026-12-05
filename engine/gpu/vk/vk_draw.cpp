@@ -6015,6 +6015,63 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false, b
     ps.dw_draws = ps.disc_draws = ps.a2c_draws = ps.latez_draws = ps.blend_draws = 0, ps.load_cleared = 0;
     ps.sampled.clear(), ps.sampled_targets = 0, ps.written = 0;
     ps.pending_bits = 0, ps.stores = false, ps.pending_n = 0;
+    {   // (RX_VK_DIAG_NOLOAD=<mask>, a measurement, never for play: the picture is wrong) the full-size passes' attachments not loaded (1: colour and depth
+        // loadOp DONT_CARE), the depth not stored (2), the colour not stored (4): the GPU time that is lost to what a pass reads and writes at its edges
+        static const int nl = getenv("RX_VK_DIAG_NOLOAD") ? atoi(getenv("RX_VK_DIAG_NOLOAD")) : 0;
+        if (nl && at.width >= 2560) {
+            for (int i = 0; i < at.n; i++) {
+                if ((nl & 1) && ca[i].loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) ca[i].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+                if ((nl & 4) && ca[i].storeOp == VK_ATTACHMENT_STORE_OP_STORE) ca[i].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            }
+            if (at.depth) {
+                if ((nl & 1) && da.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) da.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+                if ((nl & 2) && da.storeOp == VK_ATTACHMENT_STORE_OP_STORE) da.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+            }
+        }
+    }
+    {   // (RX_VK_PASS_TRAFFIC=1) the attachments' bytes the passes load and store, by size of the pass, a frame
+        static const bool on = getenv("RX_VK_PASS_TRAFFIC") != nullptr;
+        if (on) {
+            static std::atomic<int64_t> passes[3], load_b[3], store_b[3], n_all{0}, last_frame{0};
+            static std::atomic<int64_t> last_p[3], last_l[3], last_s[3];
+            const auto px_bytes = [](VkFormat f) -> int64_t {
+                switch (f) {
+                case VK_FORMAT_R16G16B16A16_SFLOAT: case VK_FORMAT_R16G16B16A16_UNORM: case VK_FORMAT_R32G32_SFLOAT: return 8;
+                case VK_FORMAT_R32G32B32A32_SFLOAT: return 16;
+                case VK_FORMAT_R8_UNORM: case VK_FORMAT_S8_UINT: return 1;
+                case VK_FORMAT_R16_SFLOAT: case VK_FORMAT_R8G8_UNORM: case VK_FORMAT_D16_UNORM: return 2;
+                case VK_FORMAT_D32_SFLOAT_S8_UINT: return 8;
+                default: return 4;
+                }
+            };
+            const int k = at.width >= 2560 ? 0 : at.width >= 1280 ? 1 : 2;
+            int64_t lb = 0, sb = 0;
+            const int64_t px = (int64_t)at.width * at.height;
+            for (int i = 0; i < at.n; i++) {
+                const int64_t b = px * px_bytes(at.color_format[i]);
+                if (ca[i].loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) lb += b;
+                if (ca[i].storeOp == VK_ATTACHMENT_STORE_OP_STORE) sb += b;
+            }
+            if (at.depth) {
+                const int64_t b = px * px_bytes(at.depth_format);
+                if (da.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) lb += b;
+                if (da.storeOp == VK_ATTACHMENT_STORE_OP_STORE) sb += b;
+            }
+            passes[k]++, load_b[k] += lb, store_b[k] += sb;
+            if (++n_all % 20000 == 0) {
+                const int64_t fr = (int64_t)texture_frame_no(), df = std::max<int64_t>(1, fr - last_frame.load());
+                char line[400];
+                int o = snprintf(line, sizeof line, "vk: pass traffic over %lld frames, a frame:", (long long)df);
+                const char* nm[3] = {"full-size (>=2560 wide)", "half (>=1280)", "smaller"};
+                for (int j = 0; j < 3; j++)
+                    o += snprintf(line + o, sizeof line - o, " %s %.1f passes, load %.1f MB, store %.1f MB;", nm[j], (passes[j] - last_p[j]) / (double)df,
+                                  (load_b[j] - last_l[j]) / (double)df / 1048576, (store_b[j] - last_s[j]) / (double)df / 1048576);
+                logf("%s", line);
+                for (int j = 0; j < 3; j++) last_p[j] = passes[j].load(), last_l[j] = load_b[j].load(), last_s[j] = store_b[j].load();
+                last_frame = fr;
+            }
+        }
+    }
     vkCmdBeginRendering(cmd, &ri);
     ps.open = true;
     st_passes++;
