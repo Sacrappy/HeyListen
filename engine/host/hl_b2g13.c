@@ -137,7 +137,10 @@ __attribute__((constructor)) static void hl_b2g13_switches(void) {
         const char *o = getenv(u->env);
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
     }
-    hl_gate_on_83b873c0 = units[REBUILD].on || hl_replay_wanted(&rebuild_replay);
+    /* (not hl_replay_wanted: the replay unit's own constructor may run after this one. HL_REPLAY set at all raises the flag; the gate itself
+       answers 0 unless the unit is on or replayed, and start() sets the exact value at the first call) */
+    const char *rp = getenv("HL_REPLAY");
+    hl_gate_on_83b873c0 = units[REBUILD].on || (rp && rp[0]);
 }
 
 static void start(void) {
