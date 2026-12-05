@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1772,
+ "count": 1773,
  "switches": [
   {
    "name": "A64_",
@@ -39,6 +39,31 @@
    "default": "unset",
    "values": "text",
    "explanation": "undocumented: third_party/a64-kit/lift/a64_lift.py:1381 reads it as a path: `path = os.environ.get(\"A64_DEVIRT\")`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_DMB_TSO",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/insn.py",
+     "line": 226
+    },
+    {
+     "path": "nx2/insn.py",
+     "line": 231
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/insn.py:226 reads it as a number: `v = os.environ.get(\"A64_DMB_TSO\", \"1\").strip().lower()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",

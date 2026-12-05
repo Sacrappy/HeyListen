@@ -222,6 +222,7 @@ def ldar_stlr(w):
 
 def dmb_tso():
     """A64_DMB_TSO (lift time, on unless 0): DMB with a load or a store option is a compiler barrier only"""
+    # A64_DMB_TSO (lift time, so in the lift key; on unless 0): DMB with a load or store option (ISHLD, ISHST, LD, ST) is a compiler barrier, not a locked fence; 0 keeps recomp_barrier for every DMB
     v = os.environ.get("A64_DMB_TSO", "1").strip().lower()
     if v in ("1", "on", "true", "yes", ""):
         return True
