@@ -12,13 +12,15 @@
 
      HL_MATH=0              nothing native (hl_math.c's switch, read here too)
      HL_B2G3_BOUNDS=0|1     the unit off / on (default OFF until the replay check has passed on the four scenes)
+                            (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0)
      HL_B2G3_LOG=1          counters every 10 s and at exit (also on whenever a unit is on)
-   Replay: the unit's body is native_bounds(); its stores go through b2_store(), which logs them when the store log is on (the replay
-   module turns it on around the native run, as hl_integrate.c does). TO WIRE when native/replay lands: the gate calls
-   hl_replay_run(c, 0x80ba37a0, native_bounds) there (see the gate at the end). */
+   Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds
+   its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the
+   translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way). */
 #include "hl_host.h"
 #include "hl/c/hl_b2g3.h"
 #include "hl_guest.h"
+#include "hl_replay.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,11 +29,6 @@
 
 #define FPCR_FZ (1ull << 24)
 #define FPSR_IXC 0x10ull
-
-#if defined(A64_STORE_LOG)
-extern _Thread_local uint32_t a64_slog_on;
-void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v);
-#endif
 
 enum { U_BOUNDS, B2G3_UNITS };
 enum { W_VIRTUAL = 1, W_VERTEX, W_VALUE, W_SLOW, W_N };
@@ -51,8 +48,11 @@ static B2Unit units[B2G3_UNITS] = {
 extern volatile int hl_gate_on_80ba37a0;
 static volatile LONG started;
 static int mode = 1, log_on;
-static _Thread_local int bypass;   /* the translated function runs on this thread (a nested call): the gate says 0 */
 static A64Fn t_affine;             /* 0x80ba6d80 */
+
+static int native_bounds(Ctx *c);
+static int native_bounds_cb(Ctx *c, void *user) { (void)user; return native_bounds(c); }
+HL_REPLAY_UNIT(bounds_unit, 0x80ba37a0ULL, "bounds", native_bounds_cb, NULL, 0, 0, 0, NULL)   /* (a void function: no result register; before the constructor below, which reads its `wanted`) */
 
 static void b2_report(int force);
 static void b2_report_at_exit(void) { b2_report(1); }
@@ -65,7 +65,7 @@ __attribute__((constructor)) static void hl_b2g3_switches(void) {
         const char *o = getenv(units[i].env);
         units[i].on = mode != 0 && o && atoi(o) == 1;
     }
-    hl_gate_on_80ba37a0 = units[U_BOUNDS].on;
+    hl_gate_on_80ba37a0 = units[U_BOUNDS].on || hl_replay_wanted(&bounds_unit);
 }
 
 static void b2_start(void) {
@@ -82,8 +82,8 @@ static void b2_start(void) {
         u->translated = supported ? hl_translated(u->guest) : 0;
         if (!u->translated || !t_affine) u->on = 0;
     }
-    hl_gate_on_80ba37a0 = units[U_BOUNDS].on;
-    hos_log("hl b2g3: bounds %s%s", units[U_BOUNDS].on ? "native" : "off", supported ? "" : " (not the build the native engine's addresses are of)");
+    hl_gate_on_80ba37a0 = units[U_BOUNDS].on || hl_replay_wanted(&bounds_unit);
+    hos_log("hl b2g3: bounds %s%s", hl_replay_wanted(&bounds_unit) ? "replay check (host/hl_replay.c)" : units[U_BOUNDS].on ? "native" : "off", supported ? "" : " (not the build the native engine's addresses are of)");
     if (log_on || units[U_BOUNDS].on) atexit(b2_report_at_exit);
     started = 1;
 }
@@ -99,23 +99,6 @@ static void b2_report(int force) {
                     u->name, (long long)u->calls, (long long)u->answered, (long long)u->declined_fpcr, (long long)u->declined[W_VIRTUAL],
                     (long long)u->declined[W_VERTEX], (long long)u->declined[W_VALUE], (long long)u->declined[W_SLOW]);
     }
-}
-
-/* a store of the native into the guest: logged for the replay when the store log is on, then written and marked */
-static void b2_store(uint64_t a, const void *p, uint32_t n) {
-#if defined(A64_STORE_LOG)
-    if (a64_slog_on) {
-        const uint8_t *s = (const uint8_t *)p;
-        for (uint32_t o = 0; o < n; o += 8) {
-            const uint32_t k = n - o < 8 ? n - o : 8;
-            uint64_t v = 0;
-            memcpy(&v, s + o, k);
-            a64_slog_rec(a + o, k, v);
-        }
-    }
-#endif
-    memcpy(GP(a), p, n);
-    HOS_WRITTEN(GP(a), n);
 }
 
 /* ---- bounds: 0x80ba37a0 (x0 the model, x1 the six-float output, w2 the flags) ---- */
@@ -136,9 +119,7 @@ static int mb_slow(void *u, uint64_t box, uint64_t mat, float out8[8]) {
     c->x[1] = box;
     c->x[2] = mat;
     c->x[31] = scratch - 0x100;
-    bypass = 1;
     t_affine(c);
-    bypass = 0;
     const uint64_t fps = c->fpsr;
     *c = keep;
     c->fpsr = fps;
@@ -160,18 +141,17 @@ static int native_bounds(Ctx *c) {
         InterlockedIncrement64(&u->declined[why < W_N ? why : W_VALUE]);
         return 0;
     }
-    b2_store(c->x[1], out, 24);
+    hl_replay_store(c->x[1], out, 24);
     c->fpsr |= FPSR_IXC;   /* (sticky; the translation sets it on any inexact operation) */
     return 1;
 }
 
 HL_GATE(80ba37a0, "00000000b2e30001") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
-    if (bypass) return 0;
     if (started != 1) b2_start();
     B2Unit *u = &units[U_BOUNDS];
+    if (hl_replay_wanted(&bounds_unit) && hl_replay_gate(&bounds_unit, c)) return 1;   /* the check (HL_REPLAY names it): c holds the translation's results */
     if (!u->on) return 0;
     InterlockedIncrement64(&u->calls);
-    /* TO WIRE: with native/replay, `if (hl_replay_wants(0x80ba37a0)) return hl_replay_run(c, 0x80ba37a0, native_bounds);` here */
     const int done = native_bounds(c);
     if (done) InterlockedIncrement64(&u->answered);
     if (log_on) b2_report(0);
