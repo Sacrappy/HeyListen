@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1785 switches: 56 players may be told to use, 434 diagnostic, 1295 developer-only; 1543 have a real explanation and 242 are marked `undocumented`.
+1787 switches: 56 players may be told to use, 435 diagnostic, 1296 developer-only; 1545 have a real explanation and 242 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 254 | 10 | 0 | 244 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 216 | 1 | 59 | 156 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 218 | 1 | 60 | 157 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 326 | 0 | 326 | 0 |
@@ -9799,7 +9799,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-216 switches of the native engine (`HL_*`).
+218 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10118,6 +10118,16 @@ The back end (gpu/vk, through the renderer interface's trace_gpu) records its wr
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_trace.c:457`.
 
 ### Native engine diagnostics
+
+#### `HL_B2G3D_LOG` - diagnostic
+
+It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3d.c:64`.
 
 #### `HL_CLOTH_DUMP` - diagnostic
 
@@ -10590,6 +10600,16 @@ HL_UBO_MEMO_CHECK=1 (implies the switch): every hit is also worked out and compa
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_bank.cpp:389`.
 
 ### Native engine
+
+#### `HL_B2G3D_BVHQ` - developer
+
+It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3d.c:64`.
 
 #### `HL_CLOTH_EVERY` - developer
 
@@ -11103,13 +11123,13 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 #### `HL_MATH` - developer
 
-Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise ("declined") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; "all" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).
+It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.
 
 **Values:** text (`0`, `1` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 3 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 4 more places.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 

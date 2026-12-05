@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1785,
+ "count": 1787,
  "switches": [
   {
    "name": "A64_",
@@ -1308,6 +1308,48 @@
    "source": "undocumented",
    "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3D_BVHQ",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g3d.c",
+     "line": 64
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "comment": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3d.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3D_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2g3d.c",
+     "line": 64
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "comment": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3d.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
   {
@@ -3129,6 +3171,10 @@
      "line": 81
     },
     {
+     "path": "host/hl_b2g3d.c",
+     "line": 64
+    },
+    {
      "path": "host/hl_integrate.c",
      "line": 297
     },
@@ -3143,10 +3189,10 @@
    ],
    "default": "unset",
    "values": "text (`0`, `1` named)",
-   "explanation": "Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise (\"declined\") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).",
-   "comment": "Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise (\"declined\") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).",
+   "explanation": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "comment": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
    "documented_in": null,
-   "source": "comment at host/hl_b1c.c",
+   "source": "comment at host/hl_b2g3d.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
