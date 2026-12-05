@@ -68,7 +68,7 @@ static void gstore(uint64_t a, const void *p, uint32_t n) { hl_replay_store(a, p
 /* ---- pose: 0x8031ef80(x0 pose, w1 bone index) -> x0 world transform address ----
    A leaf: it touches x8-x16 and v0-v7, v16-v18 (scratch) and nothing callee-saved; it stores into the world array (28-byte slots) and the
    flag bytes of the pose. All stores are decided before the first one (the kernel holds them back). */
-static int native_pose(Ctx *c, void *user) {
+__attribute__((unused)) static int native_pose(Ctx *c, void *user) {
     (void)user;
     B2Unit *u = &units[POSE];
     if (started != 1) start();
@@ -121,7 +121,7 @@ static int native_angle(Ctx *c, void *user) {
 
 /* the replay checks (host/hl_replay.c, docs/native-engine/replay.md): HL_REPLAY=0x8031ef80 / 0x8031c540 in a check build; the result
    register of pose is x0, of angle v0 */
-HL_REPLAY_UNIT(pose_replay, 0x8031ef80ULL, "pose", native_pose, NULL, HLR_X0, 0, 0, NULL)
+/* (the pose unit 0x8031ef80 is merged out in native/integ1: native/b2-g7's "model" owns that address, one HL_GATE per address) */
 HL_REPLAY_UNIT(angle_replay, 0x8031c540ULL, "angle", native_angle, NULL, 0, HLR_V0, 0, NULL)
 
 static void report(int force) {
@@ -139,7 +139,7 @@ static void report(int force) {
 
 static int mode = 1;
 static const char *chosen;
-extern volatile int hl_gate_on_8031ef80, hl_gate_on_8031c540;
+extern volatile int hl_gate_on_8031c540;
 __attribute__((constructor)) static void hl_b2g18_switches(void) {
     const char *m = getenv("HL_MATH");
     mode = m && m[0] ? atoi(m) : 1;
@@ -151,7 +151,7 @@ __attribute__((constructor)) static void hl_b2g18_switches(void) {
         const char *o = getenv(u->env);
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
     }
-    hl_gate_on_8031ef80 = units[POSE].on || hl_replay_wanted(&pose_replay);
+    units[POSE].on = 0;   /* merged out in native/integ1 (g7 owns 0x8031ef80) */
     hl_gate_on_8031c540 = units[ANGLE].on || hl_replay_wanted(&angle_replay);
 }
 
@@ -172,7 +172,6 @@ static void start(void) {
         B2Unit *u = &units[i];
         u->translated = hl_translated(u->guest);
         if (!supported || !u->translated || (i == ANGLE && !t_acos)) u->on = 0;
-        if (i == POSE) hl_gate_on_8031ef80 = u->on || hl_replay_wanted(&pose_replay);
         if (i == ANGLE) hl_gate_on_8031c540 = u->on || hl_replay_wanted(&angle_replay);
         n += snprintf(line + n, sizeof line - n, " %s %s;", u->name, u->on ? "native" : "off");
     }
@@ -191,13 +190,6 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
     if (done) InterlockedIncrement64(&u->answered);
     report(0);
     return done;
-}
-
-/* 0x8031ef80 has no gate elsewhere: its own (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 8031ef80; until then the lift leaves the
-   function alone). While a replay runs on the thread every gate answers 0 (hl_host.h), so no bypass flag is needed here. */
-HL_GATE(8031ef80, "00000000b2180001") {
-    if (hl_replay_wanted(&pose_replay) && hl_replay_gate(&pose_replay, c)) return 1;
-    return gate(&units[POSE], native_pose, c);
 }
 
 /* 0x8031c540 likewise (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 8031c540) */
