@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1772 switches: 56 players may be told to use, 430 diagnostic, 1286 developer-only; 1530 have a real explanation and 242 are marked `undocumented`.
+1777 switches: 56 players may be told to use, 432 diagnostic, 1289 developer-only; 1535 have a real explanation and 242 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 254 | 10 | 0 | 244 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 203 | 1 | 55 | 147 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 208 | 1 | 57 | 150 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 326 | 0 | 326 | 0 |
@@ -9799,7 +9799,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-203 switches of the native engine (`HL_*`).
+208 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9886,6 +9886,16 @@ HL_STEP_SCAN=<s> (with HL_TRACE=1): which of the game's objects count frames and
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_trace.c:347`.
 
 ### Hooks and tracing
+
+#### `HL_CLOTH_REC` - developer
+
+HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
 
 #### `HL_COOP_TRACE` - diagnostic
 
@@ -10108,6 +10118,26 @@ The back end (gpu/vk, through the renderer interface's trace_gpu) records its wr
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_trace.c:457`.
 
 ### Native engine diagnostics
+
+#### `HL_CLOTH_DUMP` - diagnostic
+
+HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+
+#### `HL_CLOTH_DUMP_N` - diagnostic
+
+HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
 
 #### `HL_COOP_DUMP` - diagnostic
 
@@ -10477,7 +10507,7 @@ HL_STORE_CHECK=1 (needs the check build): the physics driver's body update 0x804
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_storelog.c:250`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_storelog.c:266`.
 
 #### `HL_STORE_CHECK_EVERY` - diagnostic
 
@@ -10487,7 +10517,7 @@ The table is written to the game log every 10 s, cumulative. HL_STORE_CHECK_EVER
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_storelog.c:252`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_storelog.c:268`.
 
 #### `HL_STREAM_CHECK` - diagnostic
 
@@ -10540,6 +10570,26 @@ HL_UBO_MEMO_CHECK=1 (implies the switch): every hit is also worked out and compa
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_bank.cpp:389`.
 
 ### Native engine
+
+#### `HL_CLOTH_EVERY` - developer
+
+HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
+
+#### `HL_CLOTH_TIME` - developer
+
+HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cloth.c:419`.
 
 #### `HL_COOP_BASIS_AT` - developer
 
@@ -17813,7 +17863,7 @@ With it off the bitmap is not built either: no 16 MB table, and map_add sets no 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:558` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/build.py:558` and 2 more places.
 
 #### `RX_TARGET` - developer
 

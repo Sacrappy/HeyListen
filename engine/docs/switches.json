@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1772,
+ "count": 1777,
  "switches": [
   {
    "name": "A64_",
@@ -1308,6 +1308,111 @@
    "source": "undocumented",
    "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "HL_CLOTH_DUMP",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_cloth.c",
+     "line": 419
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "comment": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "documented_in": null,
+   "source": "comment at host/hl_cloth.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CLOTH_DUMP_N",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_cloth.c",
+     "line": 419
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "comment": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "documented_in": null,
+   "source": "comment at host/hl_cloth.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CLOTH_EVERY",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cloth.c",
+     "line": 419
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "comment": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "documented_in": null,
+   "source": "comment at host/hl_cloth.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CLOTH_REC",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cloth.c",
+     "line": 419
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "comment": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "documented_in": null,
+   "source": "comment at host/hl_cloth.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_CLOTH_TIME",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cloth.c",
+     "line": 419
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "comment": "HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.",
+   "documented_in": null,
+   "source": "comment at host/hl_cloth.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
   {
@@ -5286,7 +5391,7 @@
    "files": [
     {
      "path": "host/hl_storelog.c",
-     "line": 250
+     "line": 266
     }
    ],
    "default": "unset",
@@ -5307,7 +5412,7 @@
    "files": [
     {
      "path": "host/hl_storelog.c",
-     "line": 252
+     "line": 268
     }
    ],
    "default": "unset",
@@ -18353,6 +18458,10 @@
     {
      "path": "nx2/hl_gates.py",
      "line": 623
+    },
+    {
+     "path": "nx2/rtgen.py",
+     "line": 140
     }
    ],
    "default": "off (unset)",

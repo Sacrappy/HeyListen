@@ -5063,7 +5063,9 @@ static int cl_timer(int i, Ctx *c) {
 }
 HL_GATE(8016b320, "ae4e1f9631edfc5b") { return cl_timer(0, c); }
 HL_GATE(80166100, "9936120bfbe65718") { return cl_timer(1, c); }
-HL_GATE(8016b620, "8a0c12fdbb0cdc49") { return cl_timer(2, c); }
+int hl_cloth_step_gate(Ctx *c);   /* (hl_cloth.c: SUBSYS2's recorder of the world step) */
+int hl_cloth_on(void);
+HL_GATE(8016b620, "8a0c12fdbb0cdc49") { return hl_cloth_step_gate(c) || cl_timer(2, c); }
 int hl_cloth60_hold(Ctx *c);   /* (hl_high_fps.c: HOS_FPS_CLOTH_60) */
 int hl_cloth60_on(void);
 HL_GATE(81b47080, "8b45135399d3b829") { if (hl_cloth60_hold(c)) return 1; return cl_timer(3, c); }
@@ -5071,7 +5073,9 @@ HL_GATE(81b56de0, "e1b6135bb72f7b0c") { return cl_timer(4, c); }
 HL_GATE(81b58720, "12e66e99c3bb935c") { return cl_timer(5, c); }
 HL_GATE(81b57a80, "7d4cf7b51619ea91") { return cl_timer(6, c); }
 HL_GATE(81c66a60, "94f14ccef66b41fc") { return cl_timer(7, c); }
-HL_GATE(8003d320, "99cd5cd5df050290") { return cl_timer(8, c); }
+int hl_cloth_integrate_gate(Ctx *c);   /* (hl_cloth.c) */
+int hl_cloth_integrate_on(void);
+HL_GATE(8003d320, "99cd5cd5df050290") { return hl_cloth_integrate_gate(c) || cl_timer(8, c); }
 HL_GATE(8003dac0, "71fc7e13c22860ec") { return cl_timer(9, c); }
 HL_GATE(80168320, "490bee0648016b49") { return cl_timer(10, c); }
 HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
@@ -5297,9 +5301,11 @@ HL_GATE(80ab8e00, "69a6f264021f0e4c") { return cl_timer(20, c); }
 static void gates_extra(void) {
     if (probe_cloth || units[COLLIDE1].native_on || units[COLLIDE1].check_on) hl_gate_on_81b5a3c0 = 1;
     hl_gate_on_81b8c000 = probe_cloth || units[COLLIDE].check_on || time_on || units[CAPSULE].native_on || units[CAPSULE].check_on;
-    hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_8016b620 = hl_gate_on_81b56de0 = time_on;
+    hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_81b56de0 = time_on;
+    hl_gate_on_8016b620 = time_on || hl_cloth_on();
     hl_gate_on_81b47080 = time_on || hl_cloth60_on();   /* (HOS_FPS_CLOTH_60 holds the solve job: hl_high_fps.c) */
-    hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003d320 = hl_gate_on_8003dac0 = time_on;
+    hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003dac0 = time_on;
+    hl_gate_on_8003d320 = time_on || hl_cloth_integrate_on();
     hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
     hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;
     hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;

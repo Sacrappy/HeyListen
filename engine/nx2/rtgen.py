@@ -134,6 +134,21 @@ SUBST = {
     ],
 }
 
+# (SUBSYS2) RX_STORE_LOG=1 only: the indirect calls (BLR, and BR that is a tail call) of the lifted code tell the store log's
+# call-out recorder (host/hl_storelog.c a64_slog_call) their target while the thread's flag is set, so that a boundary recorder
+# (host/hl_cloth.c) can list the callees a subsystem reaches through pointers. A normal build's runtime header is untouched.
+if os.environ.get("RX_STORE_LOG", "").strip().lower() in ("1", "on", "true", "yes"):
+    SUBST["a64.h"] += [
+        ("#define A64_ICALL(c, t) A64_SITE_CALL(c, t, a64_icall_site)",
+         "extern _Thread_local uint32_t a64_slog_on;\nvoid a64_slog_call(uint64_t t);\n"
+         "#define A64_ICALL(c, t) do { if (__builtin_expect(a64_slog_on, 0)) a64_slog_call(t); "
+         "A64_SITE_CALL(c, t, a64_icall_site); } while (0)"),
+        ("#define A64_IJUMP(c, t) A64_SITE_CALL(c, t, a64_ijump_site)",
+         "#define A64_IJUMP(c, t) do { if (__builtin_expect(a64_slog_on, 0)) a64_slog_call(t); "
+         "A64_SITE_CALL(c, t, a64_ijump_site); } while (0)"),
+    ]
+
+
 def write(out_dir):
     os.makedirs(out_dir, exist_ok=True)
     for name, subs in SUBST.items():
