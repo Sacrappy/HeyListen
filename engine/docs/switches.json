@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1773,
+ "count": 1776,
  "switches": [
   {
    "name": "A64_",
@@ -64,6 +64,69 @@
    "default": "1",
    "values": "a whole number",
    "explanation": "undocumented: nx2/insn.py:226 reads it as a number: `v = os.environ.get(\"A64_DMB_TSO\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_FENCE_AFTER_LOCKED",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/fences.py",
+     "line": 101
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/fences.py:101 reads it as a number: `return _value(\"A64_FENCE_AFTER_LOCKED\", os.environ.get(\"A64_FENCE_AFTER_LOCKED\", \"1\"))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_FENCE_BEFORE_LOCKED",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/fences.py",
+     "line": 106
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/fences.py:106 reads it as a number: `return _value(\"A64_FENCE_BEFORE_LOCKED\", os.environ.get(\"A64_FENCE_BEFORE_LOCKED\", \"1\"))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_FENCE_IDLE",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/fences.py",
+     "line": 96
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/fences.py:96 reads it as a number: `return _value(\"A64_FENCE_IDLE\", os.environ.get(\"A64_FENCE_IDLE\", \"1\"))`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -4388,12 +4451,12 @@
    "files": [
     {
      "path": "nx2/hl_gates.py",
-     "line": 226
+     "line": 229
     }
    ],
    "default": "",
    "values": "text (`1` named)",
-   "explanation": "undocumented: nx2/hl_gates.py:226 reads it as a text value: `return os.environ.get(\"HL_PROBES\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/hl_gates.py:229 reads it as a text value: `return os.environ.get(\"HL_PROBES\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -18377,7 +18440,7 @@
     },
     {
      "path": "nx2/hl_gates.py",
-     "line": 623
+     "line": 626
     }
    ],
    "default": "off (unset)",

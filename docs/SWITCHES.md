@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1773 switches: 56 players may be told to use, 430 diagnostic, 1287 developer-only; 1530 have a real explanation and 243 are marked `undocumented`.
+1776 switches: 56 players may be told to use, 430 diagnostic, 1290 developer-only; 1530 have a real explanation and 246 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -73,7 +73,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 326 | 0 | 326 | 0 |
-| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 118 | 0 | 0 | 118 |
+| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 121 | 0 | 0 | 121 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
@@ -11513,13 +11513,13 @@ undocumented: gpu/vk/vk_replay.cpp:8290 (in `thread_main()`) reads it as a text 
 
 #### `HL_PROBES` - developer
 
-undocumented: nx2/hl_gates.py:226 reads it as a text value: `return os.environ.get("HL_PROBES", "").strip().lower() in ("1", "on", "true", "yes")`. No comment in the source says what it changes.
+undocumented: nx2/hl_gates.py:229 reads it as a text value: `return os.environ.get("HL_PROBES", "").strip().lower() in ("1", "on", "true", "yes")`. No comment in the source says what it changes.
 
 **Values:** text (`1` named). **Default:** .
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `nx2/hl_gates.py:226`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `nx2/hl_gates.py:229`.
 
 #### `HL_PROG_MEMO` - developer
 
@@ -16727,7 +16727,7 @@ The Khronos validation layer.
 
 ## Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)
 
-118 switches read by the builder or the lifter, in their environment.
+121 switches read by the builder or the lifter, in their environment.
 
 ### Lift (A64_*)
 
@@ -16760,6 +16760,36 @@ undocumented: nx2/insn.py:226 reads it as a number: `v = os.environ.get("A64_DMB
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/insn.py:226` and 1 more place.
+
+#### `A64_FENCE_AFTER_LOCKED` - developer
+
+undocumented: nx2/fences.py:101 reads it as a number: `return _value("A64_FENCE_AFTER_LOCKED", os.environ.get("A64_FENCE_AFTER_LOCKED", "1"))`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 1.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/fences.py:101`.
+
+#### `A64_FENCE_BEFORE_LOCKED` - developer
+
+undocumented: nx2/fences.py:106 reads it as a number: `return _value("A64_FENCE_BEFORE_LOCKED", os.environ.get("A64_FENCE_BEFORE_LOCKED", "1"))`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 1.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/fences.py:106`.
+
+#### `A64_FENCE_IDLE` - developer
+
+undocumented: nx2/fences.py:96 reads it as a number: `return _value("A64_FENCE_IDLE", os.environ.get("A64_FENCE_IDLE", "1"))`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 1.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/fences.py:96`.
 
 #### `A64_FPXKEEP` - developer
 

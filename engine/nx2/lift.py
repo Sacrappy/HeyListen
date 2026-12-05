@@ -254,6 +254,9 @@ def main():
         if "marks_new_own" in L.stats:   # (LIFTMARK1, A64_MARK_STATS=1) the page marks the lifted C pays: stores that mark themselves + group marks
             print("page marks: kit %d + %d groups, now %d + %d groups (%d stores written through an alias root)" % (
                 L.stats["marks_kit_own"], L.stats["marks_kit_group"], L.stats["marks_new_own"], L.stats["marks_new_group"], L.stats.get("rewritten", 0)))
+        import fences
+        if fences.report(L.stats):   # (FENCE1, nx2/fences.py)
+            print(fences.report(L.stats))
         print("interrupt polls: %d loop headers in %d functions" % (poll.stats["polls"], poll.stats["functions"]))
         print("wrote %d code files to %s (%.0fs)" % (len(files), gen, time.time() - t0))
     print("done (%.0fs)" % (time.time() - t0))

@@ -330,3 +330,5 @@ def edit_c(gen, stats, supported, whole=True):
     markalias.pre(files, stats)
     a64_lift.group_marks(files, stats)
     markalias.post(files, stats)
+    import fences   # (FENCE1) last, on the finished text: the full fences the x86 memory model makes redundant become compiler barriers
+    fences.fence_files(files, stats)
