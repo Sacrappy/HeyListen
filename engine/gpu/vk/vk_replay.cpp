@@ -6471,7 +6471,20 @@ void sync_watch() {
         else Sleep(1);
         if (!blocked_n.load()) continue;
         std::unique_lock lk(sync_order_mu, std::try_to_lock);
-        if (!lk) continue;
+        if (!lk) {
+            // (RX_VK_WATCH_RETRY=1, off by default) the lock was taken by a submit when the CPU's signal woke this thread: the wake
+            // was spent, and the stopped queue waited for the next 1 ms tick (0.58 ms late in the Market's frame, rf-gpu14). Tried again
+            // for up to ~100 us, yielding between the tries, before it goes back to waiting
+            static const bool retry = getenv("RX_VK_WATCH_RETRY") && atoi(getenv("RX_VK_WATCH_RETRY")) != 0;
+            tl_ev("watch-busy");
+            if (retry)
+                for (int k = 0; k < 40 && !lk; k++) {
+                    SwitchToThread();
+                    lk.try_lock();
+                }
+            if (!lk) continue;
+            tl_ev("watch-retried");
+        }
         tl_ev("watch+");
         const ReplayWall w0 = rwall;
         const int64_t t0 = wall_fine_on() ? wall_now() : 0, c0 = wall_fine_on() ? thread_cpu_100ns() : 0;
