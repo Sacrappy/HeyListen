@@ -19,6 +19,8 @@ A CHECK build only: `RX_STORE_LOG=1` at build time (the lift logs every store). 
 5. The native's stores are undone (newest first), the translation's final bytes and registers put back: the game always gets the translation's.
 
 A native that declines (returns 0: it must not have stored anything nor touched `c`) is counted as declined and the translation's results stay.
+If it did store, or changed a register, the call is also counted as "declined with a trace" (a bug: in production the translation would then run on
+changed memory) and logged; the report is not CLEAN while that counter is above 0.
 
 ## API (what a unit writes)
 
@@ -60,7 +62,7 @@ HL_GATE(80123450, "<hash>") {
 | `HL_REPLAY_REPORT_S=n` | seconds between counter lines (default 60); one more at exit |
 
 Counter line, one per unit that was called (the game log):
-`hl replay integrate 0x8003d320 (native against the translation): calls N compared N declined N skipped N; mismatching calls N (B bytes), outside-store calls N (B bytes), register differences N, fpsr differences N, log overflows N, too big N; S stores, D distinct bytes: CLEAN|DIFFERS|nothing compared`.
+`hl replay integrate 0x8003d320 (native against the translation): calls N compared N declined N (with a trace N) skipped N; mismatching calls N (B bytes), outside-store calls N (B bytes), register differences N, fpsr differences N, log overflows N, too big N; S stores, D distinct bytes: CLEAN|DIFFERS|nothing compared`.
 A clean unit has `compared > 0` and all four difference counters 0. A mismatch line is `hl replay <name> <addr>: MISMATCH bytes B outside O (first A) regs [x19 v9 ...] fpsr F (translated vs native): inputs x0..x7, sp, v0..v3 (low 64 bits), fpcr, fpsr | <describe text>; [addr: translated XX native YY] ...` (first six bad bytes).
 `log overflows` counts calls whose log passed 1 M stores (not compared); `too big` those that wrote more than 4 M distinct bytes (not compared).
 
@@ -74,9 +76,13 @@ without any code. Consequences:
   report says how many gate calls answered 0 for the nest). To check the inner unit, run with HL_REPLAY naming only it (the outer unit then runs
   translated or native, outside any replay, and the inner is replayed when it is reached), or name it in a second run.
 - A native unit being **checked** may call translated callees: they run translated (their gates decline); its own native sub-kernels (plain C) are fine.
-- Functions answered through a pointer (`HL_ANSWER`, no gate line) do not see the rule: such an answer must test `HL_REPLAY_NESTED()` first and
-  call `hl_translated(guest)` when it is true (or not be in the replayed function's call tree).
-- Native code that is not a gate or an answer (hl_cloth60 holds, step hooks, the GPU side) is not stopped; keep it out of the replayed tree.
+- Functions answered through a pointer (`HL_ANSWER`) follow it too: in a check build `a64_lookup_replaced` (hl_host.c) hands the lifted code a
+  trampoline per answer that runs the translation (`hl_translated(guest)`) while a replay runs on the thread. Nothing to write in the unit.
+- The lift hooks (`hl_math_probe_hit` / `hl_math_probe_jump`: the contact solver's record-loop and row hooks, the culling and occlusion hooks) do nothing
+  while nested. Such a unit is replayed from the gate of its function like the others (the hook stays out of the replayed run).
+- The blanket bypass also switches off the gates that are not native units (jobs, mainloop, gfx, trace, the cloth-60 hold, the timers of
+  `cl_timer`) inside a replayed tree: a function whose tree reaches them is out of scope of this check.
+- Native code that is neither a gate, an answer nor a lift hook (step hooks, the GPU side, a unit's own switches read in a callee) is not stopped.
 
 ## What the method cannot see (so a clean replay does not prove it)
 
@@ -91,7 +97,7 @@ without any code. Consequences:
 
 ## Porting a unit (checklist)
 
-1. Make the native body a function `int fn(Ctx *c, void *user)` that leaves `c` untouched and stores nothing when it declines.
+1. Make the native body a function `int fn(Ctx *c, void *user)` that leaves `c` untouched and stores nothing when it declines (check every value rule BEFORE the first store).
 2. Replace every guest store by `hl_replay_store(a, p, n)` (or a thin local wrapper like integrate's `gstore`).
 3. Declare `HL_REPLAY_UNIT`, name the result registers, add the `hl_replay_gate` line at the top of the gate and `hl_replay_wanted` where the gate is switched on.
 4. A check build (`RX_STORE_LOG=1`), `HL_REPLAY=0x<addr>` (or `all`), play the scene; the report must say CLEAN with `compared` in the tens of thousands.

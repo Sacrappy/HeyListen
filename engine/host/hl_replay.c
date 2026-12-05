@@ -224,7 +224,18 @@ static int run(HlReplayUnit *u, Ctx *c) {
     uint32_t ns2 = 0, over2 = 0;
     const sl_ent *log2 = (const sl_ent *)hl_slog_stores(&ns2, &over2);
     if (!answered) {
-        ADD(u->n.declined);   /* nothing was written: the translation's bytes and registers go back */
+        /* a decline must leave no trace: nothing stored (the log is empty) and the registers as they were */
+        ADD(u->n.declined);
+        const int dirty = ns2 || over2 || memcmp(c->x, c0.x, sizeof c->x) || memcmp(c->vreg, c0.vreg, sizeof c->vreg) || c->fpcr != c0.fpcr || c->fpsr != c0.fpsr;
+        if (dirty) {
+            ADD(u->n.declined_dirty);
+            if ((int)__atomic_add_fetch(&u->n.logged, 1, __ATOMIC_RELAXED) <= max_log)
+                hos_log("hl replay %s %#llx: a DECLINE LEFT A TRACE: %u stores logged (first %#llx), registers %s: x0 %#llx x1 %#llx x2 %#llx x3 %#llx sp %#llx",
+                        u->name, (unsigned long long)u->guest, ns2, ns2 ? (unsigned long long)log2[0].a : 0ULL,
+                        memcmp(c->x, c0.x, sizeof c->x) || memcmp(c->vreg, c0.vreg, sizeof c->vreg) ? "changed" : "as at entry",
+                        (unsigned long long)c0.x[0], (unsigned long long)c0.x[1], (unsigned long long)c0.x[2], (unsigned long long)c0.x[3], (unsigned long long)c0.x[31]);
+        }
+        for (uint32_t i = ns2; log2 && i-- > 0;) memcpy(GP(log2[i].a), &log2[i].old, log2[i].n);
         for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].fin;
         *c = c1;
         hl_replay_nest--;
@@ -275,11 +286,11 @@ void hl_replay_report(int final) {
         const HlReplayCounters *n = &u->n;
         if (!u->wanted || !n->calls) continue;
         any = 1;
-        const int clean = n->compared && !n->mismatch_calls && !n->outside_calls && !n->reg_calls && !n->fpsr_calls;
-        hos_log("hl replay %s %#llx (%s): calls %lld compared %lld declined %lld skipped %lld; mismatching calls %lld (%lld bytes), outside-store calls %lld (%lld bytes), "
+        const int clean = n->compared && !n->declined_dirty && !n->mismatch_calls && !n->outside_calls && !n->reg_calls && !n->fpsr_calls;
+        hos_log("hl replay %s %#llx (%s): calls %lld compared %lld declined %lld (with a trace %lld) skipped %lld; mismatching calls %lld (%lld bytes), outside-store calls %lld (%lld bytes), "
                 "register differences %lld, fpsr differences %lld, log overflows %lld, too big %lld; %lld stores, %lld distinct bytes: %s",
                 u->name, (unsigned long long)u->guest, u->control ? "control: translation twice" : "native against the translation", (long long)n->calls,
-                (long long)n->compared, (long long)n->declined, (long long)n->skipped, (long long)n->mismatch_calls, (long long)n->mismatch_bytes,
+                (long long)n->compared, (long long)n->declined, (long long)n->declined_dirty, (long long)n->skipped, (long long)n->mismatch_calls, (long long)n->mismatch_bytes,
                 (long long)n->outside_calls, (long long)n->outside_bytes, (long long)n->reg_calls, (long long)n->fpsr_calls, (long long)n->overflow,
                 (long long)n->too_big, (long long)n->stores, (long long)n->bytes, clean ? "CLEAN" : n->compared ? "DIFFERS" : "nothing compared");
     }

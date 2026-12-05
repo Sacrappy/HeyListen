@@ -82,11 +82,13 @@ static void translated_fn(Ctx *c) {
     c->fpsr |= 0x10;                         /* IXC */
 }
 static int mode;
-enum { M_GOOD, M_BYTE, M_OUTSIDE, M_X19, M_FPSR, M_DECLINE, M_X0, M_DEAD, M_V0, M_OUTSIDE_FAR, M_V9 };
+enum { M_GOOD, M_BYTE, M_OUTSIDE, M_X19, M_FPSR, M_DECLINE, M_X0, M_DEAD, M_V0, M_OUTSIDE_FAR, M_V9, M_DECLINE_DIRTY, M_DECLINE_REG };
 static int native_fn(Ctx *c, void *user) {
     (void)user;
     nest_seen_n = hl_replay_nest;
     if (mode == M_DECLINE) return 0;
+    if (mode == M_DECLINE_DIRTY) { uint32_t o = 1; hl_replay_store(c->x[0] + 0x90, &o, 4); return 0; }   /* declines after a store */
+    if (mode == M_DECLINE_REG) { c->x[5] = 99; return 0; }                                                /* declines with a register touched */
     const uint64_t r = c->x[0], sp = c->x[31];
     const uint32_t v = (uint32_t)c->x[1];
     hl_replay_store(r, &v, 4);                                   /* (the first store of the translation is not needed: same final value) */
@@ -247,6 +249,14 @@ int main(int argc, char **argv) {
     a = snap(&unit_main);
     CHECK(call(&unit_main, M_DECLINE, &rep) && rep == 1, "decline: the game gets the translation's");
     CHECK(unit_main.n.declined == a.declined + 1 && unit_main.n.compared == a.compared, "decline: counted as declined, not compared");
+
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_DECLINE_DIRTY, &rep) && rep == 1, "dirty decline: the game gets the translation's (the stray store is undone)");
+    CHECK(unit_main.n.declined == a.declined + 1 && unit_main.n.declined_dirty == a.declined_dirty + 1, "a decline that stored is counted as a decline with a trace");
+    CHECK(nlog && strstr(logbuf[nlog - 1], "DECLINE LEFT A TRACE"), "and logged");
+    a = snap(&unit_main);
+    CHECK(call(&unit_main, M_DECLINE_REG, &rep) && rep == 1 && unit_main.n.declined_dirty == a.declined_dirty + 1, "a decline that touched a register is a trace too");
+    CHECK(unit_main.n.declined_dirty == 2 && unit_main.n.declined == 3, "(a clean decline stays clean)");
 
     /* 7: the nesting rule: a gate asked while a replay runs on the thread answers 0 and counts nothing */
     {

@@ -255,7 +255,7 @@ leave:
 }
 
 /* ---- the replay check: host/hl_replay.c. x0, x1, x2 and dt are the inputs; the function returns nothing (no result register is compared) ---- */
-static int replay_native(Ctx *c, void *user) { (void)user; return native(c); }
+static int replay_native(Ctx *c, void *user) { (void)user; return t_dac0 && t_powf ? native(c) : 0; }
 static void replay_describe(const Ctx *c0, char *buf, size_t n, void *user) {
     (void)user;
     uint32_t dtb;

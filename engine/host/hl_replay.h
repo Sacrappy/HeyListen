@@ -49,7 +49,7 @@ typedef int (*HlReplayNative)(Ctx *c, void *user);
 typedef void (*HlReplayDescribe)(const Ctx *entry, char *buf, size_t n, void *user);
 
 typedef struct HlReplayCounters {
-    volatile int64_t calls, skipped, compared, declined, mismatch_calls, mismatch_bytes, outside_calls, outside_bytes, reg_calls, fpsr_calls,
+    volatile int64_t calls, skipped, compared, declined, declined_dirty, mismatch_calls, mismatch_bytes, outside_calls, outside_bytes, reg_calls, fpsr_calls,
         overflow, too_big, stores, bytes, logged;
 } HlReplayCounters;
 
