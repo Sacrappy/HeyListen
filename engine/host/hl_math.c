@@ -5080,7 +5080,9 @@ int hl_cloth_integrate_gate(Ctx *c);   /* (hl_cloth.c) */
 int hl_cloth_integrate_on(void);
 int hl_integrate_on(void);   /* (hl_integrate.c) */
 HL_GATE(8003d320, "99cd5cd5df050290") { return hl_cloth_integrate_gate(c) || cl_timer(8, c); }
-HL_GATE(8003dac0, "71fc7e13c22860ec") { return cl_timer(9, c); }
+int hl_dac0_gate(Ctx *c);   /* (hl_dac0.c: NATIVE batch 2, group g1b: the integrate routine as a native unit; its timer stays second) */
+int hl_dac0_on(void);
+HL_GATE(8003dac0, "71fc7e13c22860ec") { return hl_dac0_gate(c) || cl_timer(9, c); }
 HL_GATE(80168320, "490bee0648016b49") { return cl_timer(10, c); }
 HL_GATE(80162aa0, "1da772215b3ca0c3") { return cl_timer(11, c); }
 HL_GATE(81db9a40, "49dd9a819cf8cc8a") { return cl_timer(12, c); }
@@ -5308,7 +5310,8 @@ static void gates_extra(void) {
     hl_gate_on_8016b320 = hl_gate_on_80166100 = hl_gate_on_81b56de0 = time_on;
     hl_gate_on_8016b620 = time_on || hl_cloth_on();
     hl_gate_on_81b47080 = time_on || hl_cloth60_on();   /* (HOS_FPS_CLOTH_60 holds the solve job: hl_high_fps.c) */
-    hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = hl_gate_on_8003dac0 = time_on;
+    hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = time_on;
+    hl_gate_on_8003dac0 = time_on || hl_dac0_on();
     hl_gate_on_8003d320 = time_on || hl_cloth_integrate_on() || hl_integrate_on();
     hl_gate_on_80168320 = hl_gate_on_80162aa0 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
     hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;

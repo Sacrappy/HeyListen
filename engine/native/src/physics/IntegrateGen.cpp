@@ -52,11 +52,17 @@ struct Run {
 
     explicit Run(const GenArgs& x) : a(x), M(x.mem) { std::memset(D, 0, sizeof D); std::memset(T, 0, sizeof T); std::memset(Q, 0, sizeof Q); }
 
-    // ---- guest memory ----
-    uint8_t r8(uint64_t p) const { return M[p]; }
-    uint32_t r32(uint64_t p) const { uint32_t v; std::memcpy(&v, M + p, 4); return v; }
-    uint64_t r64(uint64_t p) const { uint64_t v; std::memcpy(&v, M + p, 8); return v; }
-    float rf(uint64_t p) { float v; std::memcpy(&v, M + p, 4); if (!ordinary(v)) ok = false; return v; }
+    // ---- guest memory (every read is remembered: the velocity records must not overlap any of them) ----
+    struct Rng { uint64_t a; uint32_t n; };
+    Rng rd[1024];
+    int nrd = 0;
+    bool rd_over = false;
+    void touch(uint64_t p, uint32_t n) { if (nrd < 1024) rd[nrd++] = Rng{p, n}; else rd_over = true; }
+    uint8_t r8(uint64_t p) { touch(p, 1); return M[p]; }
+    uint32_t r32(uint64_t p) { touch(p, 4); uint32_t v; std::memcpy(&v, M + p, 4); return v; }
+    uint64_t r64(uint64_t p) { touch(p, 8); uint64_t v; std::memcpy(&v, M + p, 8); return v; }
+    float rf(uint64_t p) { touch(p, 4); float v; std::memcpy(&v, M + p, 4); if (!ordinary(v)) ok = false; return v; }
+    float rawf(uint64_t p) { float v; std::memcpy(&v, M + p, 4); if (!ordinary(v)) ok = false; return v; }   // (the loop's own arrays: no record)
     // ---- the object ----
     uint8_t o8(unsigned o) const { return O[o]; }
     uint32_t o32(unsigned o) const { uint32_t v; std::memcpy(&v, O + o, 4); return v; }
@@ -184,7 +190,12 @@ struct Run {
         return ok;
     }
 
+    uint64_t jvel = 0;           // the velocity records' address, their number and the journal (set by the loop)
+    uint32_t jn = 0;
+    const uint8_t *jb_ = nullptr, *jh_ = nullptr;
+
     int run();
+    void commit();
 };
 
 int Run::run() {
@@ -692,7 +703,11 @@ int Run::run() {
     }
     if (!ok) return fail(GEN_VALUE);
 
-    // ---- 0x8003ea40: the particles ----
+    // ---- 0x8003ea40..0x80040400: the particles ----
+    // Everything the guest recomputes per particle that does not depend on the particle is computed once, at the first particle
+    // that has a non-zero weight (the guest reads none of it before: a call with no such particle reads nothing of it). The memory
+    // the loop reads is not changed by it: the only stores are the velocity records, which the alias checks keep apart from every
+    // byte read (the tracked reads below).
     const uint64_t cap4 = r64(a.p4 + 8), cap5 = r64(a.p5 + 8);
     if (r64(r64(a.p4)) != VT_P4_FAST || r64(r64(a.p5)) != VT_P5_FAST) return fail(GEN_VTABLE);
     if (r8(cap4 + 0x30) & 1) return fail(GEN_VTABLE);
@@ -705,17 +720,156 @@ int Run::run() {
         overlap(vel, bytes, a.obj, 0xc0) || overlap(vel, bytes, a.mat, 0x30))
         return fail(GEN_ALIAS);
 
-    // NEXT STEP (not written yet): the per-particle loop of 0x8003ea40..0x80040400 (see docs/native-engine/b2-g1.md): per particle
-    // with a non-zero weight, the position + offset, up to four wave phases (sinf through cb.sinf_), the wave blend, the stores of
-    // the velocity record (computed first, stored last through cb.store). Until it is written the call is declined, nothing stored.
-    return fail(GEN_SHAPE);
+    // the 16-byte records the loop produces, journalled (nothing is stored before the whole loop has been computed)
+    static thread_local std::vector<uint8_t> jb, jh;
+    jb.resize((size_t)bytes);
+    jh.assign((size_t)(uint32_t)n, 0);
+    jvel = vel;
+    jn = (uint32_t)n;
+
+    const bool bit3 = ((fl >> 3) & 1) != 0;
+    const int D = cnt1 < 1 ? 0 : (cnt1 > 4 ? 4 : (int)cnt1);   // the wave directions the loop sums (the frame holds as many)
+    bool prepped = false;
+    bool w28 = false;                                          // a second phase is summed (bit 3 of the flags)
+    float s14 = 0.0f, spd[4] = {0, 0, 0, 0}, kE4 = 0.0f;
+    float offx = 0, offy = 0, offz = 0, scale5 = 0, obj90 = 0, phase = 0, mscale = 0, s2m = 0, s4p = 0, s6p = 0, amp0 = 0;
+    const float TAU_IMM = Fb(0x40c90fdbu);                      // the guest's immediate (w25)
+    const float zero = 0.0f;
+
+    for (int32_t i = 0; i < n; i++) {
+        const uint64_t wp = weights + 16ull * (uint32_t)i;
+        const float w = rawf(wp);
+        if (!ok) return fail(GEN_VALUE);
+        if (w == 0.0f) continue;                               // 0x8003fec0: fcmp s0, #0.0 / b.eq
+        if (!prepped) {
+            prepped = true;
+            offx = rf(cap4 + 0x20), offy = rf(cap4 + 0x24), offz = rf(cap4 + 0x28);
+            scale5 = rf(cap5 + 0x2c);
+            obj90 = of(0x90), phase = of(0x44), mscale = of(0x54);
+            amp0 = of(0x4c);
+            const float amp1 = of(0x50), mixk = of(0x58);
+            kE4 = rf(0x83e600e4ull);
+            if (!ok) return fail(GEN_VALUE);
+            s2m = sub(amp1, amp0);                             // 0x80040200
+            s4p = fma(mixk, -2.0f, 1.0f);                      // 0x800401fc
+            s6p = sub(1.0f, s4p);                              // 0x80040208
+            s14 = phase;
+            if (bit3) {                                        // 0x80040504: the second phase and its scale
+                const float k48 = of(0x48);
+                if (!ok) return fail(GEN_VALUE);
+                if (!(k48 > EPS_F)) {
+                    w28 = true;
+                } else {
+                    const float ratio = div(of(0x5c), k48);
+                    if (!ok) return fail(GEN_VALUE);
+                    w28 = ratio != 1.0f;
+                    if (w28) s14 = mul(phase, ratio);
+                }
+            }
+            for (int k = 0; k < D; k++) {                      // the speeds of the directions (0x80040a30: flag +0x41, field +0x38)
+                uint64_t slot, P;
+                if (!at(L1, k, slot)) return why;
+                const uint64_t e = r64(slot);
+                if (!getp(e, 0x41, 0x38, P)) return why;
+                spd[k] = rf(P);
+            }
+            if (!ok) return fail(GEN_VALUE);
+        }
+        const uint64_t qp = pos + 16ull * (uint32_t)i;
+        const float px = add(rawf(qp), offx), py = add(rawf(qp + 4), offy), pz = add(rawf(qp + 8), offz);
+        const float dx = sub(px, m3), dy = sub(py, m7), dz = sub(pz, m11);
+        float b1, b2;
+        auto sine_blend = [&](float x, float& out) -> bool {   // sinf, then s * 0.5 + 0.5 (the guest's FMADD)
+            float sv;
+            if (!a.cb.sinf_(a.cb.user, x, &sv)) return false;
+            out = fma(sv, 0.5f, 0.5f);
+            return true;
+        };
+        if (D == 0) {                                          // 0x80040338: one direction, the wind's
+            const float dot = fma(nz, dz, fma(nx, dx, mul(dy, ny)));
+            const float t = sub(obj90, dot);
+            const float u = add(phase, t);
+            const float S1 = add(frac_tau(u, TAU_IMM), zero);
+            if (!ok) return fail(GEN_VALUE);
+            if (!sine_blend(S1, b1)) return fail(GEN_VALUE);
+            if (w28) {                                         // 0x80040888
+                const float u2 = add(s14, t);
+                const float S2 = add(frac_tau(u2, kE4), zero);
+                if (!ok) return fail(GEN_VALUE);
+                if (!sine_blend(S2, b2)) return fail(GEN_VALUE);
+            } else {
+                b2 = b1;
+            }
+        } else {                                               // 0x80040010..0x800401c4: the frame's directions
+            float S1 = 0.0f, S2 = 0.0f;
+            for (int k = 0; k < D; k++) {
+                float t = sub(obj90, fma(T[k][2], dz, fma(T[k][0], dx, mul(dy, T[k][1]))));
+                if (spd[k] > EPS_F) t = div(t, spd[k]);
+                const float term = frac_tau(add(phase, t), k == 3 ? kE4 : TAU_IMM);
+                S1 = k == 0 ? add(term, zero) : add(S1, term);
+                if (w28) {
+                    const float term2 = frac_tau(add(s14, t), kE4);
+                    S2 = k == 0 ? add(term2, zero) : add(S2, term2);
+                }
+            }
+            if (!ok) return fail(GEN_VALUE);
+            if (!sine_blend(S1, b1)) return fail(GEN_VALUE);
+            if (w28) {
+                if (!sine_blend(S2, b2)) return fail(GEN_VALUE);
+            } else {
+                b2 = b1;
+            }
+        }
+        // 0x800401e4: the blend and the record
+        const float amp = fma(s2m, b1, amp0);
+        const float mix = fma(s6p, b2, s4p);
+        const float ax = add(mul(nx, amp), zero), ay = add(mul(ny, amp), zero), az = add(mul(nz, amp), zero);
+        const float sx = add(ax, mul(Q[0], mix)), sy = add(ay, mul(Q[1], mix)), sz = add(az, mul(Q[2], mix));
+        const float vx_ = mul(mscale, sx), vy_ = mul(mscale, sy), vz_ = mul(mscale, sz);
+        const float m = mul(rawf(weights5 + 16ull * (uint32_t)i), scale5);   // (the guest's further * 1.0 is the identity)
+        const uint64_t vp = vel + 16ull * (uint32_t)i;
+        const float o0 = rawf(vp), o1 = rawf(vp + 4), o2 = rawf(vp + 8), o3 = rawf(vp + 12);
+        const float r0 = add(o0, mul(vx_, m)), r1 = add(o1, mul(vy_, m)), r2 = add(o2, mul(vz_, m));
+        const float r3 = add(o3, mul(0.0f, m));
+        if (!ok) return fail(GEN_VALUE);
+        float rec[4] = {r0, r1, r2, r3};
+        std::memcpy(jb.data() + 16ull * (uint32_t)i, rec, 16);
+        jh[(size_t)i] = 1;
+    }
+    if (rd_over) return fail(GEN_SHAPE);
+    for (int q = 0; q < nrd; q++)
+        if (overlap(vel, bytes, rd[q].a, rd[q].n)) return fail(GEN_ALIAS);
+    jb_ = jb.data(), jh_ = jh.data();
+    return GEN_OK;
+}
+
+// the stores of an answered call: the runs of the object's bytes the guest stored, then the velocity records (contiguous runs in one store)
+void Run::commit() {
+    for (unsigned o = 0; o < sizeof D;) {
+        if (!D[o]) { o++; continue; }
+        unsigned e = o;
+        while (e < sizeof D && D[e]) e++;
+        a.cb.store(a.cb.user, a.obj + o, O + o, e - o);
+        o = e;
+    }
+    if (!jb_) return;
+    for (uint32_t i = 0; i < jn;) {
+        if (!jh_[i]) { i++; continue; }
+        uint32_t e = i;
+        while (e < jn && jh_[e]) e++;
+        a.cb.store(a.cb.user, jvel + 16ull * i, jb_ + 16ull * i, 16u * (e - i));
+        i = e;
+    }
 }
 
 }   // namespace
 
 int integrate_gen(const GenArgs& a) {
     Run r(a);
-    return r.run();
+    const int why = r.run();
+    if (why != GEN_OK) return why;
+    r.commit();
+    return GEN_OK;
 }
 
 float gen_frac_tau(float u, float tau, bool* ok) {
