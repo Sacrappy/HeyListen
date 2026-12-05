@@ -2638,12 +2638,7 @@ thread_local const uint8_t* mesh_rescan_at = nullptr;   // (the op the last scan
 /// recorded): the indirect mesh draws from next up to the next barrier, the first op that may write buffer memory or the
 /// stream's end, converted here at once (vk_draw.cpp mesh_conv_batch: after a full barrier, which leaves out itself after the
 /// game's)
-void mesh_conv_at_barrier(VkCommandBuffer cmd, const uint8_t* next, const uint8_t* end, bool after_op = false) {
-    mesh_rescan_at = nullptr;
-    if (!mesh_conv_batching()) return mesh_conv_batch(cmd, nullptr, 0);
-    // (records no GPU write to buffer memory in stream order: state, binds, draws (one whose program writes memory drops the
-    // batch as it is drawn: vk_draw.cpp), attachment clears (images), uniform updates (kept in the replay's list, written to
-    // memory at the recording's end), counters' resets, render conditions (read on the CPU))
+const mesh_conv::Ops& mesh_conv_ops() {
     static const uint32_t pass_ops[] = {NOP_BEGIN, NOP_JUMP, NOP_CALL, NOP_UPDATE_UB, NOP_SET_RT, NOP_CLEAR_COLOR, NOP_CLEAR_DS,
                                         NOP_VIEWPORTS, NOP_SCISSOR, NOP_DEPTH_RANGE, NOP_BIND_PROGRAM, NOP_BIND_STATE,
                                         NOP_BIND_VATTR, NOP_BIND_VSTREAM, NOP_BIND_VBUF, NOP_BIND_UBO, NOP_BIND_SSBO, NOP_BIND_TEX,
@@ -2653,6 +2648,24 @@ void mesh_conv_at_barrier(VkCommandBuffer cmd, const uint8_t* next, const uint8_
                                         NOP_PRIMITIVE_RESTART, NOP_BIND_BUFS, NOP_DRAW_INDIRECT, NOP_PUSH_CONST,
                                         NOP_UBO_CHECK, NOP_UBO_INLINE};
     static const mesh_conv::Ops ops{NOP_END, NOP_BARRIER, NOP_DRAW_MESH, pass_ops, sizeof pass_ops / sizeof pass_ops[0]};
+    return ops;
+}
+/// (RX_VK_PASS_ACROSS_BARRIER) whether mesh_conv_at_barrier would record nothing for the stretch after a barrier: no batching on, or
+/// its scan finds no indirect mesh draw to convert (the same scan, only not recorded)
+bool mesh_conv_barrier_idle(const uint8_t* next, const uint8_t* end) {
+    if (!mesh_conv_batching()) return true;
+    thread_local std::vector<mesh_conv::Item> items;
+    uint32_t stop_op = 0;
+    mesh_conv::scan(mesh_conv_ops(), next, end, items, 1ull << 20, 256, &stop_op, nullptr);
+    return items.empty();
+}
+void mesh_conv_at_barrier(VkCommandBuffer cmd, const uint8_t* next, const uint8_t* end, bool after_op = false) {
+    mesh_rescan_at = nullptr;
+    if (!mesh_conv_batching()) return mesh_conv_batch(cmd, nullptr, 0);
+    // (records no GPU write to buffer memory in stream order: state, binds, draws (one whose program writes memory drops the
+    // batch as it is drawn: vk_draw.cpp), attachment clears (images), uniform updates (kept in the replay's list, written to
+    // memory at the recording's end), counters' resets, render conditions (read on the CPU))
+    const mesh_conv::Ops& ops = mesh_conv_ops();
     thread_local std::vector<mesh_conv::Item> items;
     thread_local uint32_t cut_by = 0;   // (the op the scan before this one ended at, for the log)
     uint32_t stop_op = 0;
@@ -3454,7 +3467,11 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const uint8_t* 
                 std::lock_guard lk(st_barrier_flags_mu);
                 st_barrier_flags[bits]++;
             }
-            if (pass_defer_game_barrier(cmd, payload<int32_t>(a, avail))) {   // (RX_VK_PASS_ACROSS_BARRIER: the pass stays open, the barrier comes with its end)
+            // (RX_VK_PASS_ACROSS_BARRIER: the pass stays open, the barrier comes with its end; not where the mesh conversion
+            // would record a batch of its own at this barrier)
+            if (pass_across_wanted() && (mesh_conv_barrier_idle(p + h.size, end) || (pass_across_note(4), false)) &&
+                pass_defer_game_barrier(cmd, payload<int32_t>(a, avail))) {
+                mesh_conv_at_barrier(cmd, p + h.size, end);   // (records nothing: the scan found nothing to convert; keeps its bookkeeping)
                 st_barriers++;
                 break;
             }

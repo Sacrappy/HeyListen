@@ -60,7 +60,9 @@ void draw_begin_recording(int slot, VkCommandBuffer cmd, uint64_t value);
 bool stream_holds(const uint8_t* base, uint64_t at, uint64_t n);
 /// The open render pass ends (before transfers, clears, barriers and the recording's end)
 void end_pass(VkCommandBuffer cmd);
-bool pass_defer_game_barrier(VkCommandBuffer cmd, int32_t bits);   // (RX_VK_PASS_ACROSS_BARRIER)
+bool pass_defer_game_barrier(VkCommandBuffer cmd, int32_t bits);
+bool pass_across_wanted();
+void pass_across_note(int why);   // (RX_VK_PASS_ACROSS_BARRIER)
 void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d);
 /// (WP3 step 2, RX_VK_DRAW_CAPTURE_KEY=1) the program key a draw in this state resolves to, as draw() finds it (0: none, or the draw is left
 /// out before its program is looked for). draw() leaves its own answer in drawcap_draw_key and its lookups' time in drawcap_draw_ns

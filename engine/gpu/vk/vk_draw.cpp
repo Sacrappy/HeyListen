@@ -5893,7 +5893,8 @@ int pass_across_mode() {
     }();
     return v;
 }
-std::atomic<int64_t> st_across_deferred{0}, st_across_merged{0}, st_across_refused{0};
+std::atomic<int64_t> st_across_deferred{0}, st_across_merged{0}, st_across_refused{0}, st_across_end[5];   // (what ended a held pass: 0 depth view, 1 target count, 2 size, 3 colour view, 4 another caller)
+static thread_local bool end_why_noted = false;
 void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false, bool across_ok = false, uint64_t prog = 0) {
     Pass& ps = pass();   // (hookshot, once: the accessor is a call and a thread-local read at each use (__tls_get_addr in the shared library). The same object for the thread's life: draw_begin_recording resets it in place)
     bool same = ps.open && ps.depth == at.depth_view && ps.n == at.n && ps.width == at.width &&
@@ -5910,10 +5911,14 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false, b
             }
         }
         if (ok) {
-            st_across_merged++;
-            static std::atomic<int> told{0};
+            const int64_t merged_n = ++st_across_merged;
+            static std::atomic<int> told{0}, told_late{0};
             static const int limit = getenv("RX_VK_PASS_ACROSS_LOG") ? atoi(getenv("RX_VK_PASS_ACROSS_LOG")) : 40;
-            if (pass_across_mode() == 2 && told++ < limit)
+            if (merged_n % 20000 == 0)
+                logf("vk: render passes kept across game barriers (RX_VK_PASS_ACROSS_BARRIER): %lld barriers kept pending, %lld draws joined the open pass, "
+                     "%lld ended it (a store, or a sampled target of the pass)", (long long)st_across_deferred.load(), (long long)merged_n,
+                     (long long)st_across_refused.load());
+            if (pass_across_mode() == 2 && (told++ < limit || (merged_n % 5000 == 0 && told_late++ < limit)))   // (the first ones, and every 5000th after them: the load screens come first)
                 logf("vk: pass kept across a game barrier (bits %#x, %u so far): %ux%u f%d %dc%s, draw %d of the pass, program %016llx after %016llx, "
                      "target %#llx, depth %#llx; the draw samples %zu rendered textures, none of them the pass's, neither it nor the pass stores to memory",
                      (unsigned)ps.pending_bits, ps.pending_n, ps.width, ps.height, (int)ps.format0, ps.n, ps.depth ? "+d" : "", ps.draws + 1,
@@ -5921,6 +5926,10 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false, b
                      (unsigned long long)(ps.depth_tex ? ps.depth_tex->gpu : 0), gfx_sampled().size());
         } else {
             st_across_refused++;
+            static std::atomic<int> told_r{0};
+            if (pass_across_mode() == 2 && told_r++ < 12)
+                logf("vk: a draw (program %016llx) does not join the pass held across a game barrier: %s", (unsigned long long)prog,
+                     !across_ok ? "it stores to memory or is not a plain draw" : ps.stores ? "a draw of the pass stored to memory" : "it samples a target of the pass");
             same = false;   // (end_pass below records the pending barrier first)
         }
     }
@@ -5929,6 +5938,10 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false, b
         if (depth_ro_mode() == 1) same = false;   // (=check only counts)
     }
     if (same) return;
+    if (ps.open && ps.pending_bits) {   // (what ended a pass that was held across a game barrier: the next draw's targets)
+        st_across_end[ps.depth != at.depth_view ? 0 : ps.n != at.n ? 1 : (ps.width != at.width || ps.height != at.height) ? 2 : 3]++;
+        end_why_noted = true;
+    }
     end_pass(cmd);
     if (load_clear.depth) depth_ro = false;
     depth_ro = depth_ro && at.depth && depth_ro_mode() && (depth_ro_mode() == 2 || dev.load_store_op_none);
@@ -7127,6 +7140,8 @@ void end_pass(VkCommandBuffer cmd) {
     if (ps.pending_bits) {   // (RX_VK_PASS_ACROSS_BARRIER) the game's barriers this pass was kept open across, now, where the first of them would have been
         const int32_t bits = ps.pending_bits;
         ps.pending_bits = 0;
+        if (!end_why_noted) st_across_end[4]++;
+        end_why_noted = false;
         if (game_barrier_narrow_on() && (bits & 0x6) && !(bits & ~0x16)) game_fragment_barrier(cmd);
         else if (!hazard_fold_game_barrier(cmd)) full_barrier(cmd, "barrier (the game's nvnCommandBufferBarrier)");
     }
@@ -7135,16 +7150,39 @@ void end_pass(VkCommandBuffer cmd) {
 /// (RX_VK_PASS_ACROSS_BARRIER) Called at the game's barrier with the pass possibly open: true when the barrier was kept pending
 /// (the caller records nothing), false when the caller ends the pass and records it as before. Only barriers whose bits are
 /// ORDER_PRIMITIVES, ORDER_FRAGMENTS, ORDER_FRAGMENTS_TILED and INVALIDATE_TEXTURE, only in a pass none of whose draws stored to
-/// memory; with the mesh conversion's barrier hook on, never. When in doubt: false
+/// memory; with the mesh conversion batching at barriers (RX_VK_MESH_CONV=2), never. When in doubt: false
+bool pass_across_wanted() { return pass_across_mode() != 0; }
+std::atomic<int64_t> st_across_why[6];   // (the game barriers by what they did: 0 kept pending, 1 no pass open, 2 a draw of the pass stored, 3 other bits, 4 the mesh conversion had a batch)
+void pass_across_note(int why) {   // (the replay: a barrier it did not offer, the mesh conversion having a batch to record at it)
+    const int64_t n = ++st_across_why[why];
+    (void)n;
+}
+static void pass_across_report() {
+    static std::atomic<int64_t> calls{0};
+    if (++calls % 30000) return;
+    logf("vk: game barriers and the passes kept across them (RX_VK_PASS_ACROSS_BARRIER): %lld kept pending, %lld with no pass open, %lld after a draw that stored, "
+         "%lld of other bits, %lld with a mesh conversion batch; draws that joined the open pass %lld, that ended it %lld; held passes ended by: depth view %lld, target count %lld, size %lld, colour view %lld, another call %lld",
+         (long long)st_across_why[0].load(), (long long)st_across_why[1].load(), (long long)st_across_why[2].load(), (long long)st_across_why[3].load(),
+         (long long)st_across_why[4].load(), (long long)st_across_merged.load(), (long long)st_across_refused.load(), (long long)st_across_end[0].load(), (long long)st_across_end[1].load(),
+         (long long)st_across_end[2].load(), (long long)st_across_end[3].load(), (long long)st_across_end[4].load());
+}
 bool pass_defer_game_barrier(VkCommandBuffer cmd, int32_t bits) {
     (void)cmd;
     if (!pass_across_mode()) return false;
     Pass& ps = pass();
-    if (!ps.open || ps.stores || (bits & ~0x17) || !bits) return false;
-    if (mesh_conv_mode() != 0) return false;
+    const char* no = !ps.open ? "no pass open" : ps.stores ? "a draw of the pass stores to memory" : ((bits & ~0x17) || !bits) ? "other barrier bits" :
+                     nullptr;
+    pass_across_report();
+    if (no) {
+        st_across_why[!ps.open ? 1 : ps.stores ? 2 : 3]++;
+        static std::atomic<int> told{0};
+        if (pass_across_mode() == 2 && told++ < 12)
+            logf("vk: game barrier %#x ends the pass: %s", (unsigned)bits, no);
+        return false;
+    }
     ps.pending_bits |= bits;
     ps.pending_n++;
-    st_across_deferred++;
+    st_across_deferred++, st_across_why[0]++;
     return true;
 }
 
