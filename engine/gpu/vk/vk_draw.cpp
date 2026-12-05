@@ -5666,6 +5666,11 @@ struct Pass {
     uint32_t dw_draws = 0, disc_draws = 0, a2c_draws = 0, latez_draws = 0, blend_draws = 0;
     uint16_t load_cleared = 0;
     bool depth_ro = false;   // (RX_VK_DEPTH_RO: begun with the depth and stencil kept, not stored: only draws that write neither may join it)
+    // (RX_VK_PASS_ACROSS_BARRIER) the game's barriers the pass was kept open across: their bits, recorded when the pass ends, and
+    // whether a draw of the pass stores to memory (a storage buffer or image, global memory): then no barrier is carried
+    int32_t pending_bits = 0;
+    bool stores = false;
+    uint32_t pending_n = 0;
 };
 TLS_OBJECT(pass, Pass)
 thread_local bool work_since_barrier = false;   // (GPU work recorded since the last full barrier: a dispatch orders after it)
@@ -5873,11 +5878,52 @@ bool draw_keeps_depth(const NvnState& s, const Targets& at) {   // (the draw wri
     return at.depth && !s.ds.dw && !(has_stencil(at.depth_format) && s.ds.st);
 }
 
-void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false) {
+/// (RX_VK_PASS_ACROSS_BARRIER, Sacrappy 2026; unset or 0: off, 1: on, "check": on, and the first merges logged, RX_VK_PASS_ACROSS_LOG
+/// of them, 40) A game barrier (nvnCommandBufferBarrier) of ORDER_PRIMITIVES, ORDER_FRAGMENTS(_TILED) and INVALIDATE_TEXTURE only
+/// no longer ends the render pass it comes in: the barrier is kept pending and recorded when the pass ends (a superset of where
+/// it was: every command after the pass comes after it). The next draw joins the open pass only when nothing it could read or
+/// write is ordered by that barrier: neither it nor any draw of the pass stores to memory, it samples none of the pass's
+/// targets, it draws into the same attachments. Otherwise the pass ends here, as before, and the barrier goes in first
+int pass_across_mode() {
+    static const int v = [] {
+        const char* e = getenv("RX_VK_PASS_ACROSS_BARRIER");
+        if (!e) return 0;
+        if (!strcmp(e, "check")) return 2;
+        return env_value_off(e) ? 0 : 1;
+    }();
+    return v;
+}
+std::atomic<int64_t> st_across_deferred{0}, st_across_merged{0}, st_across_refused{0};
+void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false, bool across_ok = false, uint64_t prog = 0) {
     Pass& ps = pass();   // (hookshot, once: the accessor is a call and a thread-local read at each use (__tls_get_addr in the shared library). The same object for the thread's life: draw_begin_recording resets it in place)
     bool same = ps.open && ps.depth == at.depth_view && ps.n == at.n && ps.width == at.width &&
                 ps.height == at.height;
     for (int i = 0; i < at.n && same; i++) same = ps.color[i] == at.color_view[i];
+    if (same && ps.pending_bits) {   // (RX_VK_PASS_ACROSS_BARRIER: the pass is held open across a game barrier; this draw may join it only if no hazard)
+        bool ok = across_ok && !ps.stores;
+        if (ok) {
+            for (const Texture* t : gfx_sampled()) {   // (nothing the pass wrote may be read: its colour targets and its depth)
+                if (!t) continue;
+                for (int i = 0; i < ps.n && ok; i++) ok = t != ps.tex[i];
+                if (ok && ps.depth_tex) ok = t != ps.depth_tex;
+                if (!ok) break;
+            }
+        }
+        if (ok) {
+            st_across_merged++;
+            static std::atomic<int> told{0};
+            static const int limit = getenv("RX_VK_PASS_ACROSS_LOG") ? atoi(getenv("RX_VK_PASS_ACROSS_LOG")) : 40;
+            if (pass_across_mode() == 2 && told++ < limit)
+                logf("vk: pass kept across a game barrier (bits %#x, %u so far): %ux%u f%d %dc%s, draw %d of the pass, program %016llx after %016llx, "
+                     "target %#llx, depth %#llx; the draw samples %zu rendered textures, none of them the pass's, neither it nor the pass stores to memory",
+                     (unsigned)ps.pending_bits, ps.pending_n, ps.width, ps.height, (int)ps.format0, ps.n, ps.depth ? "+d" : "", ps.draws + 1,
+                     (unsigned long long)prog, (unsigned long long)ps.prog, (unsigned long long)(ps.n && ps.tex[0] ? ps.tex[0]->gpu : 0),
+                     (unsigned long long)(ps.depth_tex ? ps.depth_tex->gpu : 0), gfx_sampled().size());
+        } else {
+            st_across_refused++;
+            same = false;   // (end_pass below records the pending barrier first)
+        }
+    }
     if (same && ps.depth_ro && !depth_ro) {   // (RX_VK_DEPTH_RO: a draw that writes depth or stencil, or a clear, in a pass that does not store them)
         depth_ro_splits++;
         if (depth_ro_mode() == 1) same = false;   // (=check only counts)
@@ -5955,6 +6001,7 @@ void begin_pass(VkCommandBuffer cmd, const Targets& at, bool depth_ro = false) {
     ps.clears = 0, ps.first_prog = 0;
     ps.dw_draws = ps.disc_draws = ps.a2c_draws = ps.latez_draws = ps.blend_draws = 0, ps.load_cleared = 0;
     ps.sampled.clear(), ps.sampled_targets = 0, ps.written = 0;
+    ps.pending_bits = 0, ps.stores = false, ps.pending_n = 0;
     vkCmdBeginRendering(cmd, &ri);
     ps.open = true;
     st_passes++;
@@ -7077,6 +7124,28 @@ void end_pass(VkCommandBuffer cmd) {
         }
     dump_sampled().clear();
     ps.prog = 0;
+    if (ps.pending_bits) {   // (RX_VK_PASS_ACROSS_BARRIER) the game's barriers this pass was kept open across, now, where the first of them would have been
+        const int32_t bits = ps.pending_bits;
+        ps.pending_bits = 0;
+        if (game_barrier_narrow_on() && (bits & 0x6) && !(bits & ~0x16)) game_fragment_barrier(cmd);
+        else if (!hazard_fold_game_barrier(cmd)) full_barrier(cmd, "barrier (the game's nvnCommandBufferBarrier)");
+    }
+}
+
+/// (RX_VK_PASS_ACROSS_BARRIER) Called at the game's barrier with the pass possibly open: true when the barrier was kept pending
+/// (the caller records nothing), false when the caller ends the pass and records it as before. Only barriers whose bits are
+/// ORDER_PRIMITIVES, ORDER_FRAGMENTS, ORDER_FRAGMENTS_TILED and INVALIDATE_TEXTURE, only in a pass none of whose draws stored to
+/// memory; with the mesh conversion's barrier hook on, never. When in doubt: false
+bool pass_defer_game_barrier(VkCommandBuffer cmd, int32_t bits) {
+    (void)cmd;
+    if (!pass_across_mode()) return false;
+    Pass& ps = pass();
+    if (!ps.open || ps.stores || (bits & ~0x17) || !bits) return false;
+    if (mesh_conv_mode() != 0) return false;
+    ps.pending_bits |= bits;
+    ps.pending_n++;
+    st_across_deferred++;
+    return true;
 }
 
 const std::vector<uint64_t>& record_progs();
@@ -10082,13 +10151,13 @@ void draw(VkCommandBuffer cmd, NvnState& s, const DrawArgs& d) {
     if (hazard_draw_reads_unordered(cmd, gfx_sampled().data(), gfx_sampled().size())) end_pass(cmd);
     {
         FINE_SCOPE(FT_HAZARD);
-        begin_pass(cmd, at, draw_keeps_depth(s, at));
+        begin_pass(cmd, at, draw_keeps_depth(s, at), !writes_memory(p), p.key);
     }
     probe_draw(s, p, ps.draws);   // (hookshot: RX_VK_PROBE)
     // (GPUPOV) a draw whose program stores to a storage buffer, an image or global memory: what it writes is not named, so the
     // window says so and the next barrier is kept whatever else the window holds. After begin_pass's own decision, so it is
     // about the work that follows this draw
-    if (writes_memory(p)) hazard_note_unknown(cmd);
+    if (writes_memory(p)) hazard_note_unknown(cmd), ps.stores = true;
     gprof_run(cmd, p.key);   // (RX_VK_PASS_TIMING=2)
     ps.prog = p.key;
     if (!ps.first_prog) ps.first_prog = p.key;

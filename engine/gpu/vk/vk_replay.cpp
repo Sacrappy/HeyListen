@@ -3454,6 +3454,10 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const uint8_t* 
                 std::lock_guard lk(st_barrier_flags_mu);
                 st_barrier_flags[bits]++;
             }
+            if (pass_defer_game_barrier(cmd, payload<int32_t>(a, avail))) {   // (RX_VK_PASS_ACROSS_BARRIER: the pass stays open, the barrier comes with its end)
+                st_barriers++;
+                break;
+            }
             end_pass(cmd);
             {
                 const int32_t bits = payload<int32_t>(a, avail);   // (TICK-057: ORDER_FRAGMENTS(_TILED) and INVALIDATE_TEXTURE only)
