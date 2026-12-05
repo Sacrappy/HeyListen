@@ -5232,7 +5232,9 @@ static int skin_gate(Ctx *c) {
     return 1;
 }
 HL_GATE(81cdff40, "c379705ef009e6fa") { return skin_gate(c); }
-HL_GATE(81b3a558, "22d464ce57f109b0") { return cl_timer(14, c); }
+int hl_b2g4_rate_gate(Ctx *c);   /* (hl_b2g4.c: NATIVE batch 2, group g4) */
+int hl_b2g4_rate_on(void);
+HL_GATE(81b3a558, "22d464ce57f109b0") { return hl_b2g4_rate_gate(c) || cl_timer(14, c); }
 /* ---- sinf: 0x85751760, the game's libm single-precision sine (physics-loops.md 38) ----
    s0 the argument, the answer in s0 (v0 = {answer, 0, 0, 0}); d8 and d9 are saved and restored by the function (their upper
    halves come back zero), everything else it touches is a caller-saved register. The guest's fast paths (|y| below 120; the
@@ -5315,8 +5317,9 @@ static void gates_extra(void) {
     hl_gate_on_81b58720 = hl_gate_on_81b57a80 = hl_gate_on_81c66a60 = time_on;
     hl_gate_on_8003dac0 = time_on || hl_dac0_on();
     hl_gate_on_8003d320 = time_on || hl_cloth_integrate_on() || hl_integrate_on();
-    hl_gate_on_80168320 = hl_gate_on_81db9a40 = hl_gate_on_81b3a558 = time_on;
+    hl_gate_on_80168320 = hl_gate_on_81db9a40 = time_on;
     hl_gate_on_80162aa0 = time_on || hl_b2g3c_on();
+    hl_gate_on_81b3a558 = time_on || hl_b2g4_rate_on();
     hl_gate_on_81cdff40 = time_on || units[SKIN].native_on || units[SKIN].check_on;
     hl_gate_on_85751760 = time_on || units[SINF].native_on || units[SINF].check_on;
     hl_gate_on_81c1a240 = hl_gate_on_81b574bc = time_on;
