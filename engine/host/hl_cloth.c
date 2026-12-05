@@ -394,7 +394,9 @@ int hl_cloth_step_gate(Ctx *c) {
 }
 
 /* the gate of the integrate operator 0x8003d320 (hl_math.c's HL_GATE calls it first): the recorder only (HL_CLOTH_REC=2) */
+int hl_integrate_gate(Ctx *c);   /* (hl_integrate.c: CLOTH2's native unit and its replay check) */
 int hl_cloth_integrate_gate(Ctx *c) {
+    if (hl_integrate_gate(c)) return 1;
 #if defined(A64_STORE_LOG)
     if (bypass || rec_on != 2) return 0;
     if (started != 1) start();
