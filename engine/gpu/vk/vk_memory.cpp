@@ -652,7 +652,29 @@ bool import_pool(uint64_t lo, uint64_t hi, Pool& p) {
     // (the type must also be one the buffer allows, and the buffer must fit in the imported bytes: VUID-vkBindBufferMemory-memory-01035
     // and VUID-vkBindBufferMemory-memory-10741)
     VkMemoryRequirements req{};
-    vkGetBufferMemoryRequirements(dev.device, p.buffer, &req);
+    // (HANG960-2) The validation layer's VUID-vkBindBufferMemory-buffer-01444 fired once per import on the GTX 960M: the driver
+    // says this buffer REQUIRES a dedicated allocation (VkMemoryDedicatedRequirements), and the import below was bound without
+    // one. Binding it that way is undefined; a GPU that reads such an import through its device address (the page table, the
+    // mirror syncs' scatter) may read something else than the guest's pages. Asked for here, chained below when required.
+    // RX_VK_IMPORT_DEDICATED=0: as before (no query, no chain)
+    static const bool dedicated_on = !getenv("RX_VK_IMPORT_DEDICATED") || atoi(getenv("RX_VK_IMPORT_DEDICATED")) != 0;
+    VkMemoryDedicatedRequirements ded{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
+    if (dedicated_on) {
+        VkBufferMemoryRequirementsInfo2 ri{VK_STRUCTURE_TYPE_BUFFER_MEMORY_REQUIREMENTS_INFO_2};
+        ri.buffer = p.buffer;
+        VkMemoryRequirements2 r2{VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2};
+        r2.pNext = &ded;
+        vkGetBufferMemoryRequirements2(dev.device, &ri, &r2);
+        req = r2.memoryRequirements;
+        static std::atomic<int> told{0};
+        if (told++ < 12)
+            logf("vk: import %#llx..%#llx: the buffer %s a dedicated allocation (prefers %d, requires %d), size %llu of %llu bytes",
+                 (unsigned long long)lo, (unsigned long long)hi, ded.requiresDedicatedAllocation ? "REQUIRES" : "does not require",
+                 (int)ded.prefersDedicatedAllocation, (int)ded.requiresDedicatedAllocation, (unsigned long long)req.size,
+                 (unsigned long long)bytes);
+    } else {
+        vkGetBufferMemoryRequirements(dev.device, p.buffer, &req);
+    }
     uint32_t type = UINT32_MAX;
     for (uint32_t i = 0; i < dev.memory.memoryTypeCount && type == UINT32_MAX; i++)   // (host visible, coherent)
         if ((hp.memoryTypeBits & req.memoryTypeBits) >> i & 1 &&
@@ -679,6 +701,19 @@ bool import_pool(uint64_t lo, uint64_t hi, Pool& p) {
     ai.pNext = &im;
     ai.allocationSize = bytes;
     ai.memoryTypeIndex = type;
+    // (HANG960-2) the dedicated allocation the driver asked for: VUID-VkMemoryDedicatedAllocateInfo-buffer-02965 wants the
+    // allocation as large as the buffer's requirement, which is `bytes` here (checked)
+    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    if (dedicated_on && (ded.requiresDedicatedAllocation || getenv("RX_VK_IMPORT_DEDICATED_ALWAYS")) && req.size == bytes) {
+        dedicated.buffer = p.buffer;
+        dedicated.pNext = &fl;   // (the chain: allocate info, host pointer, dedicated, device-address flags)
+        im.pNext = &dedicated;
+    } else if (dedicated_on && ded.requiresDedicatedAllocation) {
+        static int told;
+        if (told++ < 4)
+            logf("vk: import %#llx..%#llx: a dedicated allocation is required but the buffer needs %llu of %llu bytes: bound as before",
+                 (unsigned long long)lo, (unsigned long long)hi, (unsigned long long)req.size, (unsigned long long)bytes);
+    }
     const VkResult allocated = vkAllocateMemory(dev.device, &ai, nullptr, &p.memory);
     if (allocated != VK_SUCCESS && getenv("RX_VK_IMPORT_DIAG")) {
         // (diagnostics, RX_VK_IMPORT_DIAG=1, after Hookshot c4ec14b263: every refused import, with the live imports it
@@ -718,7 +753,16 @@ bool import_pool(uint64_t lo, uint64_t hi, Pool& p) {
         return false;
     }
     t3 = clk::now();
-    vkBindBufferMemory(dev.device, p.buffer, p.memory, 0);
+    const VkResult bound = vkBindBufferMemory(dev.device, p.buffer, p.memory, 0);
+    if (bound != VK_SUCCESS) {   // (HANG960-2: the result was never looked at; a failed bind left a buffer whose address the table handed to shaders)
+        logf("vk: import %#llx..%#llx: binding the buffer failed (VkResult %d)", (unsigned long long)lo, (unsigned long long)hi, (int)bound);
+        import_result = bound;
+        destroy_import_buffer(p.buffer);
+        vkFreeMemory(dev.device, p.memory, nullptr);
+        p.buffer = VK_NULL_HANDLE, p.memory = VK_NULL_HANDLE;
+        import_remember_failure(lo, hi);
+        return false;
+    }
     VkBufferDeviceAddressInfo da{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
     da.buffer = p.buffer;
     p.address = vkGetBufferDeviceAddress(dev.device, &da);

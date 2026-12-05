@@ -87,6 +87,7 @@
     X(vkBindBufferMemory)                                                                                             \
     X(vkBindImageMemory)                                                                                              \
     X(vkGetBufferMemoryRequirements)                                                                                  \
+    X(vkGetBufferMemoryRequirements2)                                                                                 \
     X(vkGetImageMemoryRequirements)                                                                                   \
     X(vkGetImageSparseMemoryRequirements)                                                                             \
     X(vkGetMemoryHostPointerPropertiesEXT)                                                                            \
