@@ -43,3 +43,30 @@ float `+0x28` the current value, `+0x18` -> float array for mode 2), s0 the floa
   s0 = 0 the guest returns at once, the mutant carries on into the zero division, which declines).
 - Not covered by the oracle: the replay's own checks of the write set against the store log (run `HL_REPLAY=0x81b409e0` in a `RX_STORE_LOG=1` check build); the unit has not run in the game.
   Hardware DZC for the lane-1 division is not raised (neither by the translation).
+
+## 2. 0x80833760 "objstep": the call-free path DONE (oracle: 0 mismatches)
+
+Path map (asm `E:\OOT\scratch-b2-p09\80833760.s`; the oracle runs the real lifted function with its three callees, 0x80210510 / 0x80834500 / 0x8020f260, as stubs that jump out of the call).
+x0 = an object record, w1 a child mask (its low four bits), w2 / w3 flag words (bit 0 of each is tested), w4 a compare value. The call-free route to the `ret` at 0x808339e0:
+1. the owner record `[x0 + 0xa8]` (when set): its int at `+0x2c` is raised to the table entry `[x0 + state * 16 + 0x1a8]` (`state` = `[x0 + 0xf4]`, signed), no store when it is already `>=`;
+2. a non-negative byte `[x0 + 0xc9]` runs the step only when the frame record's (`P = [x0 + 0x48]`) link `[P + 8 + 8 * (b < 4 ? b : 0)]` (`b` = signed byte `[P + 0x95]`) is set; a negative `b` or a null link **returns here** (stage 0, no store but the owner's);
+3. the state machine: `[x0 + 0xfc] = state`, then the new state in `[x0 + 0xf4]` (0 when request `[+0xf8]` and state are both non-zero; else 1 when both differ from 1; else 2);
+4. when bit 0 of w3 is clear and `[x0 + 0x40]` is set: the control record's byte `+0x48` is flipped (`1 - b`), and `[x0 + 0xd0]` is stored at `ctl + sxtb(new byte) * 32 + 0x24` (read before the byte store);
+5. clear fields (`[+0x104]`, `[+0xcc] &= ~0x9000`, `[+0x110]`, the per-state table slot, the halfword at `+0xc2`, four bytes at `+0x2fe / 0x306 / 0x30e / 0x316`, and seven doublewords + one word of the record `[x0 + 0x58]`);
+6. the four child records at `P + 0x28 .. 0x40` (each unmasked by bit k of w1): bit 9 of the word at `+0xa0` clear -> bits 8 and 9 cleared and `-1.0f` stored at `+0xbc`; P is re-read after each reset (a child can alias it);
+7. one draw from the xorshift generator behind `*(*(0x84c9df08))` (four words shifted, the new word `(t >> 8) ^ (w >> 19) ^ t ^ w` with `t = x ^ (x << 11)`), `0x3f800000 | (new >> 9)` minus 1.0 (exact) stored at `[x0 + 0x1f8]`;
+8. `[P' + 0xb8] = [x0 + 0xd0]` (P' re-read after the generator's stores), plus reads the guest makes for its frame record (checked readable);
+9. **the children**: each of the four links `[P' + 8 + 8k]` not masked by bit k of w1 must be null (a set one is handed to 0x80210510: **declined**); with any of bits 1..3 clear the guest's last load leaves **x0 = 0**;
+10. bit 0 of w2 clear and (w4 negative or w4 == byte `[x0 + 0xb8]`): the second walk: link `[P' + 8 + 8 * (b' < 4 ? b' : 0)]` (`b'` = signed byte `[P' + 0x95]`) must be null or `b'` negative (else 0x80834500 / 0x8020f260: declined). Returns (stage 1 / 2).
+The kernel keeps an overlay of its own writes (every read sees the writes before it, so a child record that aliases the frame pointer, the owner the object, the generator the object, ... behave as in the guest) and returns the final bytes as runs of at most 16 bytes. No FP flag (the one `fadd` is exact).
+- Declines (before any store): a path reaching a callee (every set unmasked child, the second walk's link), a read outside the guest, any access to the function's own frame (`[sp - 0x100, sp)`; the guest's own saved registers and callee record live there and the native does not write them), a store outside the guest (host).
+- Files: `engine/native/include/hl/app/ObjStateStep.h`, `engine/native/src/app/ObjStateStep.cpp`, C surface in `hl/c/hl_b2ee.h` + `src/c/hl_b2ee.cpp` (`hl_b2ee_objstep`), host unit in `engine/host/hl_b2ee.c` (gate `00000000b2ee0002`, HL_REPLAY_UNIT `objstep` with result x0, `HL_B2EE=objstep|all`, `HL_B2EE_OBJSTEP=0|1`); syntax-checked with and without `-DA64_STORE_LOG=1`.
+- **Test:** `engine/tests/test_state_oracle.py` (+ `state_oracle_lift.c`, `state_oracle_drv.cpp`): per FPCR.FZ setting, 20,000 random scenes (an object with random state words, owner / control / frame / generator records, four children, random masks and flags; a
+  quarter alias one record onto the object, ten variants including a child whose reset moves the frame pointer and a control cell filled from the byte it just flipped; a quarter of the scenes make the owner's value equal the table's): answered 17,445 (stage 0 / 1 / 2: 8,668 / 6,601 / 2,176;
+  x0 = 0 in 3,112; 151,007 byte runs stored), the guest reached a callee in 2,539 (all declined by the native; 271 of them by faulting on a field of a record the scene does not build, caught by a vectored handler), declined without reason 0, skipped (the scene's own pointers unreadable) 16,
+  **0 mismatches** (the whole window but the frame, x0, x19-x30, d8-d15, FPSR).
+- **Mutants** (45, local, `mutrun.py` + `mut_state.py`): 42 killed (every offset, the owner's test direction, the gate sign, link clamps, the state machine's three tests, the control cell's flip, sign extension and read order, the masks, each child's bit and reset, the P reload after the first / third reset, the generator's shifts, store order, float form and offset,
+  the frame copy's offset and source, the walk's bit / offsets, the x0 rule, both flag-word tests, the match rule, the second walk's clamp, the overlay itself). Survivors: `cur > want` for `cur >= want` (it stores the value already there: the same bytes; only the replay's write SET tells them apart),
+  `0xfffffeff` for `0xfffffcff` (bit 9 is known clear there: equivalent), the mask `0xfff` for `0xff` on w1 (only its low four bits are ever used: equivalent).
+- Not covered by the oracle: the replay's write-set check (`HL_REPLAY=0x80833760` in a `RX_STORE_LOG=1` check build); the callee paths (declined by construction); the unit has not run in the game. The guest's own stores to its frame are not made (dead memory).
+
