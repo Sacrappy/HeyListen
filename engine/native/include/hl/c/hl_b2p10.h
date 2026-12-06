@@ -47,7 +47,7 @@ typedef struct HlB2P10In {
     uint64_t mask_b;           /* x3 (kept in x20): tested against the candidate's +0x30 */
     uint64_t blk;              /* x4: a pointer to the parameter block (its pointer to the float struct at +0, +8 is the record) */
     int32_t slot;              /* w5: the index into the context's table of 0x18-byte entries */
-    uint64_t sp;               /* the guest stack pointer at entry */
+    uint64_t sp;               /* the guest's FRAME sp: the entry sp minus 0xe0 (its `sub sp, sp, #0xe0`); the callees' record is at sp + 0x48 */
 } HlB2P10In;
 
 typedef struct HlB2P10Stat {

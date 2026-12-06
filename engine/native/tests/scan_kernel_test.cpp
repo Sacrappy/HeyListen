@@ -397,6 +397,14 @@ int main(int argc, char **argv) {
             lost++;
             continue;   /* (the reference does not model the lost case: nothing to compare beyond the kernel's own return) */
         }
+        /* regression (integrator's replay: 480 outside-store bytes at the ENTRY sp + 0x48): in.sp is the guest's FRAME sp (entry sp - 0xe0), the record
+           the callees read lives at in.sp + 0x48 .. +0x60, and nothing above it in the frame (up to the entry sp, here sp + 0xe0, and the caller's area
+           after it) may be stored */
+        {
+            bool bad = false;
+            for (uint64_t a : mb.stores) if (a >= bb.in.sp + 0x60 && a < bb.in.sp + 0x200) bad = true;
+            if (bad) { failures++; std::printf("case %d: a store above the callee record (the frame's sp contract)\n", i); continue; }
+        }
         if (std::memcmp(ma.mem.data(), mb.mem.data(), ma.mem.size()) != 0 || !same_logs(ma, mb)) {
             failures++;
             if (failures < 10) std::printf("case %d (seed %llx): memory or callee logs differ\n", i, (unsigned long long)seed);

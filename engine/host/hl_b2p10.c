@@ -27,6 +27,7 @@
 #define GETTER 0x81271130ULL
 #define EMIT 0x812b9c10ULL
 #define SCAN 0x8027ce80ULL
+#define SCAN_FRAME 0xe0ULL   /* the guest's `sub sp, sp, #0xe0` */
 /* the return addresses the guest's calls leave: bl 0x81271130 at 8027cf8c, bl 0x812b9c10 at 8027cfe0, blr at 8027d00c */
 #define RET_GETTER 0x8027cf90ULL
 #define RET_EMIT 0x8027cfe4ULL
@@ -124,7 +125,13 @@ static int native_scan(Ctx *c, void *user) {
     in.mask_b = c->x[3];
     in.blk = c->x[4];
     in.slot = (int32_t)(uint32_t)c->x[5];
-    in.sp = c->x[31];
+    /* the guest's frame: it does `sub sp, sp, #0xe0` and keeps x29 = sp + 0x80; the 24-byte record it passes to the emit and the callback is
+       at x29 - 0x38 = (the frame's sp) + 0x48, i.e. 0x98 BELOW the entry sp (inside this frame, not above it in the caller's: the first
+       version stored it at the entry sp + 0x48, 480 bytes of outside stores in the replay). The callees also run with the frame's sp and x29,
+       or their own frames would overwrite the record before they read it. */
+    in.sp = c->x[31] - SCAN_FRAME;
+    c->x[31] = in.sp;
+    c->x[29] = in.sp + 0x80;
     HlB2P10Stat st;
     const int rc = hl_b2p10_scan(&io, &in, &st);
     if (rc == HLB2P10_DECLINE) {
@@ -137,7 +144,9 @@ static int native_scan(Ctx *c, void *user) {
         }
         return 0;
     }
-    /* the guest's epilogue: x30 and d8..d11 (their low 64 bits, the upper half zero) are the entry's */
+    /* the guest's epilogue: sp, x29, x30 and d8..d11 (their low 64 bits, the upper half zero) are the entry's */
+    c->x[31] = saved.x[31];
+    c->x[29] = saved.x[29];
     c->x[30] = saved.x[30];
     for (int r = 8; r <= 11; r++) {
         c->vreg[r][0] = saved.vreg[r][0];
