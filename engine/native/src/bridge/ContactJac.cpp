@@ -24,6 +24,13 @@ namespace {
 using hl::physics::Machine;
 using hl::physics::Why;
 
+#if defined(__has_include) && !defined(HL_JAC_NO_BODY)
+#if __has_include("ContactJacBody.inc")
+#define HL_JAC_HAS_BODY 1
+#endif
+#endif
+
+#ifdef HL_JAC_HAS_BODY
 bool body(Machine& m) {
 #include "ContactJacBody.inc"
 L_dec:
@@ -31,6 +38,14 @@ L_dec:
 L_end:
     return m.ok();
 }
+#else
+// The generated body is a mechanical port of game code and is never committed (git-ignored): without it the unit declines every call.
+bool body(Machine& m) {
+    m.why = Why::callout;
+    m.where = 0;
+    return false;
+}
+#endif
 
 }   // namespace
 
