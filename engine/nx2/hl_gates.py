@@ -50,6 +50,9 @@ FORM = "form 3: gate line, presence line, step hooks"
 NEXT = re.compile(r"^void f_[0-9a-f]{8}\(Ctx \*__restrict A64_NOESC c\) \{\n", re.M)
 
 
+ELIDED_FENCE = "__atomic_signal_fence(__ATOMIC_SEQ_CST); /*fe*/"   # (= nx2/fences.py SIGNAL: tests/test_fences.py checks)
+
+
 def gate_line(addr):
     return ("    { extern volatile int hl_gate_on_%s; extern int hl_gate_%s(Ctx *A64_NOESC); "
             "if (__builtin_expect(hl_gate_on_%s, 0) && hl_gate_%s(c)) return; }   /* hl gate %s */\n" % ((addr,) * 5))
@@ -644,6 +647,7 @@ def text_hash(s, addr):
     if span is None:
         return None
     body = MARK.sub("", s[span[0]:span[1]])
+    body = body.replace(ELIDED_FENCE, "recomp_barrier();")   # (nx2/fences.py: a fence it made a compiler barrier hashes as the lift wrote it)
     return hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
 
 
