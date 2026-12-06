@@ -18,6 +18,8 @@
 #include "hl_host.h"
 #include "hl_guest.h"
 #include "hl_b2r8_rec.h"
+#include "hl_replay.h"
+#include "hl_b2r8_body.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,8 +46,17 @@ static void report(int force) {
     if (!force && (now - was < 10000000000LL || InterlockedCompareExchange64(&last_report, now, was) != was)) return;
     static char buf[16384];
     lock();
-    if (rec.calls) { b8_format(&rec, buf, (int)sizeof buf); hos_log("%s", buf); }
+    if (rec.calls) b8_format(&rec, buf, (int)sizeof buf);
+    else buf[0] = 0;
     unlock();
+    /* (hos_log's own buffer is 1 KB: one call a line) */
+    for (char *p = buf; *p;) {
+        char *e = strchr(p, '\n');
+        if (e) *e = 0;
+        hos_log("%s", p);
+        if (!e) break;
+        p = e + 1;
+    }
 }
 static void report_at_exit(void) { report(1); }
 
@@ -124,6 +135,15 @@ static void start(void) {
     started = 1;
 }
 
+/* the native body (host/hl_b2r8_body.h) exists ONLY for the replay check (HL_REPLAY=0x83647b20 in a check build) until its layers cover every path of the
+   function: a decline after a store is a corruption, so there is no production path here (docs/native-engine/b2-rescue8.md, "bail sites") */
+static int native_replayed(Ctx *c, void *user) {
+    (void)user;
+    int why = 0;
+    return b2r8_body(c, NULL, &why);
+}
+HL_REPLAY_UNIT(b8_unit, 0x83647b20ULL, "0x83647b20", native_replayed, NULL, HLR_X0, 0, 0, NULL)
+
 extern volatile int hl_gate_on_83647b20;
 __attribute__((constructor)) static void hl_b2r8_switches(void) {
     const char *r = getenv("HL_B2R8_REC");
@@ -131,12 +151,13 @@ __attribute__((constructor)) static void hl_b2r8_switches(void) {
     const char *o = getenv("HL_B2R8_REC_OBJ");
     if (o && o[0]) rec_obj = atoi(o);
     if (rec_obj < 0) rec_obj = 0;
-    hl_gate_on_83647b20 = rec_on;
+    hl_gate_on_83647b20 = rec_on || hl_replay_wanted(&b8_unit);
 }
 
 /* placeholder hash, TO RETAKE (the lift leaves the function alone until it is the lift's) */
 HL_GATE(83647b20, "00000000b2ec0001") {
     if (__builtin_expect(started != 1, 0)) start();
+    if (hl_replay_wanted(&b8_unit) && hl_replay_gate(&b8_unit, c)) return 1;   /* (a check build only) */
     if (rec_on) observe(c);
     return 0;
 }

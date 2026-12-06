@@ -69,15 +69,21 @@ static inline void b8_note(B8Key *k, int have_count, int32_t ecnt, uint32_t nobj
     k->hist[b8_bucket(ecnt)]++;
 }
 
-/* the verdict: 1 when every call so far saw ONE key (the targets are fixed), 0 otherwise (or nothing seen) */
-static inline int b8_fixed(const B8Rec *r) { return r->n == 1 && !r->overflow && r->k[0].calls > 0; }
+/* the verdict: 1 when every call so far saw ONE pair of targets (count, element) whatever the owner's vtable (several classes may share the two accessors),
+   0 otherwise (or nothing seen, or a full table) */
+static inline int b8_fixed(const B8Rec *r) {
+    if (!r->n || r->overflow) return 0;
+    for (int i = 1; i < r->n; i++)
+        if (r->k[i].t_cnt != r->k[0].t_cnt || r->k[i].t_elem != r->k[0].t_elem) return 0;
+    return r->k[0].calls > 0;
+}
 
 /* the text of the report (n bytes at most), ends with a newline; returns its length */
 static inline int b8_format(const B8Rec *r, char *buf, int n) {
     int o = 0;
 #define B8P(...) do { if (o < n) o += snprintf(buf + o, (size_t)(n - o), __VA_ARGS__); } while (0)
     B8P("hl b2r8 rec: %lld calls, %d distinct (vtable, +0x1e8, +0x1f0) keys%s, accessor targets %s\n", (long long)r->calls, r->n,
-        r->overflow ? " (TABLE OVERFLOW)" : "", b8_fixed(r) ? "FIXED (one key)" : r->n ? "NOT fixed" : "not seen");
+        r->overflow ? " (TABLE OVERFLOW)" : "", b8_fixed(r) ? "FIXED (one pair of targets)" : r->n ? "NOT fixed" : "not seen");
     for (int i = 0; i < r->n; i++) {
         const B8Key *k = &r->k[i];
         B8P("hl b2r8 rec: key %d vtable %#llx count-target %#llx elem-target %#llx: %lld calls, objects %.1f a call, elements/object", i, (unsigned long long)k->vt,

@@ -23,7 +23,12 @@ int main(void) {
     CHECK(r.k[0].calls == 10 && r.k[0].ecnt_min == 0 && r.k[0].ecnt_max == 9 && r.k[0].ecnt_sum == 45 && r.k[0].objs_sum == 50);
     CHECK(r.k[0].hist[0] == 1 && r.k[0].hist[1] == 1 && r.k[0].hist[2] == 1 && r.k[0].hist[3] == 2 && r.k[0].hist[4] == 4 && r.k[0].hist[5] == 1);
     int len = b8_format(&r, buf, sizeof buf);
-    CHECK(len > 0 && strstr(buf, "FIXED (one key)") && strstr(buf, "count-target 0x2000") && strstr(buf, "min 0 max 9 mean 4.50"));
+    CHECK(len > 0 && strstr(buf, "FIXED (one pair of targets)") && strstr(buf, "count-target 0x2000") && strstr(buf, "min 0 max 9 mean 4.50"));
+    /* another vtable with the SAME two targets keeps FIXED; a different element target breaks it */
+    B8Key *kv = b8_key(&r, 0x1100, 0x2000, 0x3000);
+    CHECK(kv && r.n == 2 && b8_fixed(&r));
+    kv->calls = 1;
+    r.n--;   /* (back to one key for the next check) */
     /* a second key breaks FIXED */
     B8Key *k2 = b8_key(&r, 0x1000, 0x2000, 0x3008);
     CHECK(k2 && r.n == 2 && !b8_fixed(&r));
