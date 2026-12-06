@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1787 switches: 56 players may be told to use, 435 diagnostic, 1296 developer-only; 1545 have a real explanation and 242 are marked `undocumented`.
+1806 switches: 56 players may be told to use, 439 diagnostic, 1311 developer-only; 1564 have a real explanation and 242 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -64,12 +64,12 @@ The entries below say what each one does, its values and default, and when it is
 
 | Area | Switches | Player | Diagnostic | Developer |
 |---|---:|---:|---:|---:|
-| [Renderer](#renderer-upscaling-frame-generation-hdr-v-sync-and-presentation) | 546 | 23 | 14 | 509 |
+| [Renderer](#renderer-upscaling-frame-generation-hdr-v-sync-and-presentation) | 547 | 23 | 14 | 510 |
 | [Shaders and pipelines](#shaders-and-pipelines) | 138 | 6 | 0 | 132 |
 | [Memory and textures](#memory-and-textures) | 254 | 10 | 0 | 244 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 218 | 1 | 60 | 157 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 236 | 1 | 64 | 171 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 326 | 0 | 326 | 0 |
@@ -77,7 +77,7 @@ The entries below say what each one does, its values and default, and when it is
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
-546 switches of the renderer: the upscaler, frame generation, HDR, V-Sync and what reaches the screen.
+547 switches of the renderer: the upscaler, frame generation, HDR, V-Sync and what reaches the screen.
 
 ### Upscaling (DLSS, FSR, TAAU)
 
@@ -783,7 +783,7 @@ With the order thread only (without it the replay holds the present). RX_VK_ORDE
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:388`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:383`.
 
 #### `RX_VK_PACE` - developer
 
@@ -2875,7 +2875,7 @@ undocumented: gpu/vk/vk_draw.cpp:6169 (in `dynamic_state()`) reads it as an on/o
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:30` and 3 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:31` and 3 more places.
 
 #### `RX_VK_FREE_FINALIZED` - developer
 
@@ -3076,6 +3076,16 @@ Once another queue's work has signalled the event it goes on from there, as on t
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_replay.cpp:5907`.
+
+#### `RX_VK_HOST_READ_CACHED` - developer
+
+A type that is also HOST_CACHED holds the same bytes under the same barriers (host coherence is what the stamp protocols rest on, cached or not) and is read at memory speed: tried first, the old choice after it. RX_VK_HOST_READ_CACHED=0: the old choice only.
+
+**Values:** on or off (0, false, off, no and empty are off); the description names `0`. **Default:** off (unset).
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_hostread.h:20`.
 
 #### `RX_VK_IGNORE_DISCARD` - developer
 
@@ -4355,7 +4365,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:373`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:368`.
 
 #### `RX_VK_RB_EARLY` - developer
 
@@ -4365,7 +4375,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:23`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:24`.
 
 #### `RX_VK_RB_EARLY_PREV` - developer
 
@@ -4375,7 +4385,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:112`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:107`.
 
 #### `RX_VK_RB_EARLY_SPLIT` - developer
 
@@ -4385,7 +4395,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:284`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:279`.
 
 #### `RX_VK_RB_EARLY_STALL_MS` - developer
 
@@ -4395,7 +4405,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:305`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:300`.
 
 #### `RX_VK_RB_EARLY_WAIT_MS` - developer
 
@@ -4405,7 +4415,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:23`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbearly.cpp:24`.
 
 #### `RX_VK_RB_PROF` - developer
 
@@ -4425,7 +4435,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:148`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:143`.
 
 #### `RX_VK_RB_RANGES` - developer
 
@@ -9799,7 +9809,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-218 switches of the native engine (`HL_*`).
+236 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9915,7 +9925,7 @@ HL_GFX=0 off: the translated listener, as before HL_GFX=1 the native pass (hl::g
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:416`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:421`.
 
 #### `HL_GFX_CHECK` - diagnostic
 
@@ -9935,7 +9945,7 @@ The draw path's sub-mesh submission (guest 0x80078fc0, a virtual method its call
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:586`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:591`.
 
 #### `HL_GFX_LOG` - diagnostic
 
@@ -9945,7 +9955,7 @@ HL_GFX_LOG=1: the counters every 10 s (always with the check). The draw path's r
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:428` and 3 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:433` and 3 more places.
 
 #### `HL_GFX_PREP` - developer
 
@@ -9955,7 +9965,7 @@ The preparation (x0 block, x1 drawable, w2 not read; returns w0, bit 0: go on). 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:681`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:686`.
 
 #### `HL_GFX_PREP_STATE` - developer
 
@@ -9965,7 +9975,7 @@ That gate is also the shared preparation's own (guest 0x8008fc00, 263 callers; g
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:684`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:689`.
 
 #### `HL_GFX_REC` - developer
 
@@ -9995,7 +10005,7 @@ The draw path's render-state function (guest 0x80077d60, called directly from 25
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:512`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:517`.
 
 #### `HL_GFX_TIME` - developer
 
@@ -10015,7 +10025,7 @@ The key-0xa0 draw function (guest 0x8008d640) ---- The recording job's item body
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:789`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_gfx.c:794`.
 
 #### `HL_GFX_VAR_CHECK` - diagnostic
 
@@ -10045,7 +10055,7 @@ A pass runs on this thread and is being recorded the render-state function's tra
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1808`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1843`.
 
 #### `HL_REC_LOCK_STAT` - developer
 
@@ -10055,7 +10065,7 @@ A pass runs on this thread and is being recorded the render-state function's tra
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1666`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1701`.
 
 #### `HL_REC_REPLAYED_US` - developer
 
@@ -10065,7 +10075,17 @@ A pass runs on this thread and is being recorded the render-state function's tra
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1778`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1813`.
+
+#### `HL_REC_SPARE_SEG` - developer
+
+(The command buffers' segments, for the recordings' log line) (HOS_NVN_CALL_REF: below) (b2-host, HL_REC_SPARE_SEG, on by default; 0: off) The segment of a command buffer let go stays with the thread for the next one it gets: a command buffer starts at 64 KiB and regrows by doubling with a copy of what it holds (cmd_reserve_rec), and 37 % of the samples of the guest function that calls CallCommands (rank 35, 0x806688c0) were that copy, under inline_recording: the buffers a job initializes each frame grow to the size the last ones had, again. A segment's capacity is nowhere in what the game or the replay sees (the records and the accounting are the same bytes); the thread holds one at most (the larger of those let go), and a buffer takes it only when the first records fit and it is at most SPARE_MAX, so no more memory is held than the pool kept for it before.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1564`.
 
 #### `HL_SCAN_PEEK` - developer
 
@@ -10128,6 +10148,26 @@ The call is declined, before a byte is written, for a set flag or a record flag 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3c.c:87`.
+
+#### `HL_B2G3D_LOG` - diagnostic
+
+It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3d.c:64`.
+
+#### `HL_B2G3_LOG` - diagnostic
+
+HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3.c:61`.
 
 #### `HL_CLOTH_DUMP` - diagnostic
 
@@ -10217,7 +10257,7 @@ HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine'
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:166`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:161`.
 
 #### `HL_FAULT_WATCH` - diagnostic
 
@@ -10248,6 +10288,16 @@ Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:304`.
+
+#### `HL_JAC_LOG` - diagnostic
+
+Declined (nothing written, the translated function runs): an FPCR with more than FZ, a point count outside 0..4, a value outside the exactness rules, the bounding-box helper path (deferred-list bit 4) and a contact modifier whose mask meets the pair's. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_JAC=0|1 the unit off / on (default OFF until the replay check has passed) HL_JAC_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81779980 (docs/native-engine/replay.md). Result registers: none (void).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_jac.c:70`.
 
 #### `HL_JOBGROUP_CHECK` - diagnostic
 
@@ -10359,6 +10409,16 @@ Namespace (vk_replay.cpp) (EXPO1) HL_METER_LOG=<rows>: the exposure meter's diag
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_draw.cpp:4097`.
 
+#### `HL_NODETICK_SAMPLE` - diagnostic
+
+The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.
+
+**Values:** text (`1`, `0` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g2.c:116`.
+
 #### `HL_PHASE_LOG` - diagnostic
 
 The fences' own chain is kept, so the stage's end still waits for every job. HL_PHASE_LOG=1 prints each rewired graph's fence list once. NOT a proof of independence: see game-cpu.md, eighth session.
@@ -10417,17 +10477,17 @@ HL_RB_LAG=<L> (0 or unset: off): the ranges the CPU reads back (the exposure met
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:26`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:27`.
 
 #### `HL_RB_LAG_LOG` - diagnostic
 
-undocumented: gpu/vk/vk_rbring.cpp:42 (in `frame_log_on()`) reads it as an on/off switch: `static const bool on = getenv("HL_RB_LAG_LOG") && atoi(getenv("HL_RB_LAG_LOG")) != 0;`. No comment in the source says what it changes.
+undocumented: gpu/vk/vk_rbring.cpp:43 (in `frame_log_on()`) reads it as an on/off switch: `static const bool on = getenv("HL_RB_LAG_LOG") && atoi(getenv("HL_RB_LAG_LOG")) != 0;`. No comment in the source says what it changes.
 
 **Values:** on or off (0, false, off, no and empty are off); the description names `0`. **Default:** off (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:42` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:43` and 1 more place.
 
 #### `HL_RB_R2_CHECK` - diagnostic
 
@@ -10601,6 +10661,26 @@ HL_UBO_MEMO_CHECK=1 (implies the switch): every hit is also worked out and compa
 
 ### Native engine
 
+#### `HL_B2G13` - developer
+
+Notes: docs/native-engine/b2-g13.md. Units: rebuild 0x83b873c0 the pose rebuild loop (hl/math/PoseRebuild.h): for each present bone of the state's bone set, the 3x4 pose matrix from a stored quaternion and the inverse of a parent's scale; the sub-object call 0x809f5f70 of its tail stays translated (called back into on a saved Ctx, below the entry stack pointer) HL_B2G13=rebuild the units named (a list, or "all") native; HL_B2G13_REBUILD=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x83b873c0 (or all) in a check build; every store goes through hl_replay_store.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g13.c:132`.
+
+#### `HL_B2G18` - developer
+
+Units: angle 0x8031c540 the relative angle of two quaternions and, with an output, the rotation axis (hl/math/QuatAngle.h); the arc cosine (the game's libm, reached through the import stub 0x83c61d90 -> the table entry at 0x84cdf090) stays translated pose 0x8031ef80 the lazy world-transform lookup of a pose: x0 pose, w1 bone index; answers x0 = the address of the bone's 28-byte world transform, bringing the dirty chain of ancestors up to date first (hl/math/PoseWorld.h) HL_B2G18=pose,angle the units named (a list, or "all") native; HL_B2G18_POSE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g18.c:146`.
+
 #### `HL_B2G3C_COLLIDER` - developer
 
 The call is declined, before a byte is written, for a set flag or a record flag that selects a path with a virtual call or a callee of the translation (0x8002b0a0, 0x803c76b0, 0x8016ae60, 0x839f93e0, the sin / cos helper), a blend weight other than 1.0, an owner class with other accessors than the default, a value outside the exact float rules, and the guest's own failure exits (the translation then runs, logs and returns 0). HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3C_COLLIDER=0|1 the unit off / on (default OFF until the replay check has passed) (the replay check itself needs no switch of the unit: HL_REPLAY=80162aa0) HL_B2G3C_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds): HL_REPLAY=80162aa0; the native's stores go through hl_replay_store(); inner gates answer 0 meanwhile.
@@ -10610,6 +10690,86 @@ The call is declined, before a byte is written, for a set flag or a record flag 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3c.c:87`.
+
+#### `HL_B2G3D_BVHQ` - developer
+
+It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3d.c:64`.
+
+#### `HL_B2G3_BOUNDS` - developer
+
+HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3.c:65`.
+
+#### `HL_B2G4` - developer
+
+Units: rate 0x81b3a558 the relative motion of two pose records (hl/math/PoseRate.h): the +0x70 and +0x80 vectors of an object and the copy of the second record; the angle function 0x81692750 stays translated (called back into, on the guest's stack below the entry stack pointer, as 0x8003d320's native does for 0x8003dac0); the quaternion build is the quat unit's kernel quat 0x801c0d7c the leaf that turns three rows into a quaternion (hl/math/QuatRows.h), 34 direct callers; a gate of its own HL_B2G4=rate the units named (a list, or "all") native; HL_B2G4_RATE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the quat gate's hash is a placeholder, TO RETAKE from the integrator's one check build).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g4.c:173`.
+
+#### `HL_B2G4B` - developer
+
+Notes: docs/native-engine/b2-g4b.md. Unit: skinpair 0x81cdefa0 the skinning step's pair kernel (hl/math/SkinPair.h): count entries, out[k] = ((x2[k] x x1[k]) x x0), 4x4 float matrices of 64 bytes; a leaf (no callee) HL_B2G4B=skinpair the unit native (a list, or "all"); HL_B2G4B_SKINPAIR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x81cdefa0 (or all) in a check build; the one store goes through hl_replay_store.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g4b.c:117`.
+
+#### `HL_B2G4B_SKINPAIR` - developer
+
+Notes: docs/native-engine/b2-g4b.md. Unit: skinpair 0x81cdefa0 the skinning step's pair kernel (hl/math/SkinPair.h): count entries, out[k] = ((x2[k] x x1[k]) x x0), 4x4 float matrices of 64 bytes; a leaf (no callee) HL_B2G4B=skinpair the unit native (a list, or "all"); HL_B2G4B_SKINPAIR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x81cdefa0 (or all) in a check build; the one store goes through hl_replay_store.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g4b.c:120`.
+
+#### `HL_B2G4C` - developer
+
+The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), inside the same call. HL_B2G4C=skin (or "all") the unit native; HL_B2G4C_SKIN=0|1 the same, one switch; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Declined (the translated function runs, nothing written, the Ctx untouched): an FPCR with a bit but FZ set, no Havok context on the thread yet (the function makes it), Havok's profiler on (its monitor records are the guest's), a missing global, a count past the cap, buffers that overlap, any value outside the exact rules.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g4c.c:167`.
+
+#### `HL_B2G4C_SKIN` - developer
+
+The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), inside the same call. HL_B2G4C=skin (or "all") the unit native; HL_B2G4C_SKIN=0|1 the same, one switch; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Declined (the translated function runs, nothing written, the Ctx untouched): an FPCR with a bit but FZ set, no Havok context on the thread yet (the function makes it), Havok's profiler on (its monitor records are the guest's), a missing global, a count past the cap, buffers that overlap, any value outside the exact rules.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g4c.c:169`.
+
+#### `HL_B2G7` - developer
+
+Notes, the ledger of every span of the function and the reasons for what stays translated: docs/native-engine/b2-g7.md. Units: model 0x8031ef80 the lazy "model transform of bone i" accessor of a pose record (hl/math/PoseSync.h), 43 of the evaluator's call sites; a leaf: no callee to keep translated HL_B2G7=model the units named (a list, or "all") native; HL_B2G7_MODEL=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate's hash is a placeholder (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80; until then the lift leaves the function alone).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g7.c:123`.
 
 #### `HL_CLOTH_EVERY` - developer
 
@@ -10951,6 +11111,16 @@ HL_COOP_MAXV=<m/s>: the most for 1 and 2, default 60) HL_COOP_TURN_SIGN=-1 (turn
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_cull.c:138`.
 
+#### `HL_DAC0` - developer
+
+Notes: docs/native-engine/b2-g1.md. HL_DAC0=1 native (default off until the integrator's replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x8003dac0 (a CHECK build: RX_STORE_LOG=1) the write-log replay of host/hl_replay.c on every call (docs/native-engine/replay.md). Name it alone: under a replay of the integrate operator every gate answers 0 (the nested rule).
+
+**Values:** text (`1`, `0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_dac0.c:153`.
+
 #### `HL_DISPATCH` - developer
 
 HL_DISPATCH=1 (the default, with HL_JOBS on): the stage's work is run by the native dispatcher (hl/bridge/Dispatcher.h) instead of the translated 0x8004ab40, on the same scheduler (docs/native-engine/jobs-boundary.md, "The dispatcher's protocol"). HL_DISPATCH=0: the translated dispatcher, as before. HL_DISPATCH_ALL=1 (the default, with HL_DISPATCH=1): every other caller of the dispatcher runs the native one too, through an entry gate on 0x8004ab40 (nx2/hl_gates.py puts it in the lifted code at build time): the stage's owner taking part in the stage wait 0x806afc40, the frame's last stage 0x83acfb90, and so every job body that waits for a stage.
@@ -10979,7 +11149,7 @@ HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine'
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:21`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:22`.
 
 #### `HL_EXPO_LAG` - developer
 
@@ -10989,7 +11159,7 @@ HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine'
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:21`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:22`.
 
 #### `HL_EXPO_WAIT_MS` - developer
 
@@ -10999,7 +11169,7 @@ HL_EXPO_GPU=1: the exposure meter's sums come to the game's CPU from the engine'
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:76`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_expo.cpp:71`.
 
 #### `HL_FP_EYE_OUT` - developer
 
@@ -11040,6 +11210,16 @@ The mode with the "collide" bits 0x60 (a second routine, 0x80ab1820) and any vir
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:297` and 1 more place.
+
+#### `HL_JAC` - developer
+
+Declined (nothing written, the translated function runs): an FPCR with more than FZ, a point count outside 0..4, a value outside the exactness rules, the bounding-box helper path (deferred-list bit 4) and a contact modifier whose mask meets the pair's. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_JAC=0|1 the unit off / on (default OFF until the replay check has passed) HL_JAC_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81779980 (docs/native-engine/replay.md). Result registers: none (void).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_jac.c:70`.
 
 #### `HL_JOBGROUP` - developer
 
@@ -11123,13 +11303,13 @@ Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` n
 
 #### `HL_MATH` - developer
 
-Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise ("declined") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; "all" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).
+HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).
 
 **Values:** text (`0`, `1` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 4 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 15 more places.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -11219,7 +11399,7 @@ HL_MATH_DEACT=1: sil answers the deactivation check 0x81830268 natively (exact, 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 3 more places.
 
 #### `HL_MATH_UNITS` - developer
 
@@ -11399,7 +11579,7 @@ HL_MEM_TRIM_ARENAS=<seconds> (FOOT2, 23 Nov 2026; off by default): the graphics 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:420`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:415`.
 
 #### `HL_METER_DELAY_MS` - developer
 
@@ -11409,7 +11589,7 @@ HL_MEM_TRIM_ARENAS=<seconds> (FOOT2, 23 Nov 2026; off by default): the graphics 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:421`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:416`.
 
 #### `HL_MODMGR_ARGS` - developer
 
@@ -11430,6 +11610,16 @@ HL_JOBGROUP_CHECK=1: its invariants are counted and the counters logged every 10
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_jobs.c:169`.
+
+#### `HL_NODETICK` - developer
+
+The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.
+
+**Values:** text (`1`, `0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g2.c:116`.
 
 #### `HL_NV_CACHE_DIR` - developer
 
@@ -11649,7 +11839,7 @@ undocumented: nx2/hl_gates.py:226 reads it as a text value: `return os.environ.g
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:167`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:162`.
 
 #### `HL_RB_LAG` - developer
 
@@ -11659,7 +11849,7 @@ undocumented: nx2/hl_gates.py:226 reads it as a text value: `return os.environ.g
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:26` and 2 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:27` and 2 more places.
 
 #### `HL_RB_LAG_KEEP` - developer
 
@@ -11669,7 +11859,7 @@ HL_RB_LAG_KEEP=0: as before 2026-11-23 (A/B): every learned range's binding is s
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:230`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:225`.
 
 #### `HL_RB_LAG_WAIT_MS` - developer
 
@@ -11679,7 +11869,7 @@ HL_RB_LAG_CHECK=1: the old path runs and the ring is compared with what it read 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:26`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:27`.
 
 #### `HL_RB_PICK` - developer
 
@@ -11689,7 +11879,7 @@ HL_RB_LAG_CHECK=1: the old path runs and the ring is compared with what it read 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:444`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:439`.
 
 #### `HL_RB_R2` - developer
 
@@ -11719,7 +11909,7 @@ HL_RB_LAG_CHECK=1: the old path runs and the ring is compared with what it read 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:570` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `gpu/vk/vk_rbring.cpp:565` and 1 more place.
 
 #### `HL_REGION_KEEP` - developer
 
@@ -11753,13 +11943,13 @@ That memset is the cost; no fault is taken by a loader, and nothing is read by t
 
 #### `HL_REPLAY` - developer
 
-HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).
+(Not hl_replay_wanted: the replay unit's own constructor may run after this one. HL_REPLAY set at all raises the flag; the gate itself answers 0 unless the unit is on or replayed, and start() sets the exact value at the first call).
 
-**Values:** text (`1` named). **Default:** unset.
+**Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_replay.c:55`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g13.c:142` and 1 more place.
 
 #### `HL_REPLAY_CONTROL` - developer
 
@@ -11949,7 +12139,7 @@ HOS_OPT_PERF_PACE, gpu/vk/perf_parts.h (what this thread waited on since its las
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2713`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2748`.
 
 #### `HL_UBO_MEMO` - developer
 
@@ -12591,7 +12781,7 @@ HOS_NVN_CALL_REF=1 (see flatten): not with the draw capture's list markers or th
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2275`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2310`.
 
 #### `HOS_NVN_HOLD` - developer
 
@@ -12631,7 +12821,7 @@ HOS_NVN_NO_SWEEP=1: not. "COPYMARK" (hookshot) A slice of the buckets at a time:
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1970`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2005`.
 
 #### `HOS_NVN_POLL_AWAY` - developer
 
@@ -12661,7 +12851,7 @@ HOS_NVN_REC_SHIFT=12: by page.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2190`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2225`.
 
 #### `HOS_NVN_STRICT` - developer
 
@@ -12671,7 +12861,7 @@ HOS_NVN_REC_SHIFT=12: by page.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:4028`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:4063`.
 
 ### System and services
 
@@ -12783,7 +12973,7 @@ HOS_COND_RECORD (a test, default 0: conditions read at replay). 1: words seen ho
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2495`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2530`.
 
 #### `HOS_DISCORD` - developer
 
@@ -13737,7 +13927,7 @@ HOS_MUTEX_TRACE=<ms> (diagnostic): waits longer than that are logged with the th
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:3060`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:3095`.
 
 #### `HOS_NVN_DEVINFO_LOG` - diagnostic
 
@@ -13787,17 +13977,17 @@ HOS_NVN_WATCH_DRAW=<index count> (debugging): who records indexed draws of that 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2854`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2889`.
 
 #### `HOS_NVN_WATCH_DRAW_THREAD` - diagnostic
 
-undocumented: host/nvn_native.c:2859 (in `watch_draw()`) reads it as a text value: `const char *only = getenv("HOS_NVN_WATCH_DRAW_THREAD");`. No comment in the source says what it changes.
+undocumented: host/nvn_native.c:2894 (in `watch_draw()`) reads it as a text value: `const char *only = getenv("HOS_NVN_WATCH_DRAW_THREAD");`. No comment in the source says what it changes.
 
 **Values:** text. **Default:** unset.
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2859`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2894`.
 
 #### `HOS_NVN_WATCH_RT` - diagnostic
 
@@ -13807,7 +13997,7 @@ HOS_NVN_WATCH_RT=<guest hex> (debugging): who sets that render target, as guest 
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2546`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2581`.
 
 #### `HOS_NVN_WATCH_TEX` - diagnostic
 
@@ -13817,7 +14007,7 @@ HOS_NVN_WATCH_TEX=<handle hex> (debugging): who binds that texture handle, as gu
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2787`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2822`.
 
 #### `HOS_PRESENT_TRACE` - diagnostic
 
@@ -13857,7 +14047,7 @@ CPU writes are seen through write watch (stream R2, HOS_RB_LR_LOG=1) the CPU's r
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1963`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:1998`.
 
 #### `HOS_RES_LOG` - diagnostic
 
@@ -16653,7 +16843,7 @@ With HOS_NVN_CALL_REF=1 the caller's segment gets a NOP_CALL_REF record of 32 by
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2094`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvn_native.c:2129`.
 
 #### `HOS_NVN_HOLD_CHECK` - diagnostic
 

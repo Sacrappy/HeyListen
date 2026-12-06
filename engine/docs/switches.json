@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1787,
+ "count": 1806,
  "switches": [
   {
    "name": "A64_",
@@ -1311,6 +1311,48 @@
    "use": null
   },
   {
+   "name": "HL_B2G13",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g13.c",
+     "line": 132
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-g13.md. Units: rebuild 0x83b873c0 the pose rebuild loop (hl/math/PoseRebuild.h): for each present bone of the state's bone set, the 3x4 pose matrix from a stored quaternion and the inverse of a parent's scale; the sub-object call 0x809f5f70 of its tail stays translated (called back into on a saved Ctx, below the entry stack pointer) HL_B2G13=rebuild the units named (a list, or \"all\") native; HL_B2G13_REBUILD=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x83b873c0 (or all) in a check build; every store goes through hl_replay_store.",
+   "comment": "Notes: docs/native-engine/b2-g13.md. Units: rebuild 0x83b873c0 the pose rebuild loop (hl/math/PoseRebuild.h): for each present bone of the state's bone set, the 3x4 pose matrix from a stored quaternion and the inverse of a parent's scale; the sub-object call 0x809f5f70 of its tail stays translated (called back into on a saved Ctx, below the entry stack pointer) HL_B2G13=rebuild the units named (a list, or \"all\") native; HL_B2G13_REBUILD=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x83b873c0 (or all) in a check build; every store goes through hl_replay_store.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g13.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G18",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g18.c",
+     "line": 146
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: angle 0x8031c540 the relative angle of two quaternions and, with an output, the rotation axis (hl/math/QuatAngle.h); the arc cosine (the game's libm, reached through the import stub 0x83c61d90 -> the table entry at 0x84cdf090) stays translated pose 0x8031ef80 the lazy world-transform lookup of a pose: x0 pose, w1 bone index; answers x0 = the address of the bone's 28-byte world transform, bringing the dirty chain of ancestors up to date first (hl/math/PoseWorld.h) HL_B2G18=pose,angle the units named (a list, or \"all\") native; HL_B2G18_POSE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80).",
+   "comment": "Units: angle 0x8031c540 the relative angle of two quaternions and, with an output, the rotation axis (hl/math/QuatAngle.h); the arc cosine (the game's libm, reached through the import stub 0x83c61d90 -> the table entry at 0x84cdf090) stays translated pose 0x8031ef80 the lazy world-transform lookup of a pose: x0 pose, w1 bone index; answers x0 = the address of the bone's 28-byte world transform, bringing the dirty chain of ancestors up to date first (hl/math/PoseWorld.h) HL_B2G18=pose,angle the units named (a list, or \"all\") native; HL_B2G18_POSE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g18.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G3C_COLLIDER",
    "area": "native",
    "group": "Native engine",
@@ -1348,6 +1390,216 @@
    "comment": "The call is declined, before a byte is written, for a set flag or a record flag that selects a path with a virtual call or a callee of the translation (0x8002b0a0, 0x803c76b0, 0x8016ae60, 0x839f93e0, the sin / cos helper), a blend weight other than 1.0, an owner class with other accessors than the default, a value outside the exact float rules, and the guest's own failure exits (the translation then runs, logs and returns 0). HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3C_COLLIDER=0|1 the unit off / on (default OFF until the replay check has passed) (the replay check itself needs no switch of the unit: HL_REPLAY=80162aa0) HL_B2G3C_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds): HL_REPLAY=80162aa0; the native's stores go through hl_replay_store(); inner gates answer 0 meanwhile.",
    "documented_in": null,
    "source": "comment at host/hl_b2g3c.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3D_BVHQ",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g3d.c",
+     "line": 64
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "comment": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3d.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3D_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2g3d.c",
+     "line": 64
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "comment": "It declines, before anything is done, on: an FPCR with a bit but FZ, no thread block yet, no arena object, the profiler flag on, a callee the lift has no body for. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3D_BVHQ=0|1 the unit off / on (default OFF until the replay check has passed) HL_B2G3D_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81e69500 (host/hl_replay.c, docs/native-engine/replay.md). Every store of the native goes through hl_replay_store (the table, the stack, the list, the arena's bump); the frame the guest builds below its entry sp is dead data.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3d.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3_BOUNDS",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g3.c",
+     "line": 65
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
+   "comment": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G3_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2g3.c",
+     "line": 61
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
+   "comment": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g3.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G4",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g4.c",
+     "line": 173
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: rate 0x81b3a558 the relative motion of two pose records (hl/math/PoseRate.h): the +0x70 and +0x80 vectors of an object and the copy of the second record; the angle function 0x81692750 stays translated (called back into, on the guest's stack below the entry stack pointer, as 0x8003d320's native does for 0x8003dac0); the quaternion build is the quat unit's kernel quat 0x801c0d7c the leaf that turns three rows into a quaternion (hl/math/QuatRows.h), 34 direct callers; a gate of its own HL_B2G4=rate the units named (a list, or \"all\") native; HL_B2G4_RATE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the quat gate's hash is a placeholder, TO RETAKE from the integrator's one check build).",
+   "comment": "Units: rate 0x81b3a558 the relative motion of two pose records (hl/math/PoseRate.h): the +0x70 and +0x80 vectors of an object and the copy of the second record; the angle function 0x81692750 stays translated (called back into, on the guest's stack below the entry stack pointer, as 0x8003d320's native does for 0x8003dac0); the quaternion build is the quat unit's kernel quat 0x801c0d7c the leaf that turns three rows into a quaternion (hl/math/QuatRows.h), 34 direct callers; a gate of its own HL_B2G4=rate the units named (a list, or \"all\") native; HL_B2G4_RATE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the quat gate's hash is a placeholder, TO RETAKE from the integrator's one check build).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g4.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G4B",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g4b.c",
+     "line": 117
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-g4b.md. Unit: skinpair 0x81cdefa0 the skinning step's pair kernel (hl/math/SkinPair.h): count entries, out[k] = ((x2[k] x x1[k]) x x0), 4x4 float matrices of 64 bytes; a leaf (no callee) HL_B2G4B=skinpair the unit native (a list, or \"all\"); HL_B2G4B_SKINPAIR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x81cdefa0 (or all) in a check build; the one store goes through hl_replay_store.",
+   "comment": "Notes: docs/native-engine/b2-g4b.md. Unit: skinpair 0x81cdefa0 the skinning step's pair kernel (hl/math/SkinPair.h): count entries, out[k] = ((x2[k] x x1[k]) x x0), 4x4 float matrices of 64 bytes; a leaf (no callee) HL_B2G4B=skinpair the unit native (a list, or \"all\"); HL_B2G4B_SKINPAIR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x81cdefa0 (or all) in a check build; the one store goes through hl_replay_store.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g4b.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G4B_SKINPAIR",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g4b.c",
+     "line": 120
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-g4b.md. Unit: skinpair 0x81cdefa0 the skinning step's pair kernel (hl/math/SkinPair.h): count entries, out[k] = ((x2[k] x x1[k]) x x0), 4x4 float matrices of 64 bytes; a leaf (no callee) HL_B2G4B=skinpair the unit native (a list, or \"all\"); HL_B2G4B_SKINPAIR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x81cdefa0 (or all) in a check build; the one store goes through hl_replay_store.",
+   "comment": "Notes: docs/native-engine/b2-g4b.md. Unit: skinpair 0x81cdefa0 the skinning step's pair kernel (hl/math/SkinPair.h): count entries, out[k] = ((x2[k] x x1[k]) x x0), 4x4 float matrices of 64 bytes; a leaf (no callee) HL_B2G4B=skinpair the unit native (a list, or \"all\"); HL_B2G4B_SKINPAIR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x81cdefa0 (or all) in a check build; the one store goes through hl_replay_store.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g4b.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G4C",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g4c.c",
+     "line": 167
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), inside the same call. HL_B2G4C=skin (or \"all\") the unit native; HL_B2G4C_SKIN=0|1 the same, one switch; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Declined (the translated function runs, nothing written, the Ctx untouched): an FPCR with a bit but FZ set, no Havok context on the thread yet (the function makes it), Havok's profiler on (its monitor records are the guest's), a missing global, a count past the cap, buffers that overlap, any value outside the exact rules.",
+   "comment": "The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), inside the same call. HL_B2G4C=skin (or \"all\") the unit native; HL_B2G4C_SKIN=0|1 the same, one switch; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Declined (the translated function runs, nothing written, the Ctx untouched): an FPCR with a bit but FZ set, no Havok context on the thread yet (the function makes it), Havok's profiler on (its monitor records are the guest's), a missing global, a count past the cap, buffers that overlap, any value outside the exact rules.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g4c.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G4C_SKIN",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g4c.c",
+     "line": 169
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), inside the same call. HL_B2G4C=skin (or \"all\") the unit native; HL_B2G4C_SKIN=0|1 the same, one switch; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Declined (the translated function runs, nothing written, the Ctx untouched): an FPCR with a bit but FZ set, no Havok context on the thread yet (the function makes it), Havok's profiler on (its monitor records are the guest's), a missing global, a count past the cap, buffers that overlap, any value outside the exact rules.",
+   "comment": "The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), inside the same call. HL_B2G4C=skin (or \"all\") the unit native; HL_B2G4C_SKIN=0|1 the same, one switch; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Declined (the translated function runs, nothing written, the Ctx untouched): an FPCR with a bit but FZ set, no Havok context on the thread yet (the function makes it), Havok's profiler on (its monitor records are the guest's), a missing global, a count past the cap, buffers that overlap, any value outside the exact rules.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g4c.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G7",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g7.c",
+     "line": 123
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes, the ledger of every span of the function and the reasons for what stays translated: docs/native-engine/b2-g7.md. Units: model 0x8031ef80 the lazy \"model transform of bone i\" accessor of a pose record (hl/math/PoseSync.h), 43 of the evaluator's call sites; a leaf: no callee to keep translated HL_B2G7=model the units named (a list, or \"all\") native; HL_B2G7_MODEL=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate's hash is a placeholder (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80; until then the lift leaves the function alone).",
+   "comment": "Notes, the ledger of every span of the function and the reasons for what stays translated: docs/native-engine/b2-g7.md. Units: model 0x8031ef80 the lazy \"model transform of bone i\" accessor of a pose record (hl/math/PoseSync.h), 43 of the evaluator's call sites; a leaf: no callee to keep translated HL_B2G7=model the units named (a list, or \"all\") native; HL_B2G7_MODEL=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate's hash is a placeholder (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80; until then the lift leaves the function alone).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g7.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -2209,6 +2461,27 @@
    "use": null
   },
   {
+   "name": "HL_DAC0",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_dac0.c",
+     "line": 153
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "Notes: docs/native-engine/b2-g1.md. HL_DAC0=1 native (default off until the integrator's replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x8003dac0 (a CHECK build: RX_STORE_LOG=1) the write-log replay of host/hl_replay.c on every call (docs/native-engine/replay.md). Name it alone: under a replay of the integrate operator every gate answers 0 (the nested rule).",
+   "comment": "Notes: docs/native-engine/b2-g1.md. HL_DAC0=1 native (default off until the integrator's replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x8003dac0 (a CHECK build: RX_STORE_LOG=1) the write-log replay of host/hl_replay.c on every call (docs/native-engine/replay.md). Name it alone: under a replay of the integrate operator every gate answers 0 (the nested rule).",
+   "documented_in": null,
+   "source": "comment at host/hl_dac0.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_DISPATCH",
    "area": "native",
    "group": "Native engine",
@@ -2342,7 +2615,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_expo.cpp",
-     "line": 21
+     "line": 22
     }
    ],
    "default": "off (unset)",
@@ -2363,7 +2636,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_expo.cpp",
-     "line": 21
+     "line": 22
     }
    ],
    "default": "unset",
@@ -2384,7 +2657,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_expo.cpp",
-     "line": 166
+     "line": 161
     }
    ],
    "default": "0",
@@ -2405,7 +2678,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_expo.cpp",
-     "line": 76
+     "line": 71
     }
    ],
    "default": "the engine's own value",
@@ -2489,7 +2762,7 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 416
+     "line": 421
     }
    ],
    "default": "unset",
@@ -2531,7 +2804,7 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 586
+     "line": 591
     }
    ],
    "default": "unset",
@@ -2552,19 +2825,19 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 428
+     "line": 433
     },
     {
      "path": "host/hl_gfx.c",
-     "line": 524
+     "line": 529
     },
     {
      "path": "host/hl_gfx.c",
-     "line": 599
+     "line": 604
     },
     {
      "path": "host/hl_gfx.c",
-     "line": 695
+     "line": 700
     }
    ],
    "default": "off (unset)",
@@ -2585,7 +2858,7 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 681
+     "line": 686
     }
    ],
    "default": "unset",
@@ -2606,7 +2879,7 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 684
+     "line": 689
     }
    ],
    "default": "unset",
@@ -2669,7 +2942,7 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 512
+     "line": 517
     }
    ],
    "default": "unset",
@@ -2694,7 +2967,7 @@
     },
     {
      "path": "native/src/c/hl_gfx.cpp",
-     "line": 691
+     "line": 694
     }
    ],
    "default": "unset",
@@ -2715,7 +2988,7 @@
    "files": [
     {
      "path": "host/hl_gfx.c",
-     "line": 789
+     "line": 794
     }
    ],
    "default": "unset",
@@ -2837,6 +3110,48 @@
    "comment": "Other native units answer 0 while it runs. HL_INTEGRATE_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit.",
    "documented_in": null,
    "source": "comment at host/hl_integrate.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_JAC",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_jac.c",
+     "line": 70
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Declined (nothing written, the translated function runs): an FPCR with more than FZ, a point count outside 0..4, a value outside the exactness rules, the bounding-box helper path (deferred-list bit 4) and a contact modifier whose mask meets the pair's. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_JAC=0|1 the unit off / on (default OFF until the replay check has passed) HL_JAC_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81779980 (docs/native-engine/replay.md). Result registers: none (void).",
+   "comment": "Declined (nothing written, the translated function runs): an FPCR with more than FZ, a point count outside 0..4, a value outside the exactness rules, the bounding-box helper path (deferred-list bit 4) and a contact modifier whose mask meets the pair's. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_JAC=0|1 the unit off / on (default OFF until the replay check has passed) HL_JAC_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81779980 (docs/native-engine/replay.md). Result registers: none (void).",
+   "documented_in": null,
+   "source": "comment at host/hl_jac.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_JAC_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_jac.c",
+     "line": 70
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Declined (nothing written, the translated function runs): an FPCR with more than FZ, a point count outside 0..4, a value outside the exactness rules, the bounding-box helper path (deferred-list bit 4) and a contact modifier whose mask meets the pair's. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_JAC=0|1 the unit off / on (default OFF until the replay check has passed) HL_JAC_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81779980 (docs/native-engine/replay.md). Result registers: none (void).",
+   "comment": "Declined (nothing written, the translated function runs): an FPCR with more than FZ, a point count outside 0..4, a value outside the exactness rules, the bounding-box helper path (deferred-list bit 4) and a contact modifier whose mask meets the pair's. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_JAC=0|1 the unit off / on (default OFF until the replay check has passed) HL_JAC_LOG=1 counters every 10 s and at exit (also on whenever the unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=81779980 (docs/native-engine/replay.md). Result registers: none (void).",
+   "documented_in": null,
+   "source": "comment at host/hl_jac.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -3171,8 +3486,48 @@
      "line": 81
     },
     {
+     "path": "host/hl_b2g13.c",
+     "line": 130
+    },
+    {
+     "path": "host/hl_b2g18.c",
+     "line": 144
+    },
+    {
+     "path": "host/hl_b2g2.c",
+     "line": 116
+    },
+    {
+     "path": "host/hl_b2g3.c",
+     "line": 61
+    },
+    {
      "path": "host/hl_b2g3c.c",
      "line": 87
+    },
+    {
+     "path": "host/hl_b2g3d.c",
+     "line": 64
+    },
+    {
+     "path": "host/hl_b2g4.c",
+     "line": 171
+    },
+    {
+     "path": "host/hl_b2g4b.c",
+     "line": 115
+    },
+    {
+     "path": "host/hl_b2g4c.c",
+     "line": 165
+    },
+    {
+     "path": "host/hl_b2g7.c",
+     "line": 121
+    },
+    {
+     "path": "host/hl_dac0.c",
+     "line": 153
     },
     {
      "path": "host/hl_integrate.c",
@@ -3183,16 +3538,20 @@
      "line": 304
     },
     {
+     "path": "host/hl_jac.c",
+     "line": 70
+    },
+    {
      "path": "host/hl_math.c",
      "line": 369
     }
    ],
    "default": "unset",
    "values": "text (`0`, `1` named)",
-   "explanation": "Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise (\"declined\") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).",
-   "comment": "Units (names for HL_MATH_UNITS, as hl_math.c's): basis 0x814f9460 the frame builder over an array of 0x50-byte records (rotation matrix of a quaternion, or an orthonormal frame from two vectors; hl/math/Basis.h), called directly: HL_GATE A call takes the native path only when the thread's guest FPCR has no bit but FZ set and the kernel finds every value ordinary (hl/math/Exact.h); otherwise (\"declined\") the translated function runs, as before. HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_UNITS=basis these units native (as hl_math.c's; \"all\" every unit); without it, the validated units HL_MATH_CHECK=1 the differential check: each call computes the native answer, puts the output back, runs the translated function for real and compares every byte the call may write and the FPSR (counts and the first mismatches to the log).",
+   "explanation": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
+   "comment": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
    "documented_in": null,
-   "source": "comment at host/hl_b1c.c",
+   "source": "comment at host/hl_b2g3.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -3487,6 +3846,10 @@
     {
      "path": "host/hl_b1c.c",
      "line": 81
+    },
+    {
+     "path": "host/hl_b2g2.c",
+     "line": 116
     },
     {
      "path": "host/hl_integrate.c",
@@ -3947,7 +4310,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 420
+     "line": 415
     }
    ],
    "default": "0",
@@ -3968,7 +4331,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 421
+     "line": 416
     }
    ],
    "default": "10",
@@ -4061,6 +4424,48 @@
    "comment": "HL_JOBGROUP_CHECK=1: its invariants are counted and the counters logged every 10 s. HL_MODSTAGES=1 (the default, with HL_JOBS and HL_JOBGROUP on): the module system's twins of the registration 0x800711c0 (with the group's seed) and of the stage wait 0x80070b20 are native too (hl/bridge/Stages.h; docs/native-engine/jobs-boundary.md, \"The module system's twins\"), through two entry gates. HL_MODSTAGES=0: the translated twins, as before. Their invariants are counted with HL_STAGES_CHECK=1, and each twin registration is compared with the translated twin's.",
    "documented_in": null,
    "source": "comment at host/hl_jobs.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_NODETICK",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g2.c",
+     "line": 116
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.",
+   "comment": "The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g2.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_NODETICK_SAMPLE",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2g2.c",
+     "line": 116
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.",
+   "comment": "The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g2.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -4723,7 +5128,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 167
+     "line": 162
     }
    ],
    "default": "the engine's own value",
@@ -4744,15 +5149,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 26
+     "line": 27
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 31
+     "line": 32
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 36
+     "line": 37
     }
    ],
    "default": "off (unset)",
@@ -4773,7 +5178,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 26
+     "line": 27
     }
    ],
    "default": "unset",
@@ -4794,7 +5199,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 230
+     "line": 225
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -4815,16 +5220,16 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 42
+     "line": 43
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 177
+     "line": 172
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `0`",
-   "explanation": "undocumented: gpu/vk/vk_rbring.cpp:42 (in `frame_log_on()`) reads it as an on/off switch: `static const bool on = getenv(\"HL_RB_LAG_LOG\") && atoi(getenv(\"HL_RB_LAG_LOG\")) != 0;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_rbring.cpp:43 (in `frame_log_on()`) reads it as an on/off switch: `static const bool on = getenv(\"HL_RB_LAG_LOG\") && atoi(getenv(\"HL_RB_LAG_LOG\")) != 0;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -4840,7 +5245,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 26
+     "line": 27
     }
    ],
    "default": "unset",
@@ -4861,7 +5266,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 444
+     "line": 439
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -4966,11 +5371,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 570
+     "line": 565
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 572
+     "line": 567
     }
    ],
    "default": "0",
@@ -4991,7 +5396,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1808
+     "line": 1843
     }
    ],
    "default": "unset",
@@ -5012,7 +5417,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1666
+     "line": 1701
     }
    ],
    "default": "unset",
@@ -5033,13 +5438,34 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1778
+     "line": 1813
     }
    ],
    "default": "unset",
    "values": "text",
    "explanation": "(RECJOB1) HL_REC_REPLAYED_US=<us> (default 1000; 0: off): what the dead copies' release asks of the replay. rx_nvn_replayed() is a lock on the replay's present_mu and a vkGetSemaphoreCounterValue, and free_dead_copies called it under copy_lock at every AddControlMemory and every sweep: the six recording threads queued on copy_lock behind a driver call and a lock they share with the present (HL_REC_LOCK_STAT: 1.0 us of the 2.0 held by an AddControlMemory; \"ntdll, hookshot_vk, free_dead_copies\" is the stack of 65 of the Market's samples under it). With this switch AddControlMemory asks BEFORE it takes copy_lock, at most once in <us> across the threads (an older answer is used between; the count only rises, so an older answer lets go of less, never of a copy the replay has not passed), and not at all while no dead copy waits; the sweep uses the last answer.",
    "comment": "(RECJOB1) HL_REC_REPLAYED_US=<us> (default 1000; 0: off): what the dead copies' release asks of the replay. rx_nvn_replayed() is a lock on the replay's present_mu and a vkGetSemaphoreCounterValue, and free_dead_copies called it under copy_lock at every AddControlMemory and every sweep: the six recording threads queued on copy_lock behind a driver call and a lock they share with the present (HL_REC_LOCK_STAT: 1.0 us of the 2.0 held by an AddControlMemory; \"ntdll, hookshot_vk, free_dead_copies\" is the stack of 65 of the Market's samples under it). With this switch AddControlMemory asks BEFORE it takes copy_lock, at most once in <us> across the threads (an older answer is used between; the count only rises, so an older answer lets go of less, never of a copy the replay has not passed), and not at all while no dead copy waits; the sweep uses the last answer.",
+   "documented_in": null,
+   "source": "comment at host/nvn_native.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_REC_SPARE_SEG",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/nvn_native.c",
+     "line": 1564
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(The command buffers' segments, for the recordings' log line) (HOS_NVN_CALL_REF: below) (b2-host, HL_REC_SPARE_SEG, on by default; 0: off) The segment of a command buffer let go stays with the thread for the next one it gets: a command buffer starts at 64 KiB and regrows by doubling with a copy of what it holds (cmd_reserve_rec), and 37 % of the samples of the guest function that calls CallCommands (rank 35, 0x806688c0) were that copy, under inline_recording: the buffers a job initializes each frame grow to the size the last ones had, again. A segment's capacity is nowhere in what the game or the replay sees (the records and the accounting are the same bytes); the thread holds one at most (the larger of those let go), and a buffer takes it only when the first records fit and it is at most SPARE_MAX, so no more memory is held than the pool kept for it before.",
+   "comment": "(The command buffers' segments, for the recordings' log line) (HOS_NVN_CALL_REF: below) (b2-host, HL_REC_SPARE_SEG, on by default; 0: off) The segment of a command buffer let go stays with the thread for the next one it gets: a command buffer starts at 64 KiB and regrows by doubling with a copy of what it holds (cmd_reserve_rec), and 37 % of the samples of the guest function that calls CallCommands (rank 35, 0x806688c0) were that copy, under inline_recording: the buffers a job initializes each frame grow to the size the last ones had, again. A segment's capacity is nowhere in what the game or the replay sees (the records and the accounting are the same bytes); the thread holds one at most (the larger of those let go), and a buffer takes it only when the first records fit and it is at most SPARE_MAX, so no more memory is held than the pool kept for it before.",
    "documented_in": null,
    "source": "comment at host/nvn_native.c",
    "documented": true,
@@ -5116,16 +5542,20 @@
    "audience": "developer",
    "files": [
     {
+     "path": "host/hl_b2g13.c",
+     "line": 142
+    },
+    {
      "path": "host/hl_replay.c",
      "line": 55
     }
    ],
    "default": "unset",
-   "values": "text (`1` named)",
-   "explanation": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
-   "comment": "HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions whose native unit is replayed against the translation on every call (hex, 0x optional, separated by commas, spaces or semicolons); HL_REPLAY_CONTROL=1 runs the translation twice instead (the method's own noise); HL_REPLAY_EVERY=n replays one call in n; HL_REPLAY_LOG=n logs the first n mismatches of a unit (default 12); HL_REPLAY_REPORT_S=n seconds between the counter lines (default 60; also at exit). docs/native-engine/replay.md. Idempotent (constructors run in any order).",
+   "values": "text",
+   "explanation": "(Not hl_replay_wanted: the replay unit's own constructor may run after this one. HL_REPLAY set at all raises the flag; the gate itself answers 0 unless the unit is on or replayed, and start() sets the exact value at the first call).",
+   "comment": "(Not hl_replay_wanted: the replay unit's own constructor may run after this one. HL_REPLAY set at all raises the flag; the gate itself answers 0 unless the unit is on or replayed, and start() sets the exact value at the first call).",
    "documented_in": null,
-   "source": "comment at host/hl_replay.c",
+   "source": "comment at host/hl_b2g13.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -5979,7 +6409,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 3384
+     "line": 3419
     }
    ],
    "default": "unset",
@@ -6100,7 +6530,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2052
+     "line": 2087
     }
    ],
    "default": "unset",
@@ -6121,7 +6551,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2713
+     "line": 2748
     }
    ],
    "default": "unset",
@@ -7807,7 +8237,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2495
+     "line": 2530
     }
    ],
    "default": "0",
@@ -10624,7 +11054,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2275
+     "line": 2310
     }
    ],
    "default": "unset",
@@ -10645,7 +11075,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2094
+     "line": 2129
     }
    ],
    "default": "unset",
@@ -10666,7 +11096,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 3060
+     "line": 3095
     }
    ],
    "default": "off (unset)",
@@ -10838,7 +11268,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1970
+     "line": 2005
     }
    ],
    "default": "off (unset)",
@@ -10901,7 +11331,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2190
+     "line": 2225
     }
    ],
    "default": "unset",
@@ -10922,7 +11352,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 4028
+     "line": 4063
     }
    ],
    "default": "off (unset)",
@@ -10985,7 +11415,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2854
+     "line": 2889
     }
    ],
    "default": "unset",
@@ -11006,12 +11436,12 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2859
+     "line": 2894
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nvn_native.c:2859 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nvn_native.c:2894 (in `watch_draw()`) reads it as a text value: `const char *only = getenv(\"HOS_NVN_WATCH_DRAW_THREAD\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -11027,7 +11457,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2546
+     "line": 2581
     }
    ],
    "default": "0",
@@ -11048,7 +11478,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 2787
+     "line": 2822
     }
    ],
    "default": "0",
@@ -11857,7 +12287,7 @@
    "files": [
     {
      "path": "host/nvn_native.c",
-     "line": 1963
+     "line": 1998
     }
    ],
    "default": "unset",
@@ -23155,7 +23585,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2266
+     "line": 2301
     }
    ],
    "default": "unset",
@@ -25327,7 +25757,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 30
+     "line": 31
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -26266,6 +26696,27 @@
    "comment": "Once another queue's work has signalled the event it goes on from there, as on the console, where it would have waited on the GPU. A present, a released texture or program, a wait from another thread for the replay, or RX_VK_HOLD_MS (default 3) with one stopped, and the stopped ones go on as their waits allow, the oldest past its wait whenever all of them wait. The timeline is signalled as far as no older submission is unfinished.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_replay.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_HOST_READ_CACHED",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_hostread.h",
+     "line": 20
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`",
+   "explanation": "A type that is also HOST_CACHED holds the same bytes under the same barriers (host coherence is what the stamp protocols rest on, cached or not) and is read at memory speed: tried first, the old choice after it. RX_VK_HOST_READ_CACHED=0: the old choice only.",
+   "comment": "A type that is also HOST_CACHED holds the same bytes under the same barriers (host coherence is what the stamp protocols rest on, cached or not) and is read at memory speed: tried first, the old choice after it. RX_VK_HOST_READ_CACHED=0: the old choice only.",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_hostread.h",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -27312,7 +27763,7 @@
     },
     {
      "path": "host/nvn_native.c",
-     "line": 2946
+     "line": 2981
     }
    ],
    "default": "off (unset)",
@@ -31013,7 +31464,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 388
+     "line": 383
     }
    ],
    "default": "0",
@@ -31248,7 +31699,7 @@
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 35
+     "line": 36
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -33423,7 +33874,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 373
+     "line": 368
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33444,7 +33895,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbearly.cpp",
-     "line": 23
+     "line": 24
     }
    ],
    "default": "off (unset)",
@@ -33465,7 +33916,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbearly.cpp",
-     "line": 112
+     "line": 107
     }
    ],
    "default": "off (unset)",
@@ -33486,7 +33937,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbearly.cpp",
-     "line": 284
+     "line": 279
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33507,7 +33958,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbearly.cpp",
-     "line": 305
+     "line": 300
     }
    ],
    "default": "the engine's own value",
@@ -33528,7 +33979,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbearly.cpp",
-     "line": 23
+     "line": 24
     }
    ],
    "default": "unset",
@@ -33574,7 +34025,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 148
+     "line": 143
     }
    ],
    "default": "off (unset)",
