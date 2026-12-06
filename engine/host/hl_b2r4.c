@@ -8,14 +8,15 @@
    Units:
      planebox  0x80029240  the "box against a plane set" overlap test (hl/math/PlaneBox.h), a pure leaf: no stores, no callee
 
-   HL_B2R4=<units | all>   the units named native (default: all of them, the units are exact leaves; HL_B2R4=0 or an empty list: none)
+   HL_B2R4=<units | all>   the units named native (OFF by default, as the other units of the batch: ON only after the check build's replay is clean and the unit
+                           is measured cheaper than the translation)
    HL_B2R4_PLANEBOX=0|1    the one unit off / on
    HL_MATH=0               nothing native (hl_math.c's switch, read here too)
    The gates' hashes are placeholders (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 80029240; until then
    the lift leaves the function alone and the unit is inert). The write-log replay check of the generic module (hl_replay.c):
    HL_REPLAY=0x80029240 (or all) in a check build.
    A call is declined (the translated function runs, nothing written, the Ctx untouched) for an FPCR with a bit but FZ set, a value outside the exact
-   rules or a shape no real volume has. Counters (per thread, summed every 4096 calls of a thread) every 10 s and at exit. */
+   rules or a shape no real volume has. Counters (per thread, summed at a thread's first call and every 4096 calls) every 10 s and at exit. */
 #include "hl_host.h"
 #include "hl/c/hl_b2r4.h"
 #include "hl_guest.h"
@@ -114,11 +115,10 @@ __attribute__((constructor)) static void hl_b2r4_switches(void) {
     const char *m = getenv("HL_MATH");
     mode = m && m[0] ? atoi(m) : 1;
     chosen = getenv("HL_B2R4");
-    const int all = !chosen || !strcmp(chosen, "1");
-    const int none = chosen && (!chosen[0] || !strcmp(chosen, "0"));
+    if (chosen && (!chosen[0] || !strcmp(chosen, "0"))) chosen = NULL;
     for (int i = 0; i < B2R4_UNITS; i++) {
         B2Unit *u = &units[i];
-        u->on = mode != 0 && !none && (all || listed(chosen, u->name));
+        u->on = mode != 0 && chosen && listed(chosen, u->name);
         const char *o = getenv(u->env);
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
     }
@@ -154,7 +154,7 @@ static int gate(int i, int (*fn)(Ctx *), Ctx *c) {
     t->calls++;
     const int done = fn(c);
     t->answered += done;
-    if (__builtin_expect((t->calls & 4095) == 0, 0)) flush(i);
+    if (__builtin_expect((t->calls & 4095) == 0 || t->calls == 1, 0)) flush(i);
     return done;
 }
 
