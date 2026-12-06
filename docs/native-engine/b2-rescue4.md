@@ -59,8 +59,8 @@ test `engine/native/tests/plane_box_test.cpp`.
 - Tests. In the repo: `plane_box_test.cpp` (`python -I -B tests/test_native_engine.py --cxx clang++ --only plane_box_test.cpp`, llvm-mingw first on PATH): 400,000
   random scenes against an independent reference (host FE_INEXACT as the flag oracle), the early exits, the lazy second bound compare, infinities,
   counts: `plane_box: ok` (349,720 answered, 67,387 of them inexact, 50,280 declined, each decline a value the reference also refuses).
-  Against the real guest ARM (unicorn on the game's own code read at run time, scratch only: `E:\OOT\scratch-b2-rescue4\uc\d_pb.py`, `py -3.11`): 12 runs of
-  20,000 and 3,000-4,000 cases, FPCR.FZ on and off, wild values included: about 210,000 cases, ~180,000 answered, **0 mismatches** of x0 and of the whole
+  Against the real guest ARM (unicorn on the game's own code read at run time, scratch only: `E:\OOT\scratch-b2-rescue4\uc\d_pb.py`, `py -3.11`): 16 runs (seeds 1-3 x FZ on/off at 4,000, then 4 + 6 runs of
+  20,000 cases), FPCR.FZ on and off, wild values included: about 224,000 cases, ~195,000 answered, **0 mismatches** of x0 and of the whole
   FPSR byte (so also no IDC / IOC / UFC / OFC difference), and the guest's memory untouched.
 - Not run: the replay in a check build and the in-game timing.
 
@@ -80,7 +80,7 @@ then port element loop + record fill as one unit with `HL_REPLAY_UNIT_B` for the
 
 ## What the data says about 0x8009bb80 and 0x801d99a0 themselves (next steps for the owner of the whole-body decision)
 
-- 0x8009bb80, Field leaf samples inside its own x86: 55 % in two adjacent 52 KB of x86 (peak 11 % in one 2 KB), g6's mapping: the per-element loops over
+- 0x8009bb80, Field leaf samples inside its own x86: 55 % in one 52 KB stretch of x86 (0x56000..0x63000, peak 11 % in one 2 KB; g6's measure). g6 read its shape (not yet proven by a label mapping): the per-element loops over
   the model's element table (+0x158 / +0x30 halfword indices, the `+0x1f0` accessor tested against its default function, the native `model_sphere`
   and `0x800a8000` called per element, a 16-byte copy / add of the element's offset): guest 0x8009c224..0x8009c2e0 and 0x8009d528..0x8009d648 are the
   two loops with that shape (about 25 and 45 instructions an iteration, two calls each). They sit in the preamble BEFORE the variant selection, so
