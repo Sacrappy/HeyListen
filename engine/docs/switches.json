@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1785,
+ "count": 1787,
  "switches": [
   {
    "name": "A64_",
@@ -1308,6 +1308,48 @@
    "source": "undocumented",
    "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P18",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p18.c",
+     "line": 156
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "comment": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p18.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P18_FRAME",
+   "area": "native",
+   "group": "Timing and frame rate",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p18.c",
+     "line": 159
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "comment": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p18.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
   {
@@ -3127,6 +3169,10 @@
     {
      "path": "host/hl_b1c.c",
      "line": 81
+    },
+    {
+     "path": "host/hl_b2p18.c",
+     "line": 154
     },
     {
      "path": "host/hl_integrate.c",
@@ -5071,7 +5117,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5092,7 +5138,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5113,7 +5159,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5134,7 +5180,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5155,7 +5201,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 56
+     "line": 271
     }
    ],
    "default": "unset",
@@ -5579,7 +5625,7 @@
    "files": [
     {
      "path": "host/hl_storelog.c",
-     "line": 266
+     "line": 274
     }
    ],
    "default": "unset",
@@ -5600,7 +5646,7 @@
    "files": [
     {
      "path": "host/hl_storelog.c",
-     "line": 268
+     "line": 276
     }
    ],
    "default": "unset",
@@ -6584,12 +6630,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1058
+     "line": 1059
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1058 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1059 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -6946,12 +6992,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1137
+     "line": 1138
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1137 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1138 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7096,7 +7142,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1060
+     "line": 1061
     },
     {
      "path": "nx2/make_game.py",
@@ -7105,7 +7151,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1060 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1061 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7220,7 +7266,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 929
+     "line": 930
     },
     {
      "path": "nx2/make_game.py",
@@ -7233,7 +7279,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:929 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:930 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7891,7 +7937,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 710
+     "line": 716
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -8063,7 +8109,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 761
+     "line": 767
     }
    ],
    "default": "unset",
@@ -9531,12 +9577,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 122
+     "line": 128
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/nn_os_sync.c:122 (in `bury_locked()`) reads it as an on/off switch: `if (keep < 0) keep = getenv(\"HOS_KEEP_DEAD_OBJECTS\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:128 (in `bury_locked()`) reads it as an on/off switch: `if (keep < 0) keep = getenv(\"HOS_KEEP_DEAD_OBJECTS\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -9753,7 +9799,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 925
+     "line": 931
     }
    ],
    "default": "off (unset)",
@@ -10205,7 +10251,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 593
+     "line": 599
     }
    ],
    "default": "0",
@@ -10226,7 +10272,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 644
+     "line": 650
     }
    ],
    "default": "0",
@@ -10247,7 +10293,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 436
+     "line": 442
     }
    ],
    "default": "off (unset)",
@@ -10268,7 +10314,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 435
+     "line": 441
     }
    ],
    "default": "off (unset)",
@@ -10343,7 +10389,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 559
+     "line": 565
     }
    ],
    "default": "1",
@@ -10385,7 +10431,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 252
+     "line": 258
     }
    ],
    "default": "off (unset)",
@@ -10406,7 +10452,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 300
+     "line": 306
     }
    ],
    "default": "off (unset)",
@@ -11023,7 +11069,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 170
+     "line": 176
     }
    ],
    "default": "1",
@@ -11547,7 +11593,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1061
+     "line": 1067
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -11706,7 +11752,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1044
+     "line": 1050
     }
    ],
    "default": "the engine's own value",
@@ -11727,7 +11773,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1163
+     "line": 1169
     }
    ],
    "default": "off (unset)",
@@ -12439,12 +12485,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 459
+     "line": 465
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:459 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:465 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -12485,7 +12531,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 451
+     "line": 457
     }
    ],
    "default": "unset",
@@ -12527,7 +12573,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 168
+     "line": 174
     }
    ],
    "default": "off (unset)",
@@ -12548,12 +12594,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 316
+     "line": 322
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/nn_os_sync.c:316 (in `obj_lookup()`) reads it as an on/off switch: `if (locked_reads < 0) locked_reads = getenv(\"HOS_SYNC_TABLE_LOCK\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:322 (in `obj_lookup()`) reads it as an on/off switch: `if (locked_reads < 0) locked_reads = getenv(\"HOS_SYNC_TABLE_LOCK\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -13232,7 +13278,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 922
+     "line": 928
     }
    ],
    "default": "off (unset)",
@@ -13253,7 +13299,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 985
+     "line": 991
     }
    ],
    "default": "unset",
@@ -13274,12 +13320,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 987
+     "line": 993
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:987 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:993 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -13295,7 +13341,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 819
+     "line": 825
     }
    ],
    "default": "off (unset)",
@@ -18142,11 +18188,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 956
+     "line": 957
     },
     {
      "path": "nx2/build.py",
-     "line": 1149
+     "line": 1150
     }
    ],
    "default": "off (unset)",
@@ -18649,7 +18695,7 @@
     },
     {
      "path": "nx2/rtgen.py",
-     "line": 140
+     "line": 175
     }
    ],
    "default": "off (unset)",
@@ -30837,7 +30883,7 @@
     },
     {
      "path": "nx2/build.py",
-     "line": 1044
+     "line": 1045
     }
    ],
    "default": "off (unset)",
