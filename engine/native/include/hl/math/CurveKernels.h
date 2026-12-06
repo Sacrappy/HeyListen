@@ -5,8 +5,8 @@
 // whose four coefficients the cursor caches for the next call (armed). At t = 0 the answer is the segment's first time and at t = 1
 // its second, so the curve is a time warp over the interval.
 //
-// The table: a record gives two dequantisation pairs (time = u * a + b, value = v * c0 + c1 from the table's header) and the
-// count n; the entries are (u, v) pairs of 16 or 8 bits. The caller reads what the call needs and passes it in.
+// The table: a record gives the dequantisation pair (u a + b for a keyframe value) and the count n; the table's header gives the
+// tangent pair (v c0 + c1). The entries are (u, v) pairs of 16 or 8 bits. The caller reads what the call needs and passes it in.
 #ifndef HL_MATH_CURVE_KERNELS_H
 #define HL_MATH_CURVE_KERNELS_H
 
@@ -14,7 +14,8 @@
 
 namespace hl::math {
 
-// the cursor (x1): lo, hi (float bits at +0 and +4), index (+8), coefficients at +0xc (time_i), +0x10 (span * value_i),
+// the cursor (x1): lo, hi (key times, float bits at +0 and +4), index (+8), coefficients at +0xc (value_i),
+// +0x10 (span * tangent_i),
 // +0x14 (B), +0x18 (A), and the armed flag at +0x1c (nonzero: the coefficients are valid for this interval)
 struct CurveCursor {
     float lo = 0, hi = 0;
@@ -23,14 +24,14 @@ struct CurveCursor {
     float coef[4] = {0, 0, 0, 0};   // D, C, B, A (+0xc, +0x10, +0x14, +0x18): the answer is A t^3 + B t^2 + C t + D
 };
 
-// the record (x0) and its table: a and b (+0x24, +0x28) map an entry's time component, c0 and c1 (the table's first 8 bytes) its
-// value component; n (+0x12) counts the entries
+// the record (x0) and its table: a and b (+0x24, +0x28) map an entry's u component, c0 and c1 (the table's first 8 bytes) its
+// v component; n (+0x12) counts the entries
 struct CurveTable {
     float a = 0, b = 0, c0 = 0, c1 = 0;
     uint32_t n = 0;
 };
 
-// the entries the call reads: time and value of entry index (u_i, v_i) and of entry index + 1 (u_j, v_j); the caller reads only
+// the entries the call reads: (u, v) of entry index (u_i, v_i) and of entry index + 1 (u_j, v_j); the caller reads only
 // the ones the guest reads (entry index alone when index is the last entry; the header only when a segment is computed)
 struct CurveInput {
     float key = 0;

@@ -63,10 +63,6 @@ static void gstore(uint64_t a, const void *p, uint32_t n) { hl_replay_store(a, p
 /* guest reads that decline instead of faulting: 0 when the range is not guest memory */
 static int rd(uint64_t a, void *p, uint32_t n) { return hl_game_read(a, p, n); }
 
-static uint32_t le16(const uint8_t *b) {
-    return (uint32_t)b[0] | ((uint32_t)b[1] << 8);
-}
-
 /* ---- the segment evaluator (0x814ef920 / 0x814efa00): x0 the record (table pointer +8, count u16 +0x12, a +0x24, b +0x28),
         x1 the cursor (lo +0, hi +4, index +8, coefficients +0xc..+0x18, armed byte +0x1c), v0 the key; result s0 ---- */
 static int native_curve(Ctx *c, void *user) {
@@ -87,10 +83,12 @@ static int native_curve(Ctx *c, void *user) {
     memcpy(&in.index, sb + 8, 4);
     in.armed = sb[0x1c];
     memcpy(in.coef, sb + 0xc, 16);
+    in.wide = wide;
+    /* the table bytes the guest reads when a segment is computed (index and index + 1), or the last entry alone: nothing when armed */
+    uint8_t ent[8] = {0};
     if (in.armed == 0) {
-        /* the guest reads the record, the header and the entries of the segment: the last entry alone, or entries index and index + 1 */
         const uint32_t eb = wide ? 2 : 1;           /* bytes per component; an entry is two components */
-        uint8_t nb[2], ab[8], hd[8], rb[8] = {0};
+        uint8_t nb[2], ab[8], hd[8];
         uint64_t tbl;
         if (!rd(rec + 8, &tbl, 8) || !rd(rec + 0x12, nb, 2) || !rd(rec + 0x24, ab, 8)) { InterlockedIncrement64(&u->d_ptr); return 0; }
         in.n = (uint32_t)nb[0] | ((uint32_t)nb[1] << 8);
@@ -99,23 +97,13 @@ static int native_curve(Ctx *c, void *user) {
         if (in.n < 1 || in.index < 0 || in.index > (int32_t)in.n - 1) { InterlockedIncrement64(&u->d_range); return 0; }
         const uint64_t e0 = tbl + 8 + 2 * eb * (uint64_t)in.index;   /* entry index; entry index + 1 is 2 * eb bytes on */
         if (in.index == (int32_t)in.n - 1) {
-            if (!rd(e0, rb, 2 * eb)) { InterlockedIncrement64(&u->d_ptr); return 0; }
+            if (!rd(e0, ent, 2 * eb)) { InterlockedIncrement64(&u->d_ptr); return 0; }
         } else {
-            if (!rd(tbl, hd, 8) || !rd(e0, rb, 4 * eb)) { InterlockedIncrement64(&u->d_ptr); return 0; }
+            if (!rd(tbl, hd, 8) || !rd(e0, ent, 4 * eb)) { InterlockedIncrement64(&u->d_ptr); return 0; }
             memcpy(&in.c0, hd, 4);
             memcpy(&in.c1, hd + 4, 4);
         }
-        if (wide) {
-            in.u_i = le16(rb);
-            in.v_i = le16(rb + 2);
-            in.u_j = le16(rb + 4);
-            in.v_j = le16(rb + 6);
-        } else {
-            in.u_i = rb[0];
-            in.v_i = rb[1];
-            in.u_j = rb[2];
-            in.v_j = rb[3];
-        }
+        in.entries = ent;
     }
     HlB2P31Out out;
     if (!hl_b2p31_curve(&in, &out)) { InterlockedIncrement64(&u->d_value); return 0; }
@@ -124,7 +112,7 @@ static int native_curve(Ctx *c, void *user) {
         gstore(st + 0xc, out.coef, 16);   /* +0xc, +0x10, +0x14, +0x18 */
         gstore(st + 0x1c, &one, 1);        /* the armed byte */
     }
-    memset(c->vreg[0], 0, 16);
+    memset(c->vreg[0], 0, sizeof c->vreg[0]);
     memcpy(c->vreg[0], &out.result, 4);
     return 1;
 }

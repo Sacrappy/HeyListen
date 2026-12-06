@@ -2,15 +2,16 @@
 
 // HeyListen native engine: the curve segment evaluator of hl/math/CurveKernels.h, each float operation guarded by hl/math/Exact.h.
 //
-// The segment of entries i and j = i + 1 (times t_i, t_j; values w_i, w_j, both dequantised from the table):
-//   span = hi - lo;   dt = t_j - t_i
-//   A = span * (w_i + w_j) - 2 dt        (fused: dt * -2 added to the product)
-//   B = 3 dt - span * (2 w_i + w_j)      (fused: dt * 3 added)
-//   C = span * w_i
-//   D = t_i
+// The Hermite segment of keyframes i and j = i + 1 (values p_i, p_j = u a + b; tangents m_i, m_j = v c0 + c1; key times lo, hi):
+//   span = hi - lo;   dt = p_j - p_i
+//   A = span (m_i + m_j) - 2 dt          (fused: dt * -2 added to the product)
+//   B = 3 dt - span (2 m_i + m_j)        (fused: dt * 3 added)
+//   C = span m_i
+//   D = p_i
 //   answer = A t^3 + B t^2 + C t + D with t = (key - lo) / span
-// Read from the outside, the segment maps t = 0 to t_i and t = 1 to t_j (the coefficients sum to t_j at t = 1).
-// The last entry answers its own time alone, with no span and no key (the guest returns before it reads either).
+// The guest's own names for these are time and value (u and v of the table); the arithmetic is the same. At t = 0 the answer is p_i
+// and at t = 1 it is p_j, with slopes span m_i and span m_j at the ends (the Hermite basis). The last entry answers its own value
+// alone, with no span and no key (the guest returns before it reads either).
 // A call the guest answers with the stored coefficients (armed) evaluates the same polynomial: no table read.
 //
 // Fused operations: the guest's FMADD / FMLA round once; Guard::fma does the same (see Exact.h). The conversions of the 16- and 8-bit
@@ -62,7 +63,7 @@ int curve_eval(const CurveInput& in, CurveOutput& out) {
     const int64_t n = in.table.n;
     const int64_t i = in.cursor.index;
     if (n < 1) return kDeclined;
-    const float time_i = g.fma(b, (float)in.u_i, a);   // b + u a: the entry's time (exact conversion of the 16/8-bit component)
+    const float time_i = g.fma(b, (float)in.u_i, a);   // b + u a: the keyframe value (the conversion of a 16/8-bit component is exact)
     if (!g.ok) return kDeclined;
     if (i == n - 1) {
         out.result = time_i;
@@ -75,7 +76,7 @@ int curve_eval(const CurveInput& in, CurveOutput& out) {
     const float key = g.in(in.key);
     const float span = g.sub(hi, lo);
     const float time_j = g.fma(b, (float)in.u_j, a);
-    const float value_i = g.fma(c1, (float)in.v_i, c0);   // v c0 + c1: the table header's pair maps the value component
+    const float value_i = g.fma(c1, (float)in.v_i, c0);   // c1 + v c0: the tangent (the table header's pair)
     const float value_j = g.fma(c1, (float)in.v_j, c0);
     if (!g.ok) return kDeclined;
 
