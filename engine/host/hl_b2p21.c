@@ -82,6 +82,11 @@ static int native_mask(Ctx *c, void *user) {
         hl_replay_store(out.addr, &w, 4);
         InterlockedIncrement64(&u->stored);
     }
+    if (out.store30) {   /* stage 2: the occlusion walk's OR into rec + 0x30 (the guest makes it before the bit-3 store) */
+        const uint32_t w = out.word30;
+        hl_replay_store(out.addr30, &w, 4);
+        InterlockedIncrement64(&u->stored);
+    }
     return 1;
 }
 

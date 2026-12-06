@@ -45,3 +45,21 @@ at `x0 + 12` of its argument `rec + 0x198` and returns that pointer in x0), then
 - **Not covered by the oracle (reading only):** the write SET is checked by the 0xA5 sentinel inside the two blocks only; FPSR flags (all but IXC decline by construction), x19-x30.
   The replay (`HL_REPLAY=0x8025bcc0` in a `RX_STORE_LOG=1` check build) checks those and the callee's interplay; run it before enabling. The unit has not run in the game.
 - Risks: the callee's own branches (the wide-ratio hook writes `rec+0xb0`) run translated, so they are as in the game; `docs/SWITCHES.md` is not regenerated (`HL_B2E9`, `HL_B2E9_VIEW`).
+
+## 3. 0x835c1d10 stage 2 (occlusion mode 0) - WRITTEN, NOT ORACLE-VERIFIED
+
+- Files: `engine/native/src/math/MaskKernels.cpp` (`recip_estimate`, `cvtzs`, `Occlusion`, `occlusion_branch`; `mask_update` uses it and fills `store30/word30`),
+  `engine/native/include/hl/c/hl_b2p21.h`, `engine/host/hl_b2p21.c` (stores addr30), `engine/native/tests/mask_kernels_test.cpp` (H6 relaxed, random occlusion draws removed).
+- Oracle test written and ready: `engine/tests/{mask_oracle_lift.c, mask_oracle_drv.cpp, test_mask_oracle.py}`. It SKIPs because `f_835c1d10` is not in the local lift
+  (`E:\OOT\builder-work\sa\gen` is being regenerated; only `a64_table.c` mentions the name). Next step: when the definition exists run
+  `python -I -B engine/tests/test_mask_oracle.py --cc <llvm-mingw clang> --cxx <clang++>` (TMP/TEMP=E:/OOT/tmp), then mutate recip, box clamps, level loop, base scan, OR-vs-clear.
+- Declines: mode != 0, overlap, read outside guest, value outside the exact rules. The p21 doc's "uninitialised v2 lane" claim was wrong: lane 0 is r-s.
+- `mask_kernels_test` passes. Do NOT treat stage 2 as verified; keep it off until the oracle or the replay has run.
+
+## 4. Not done (triage and next steps)
+
+- 0x80210ae0 (p13): 826 call-free insns, 8 frontiers. Stores at 0x80210b3c and 0x80210c0c happen before a re-read of [x20], so the kernel must work on a copy of the 0x4c record
+  with a dirty mask. Plan: path-A fast unit (Fast policy, decline otherwise), oracle against the lift like unit 1.
+- 0x80833760 (p09): asm folder not found in scratch; start from the b2-p09.md path map.
+- 0x81b409e0 (p20): map the path to the mutex first; HL_REPLAY_UNIT_B with hlb_mutex_*.
+- 0x80733be0 (p15): best next candidate (1 frontier, 198 FP). 0x807352f0 (p15), 0x8020c8a0 and 0x8020dd20 (p13): untouched.
