@@ -50,6 +50,7 @@ static int native_fit(Ctx *c, void *user) {
     case HL_B2EB_BIG: InterlockedIncrement64(&d_big); return 0;
     default: InterlockedIncrement64(&d_value); return 0;
     }
+    if (out.store && (!hl_game_ok(c->x[0] + 0x618, 16) || !hl_game_ok(c->x[0] + 0x238, 112))) { InterlockedIncrement64(&d_read); return 0; }   /* a store the guest could not make: it runs */
     if (out.total) InterlockedIncrement64(&n_total);
     if (out.store) {
         const uint64_t rec = c->x[0];

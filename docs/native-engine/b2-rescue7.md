@@ -56,20 +56,34 @@ The pending oracle (`engine/tests/test_mask_oracle.py`) ran against the lifted `
   (the stub leaves the scratch unwritten), only checked to be declined; the generator no longer makes mode 3;
 - coverage: half of the scenes are now "deep" (every depth below the query, sparse flag bytes with three densities), so the walk reaches its end and `rec + 0x30` is stored.
 20,000 runs per FPCR.FZ setting: answered 19,511 (with the occlusion object 10,737; `rec+0x10` stores 14,706, `rec+0x30` stores 98), skipped 489, **0 mismatches**, v8 bad 0.
-Mutants: see the list in section 4 (the tests that follow the oracle run). The unit stays off by default until the replay has run.
+The driver now fails if the native declines a read outside the window (that count is 0: a kernel address bug can no longer hide as a skip) and counts the filler-mode declines apart (468).
+**Mutants** (33, 20,000 runs per FPCR.FZ setting, final driver): 23 killed (every pack / arithmetic order of the box, the recip index and exponent, `mx` choice, the level shift, the slot and cell
+strides, the found bits, the grid's stride, row stop, flag byte, accumulator mask and shift, the clear-versus-OR decision, the bit-0 test, `bx1` clamp, the base row). **10 survived**:
+six are equality boundaries of float compares (`f4`, the grid's and the level's `d0`, `s8 < f6a0`, `tObj > ...`, `idx < cnt16`: random floats never tie) and four are **not** equivalent and
+are therefore **not oracle-verified**: the `by0` and `by1` clamps of the box rows (a box leaving the image at the top / bottom), the level walk's multi-row step (`row_start += stride`), and the
+`+ 1` of the reciprocal estimate's rounding. They are the replay's job (`HL_REPLAY=0x835c1d10`) or need directed scenes; the stage-2 unit must stay off until then. The unit stays off by default until the replay has run.
 
 ## 3. Not done (triage and next steps)
 
-- **0x80210ae0 (p13):** 826 call-free instructions (237 FP, early `ret` at 0x80210d1c when the byte `[x2+0x96]` is negative), 8 frontiers (0x80200f10, 0x80211c00, a `blr`, 0x802175d0, 0x80204ee0 twice,
-  0x80b51ed0, a `blr`). Not started: the kernel needs the 0x4c record decoded from the callees' reads and a copy with a dirty mask (stores at 0x80210b3c and 0x80210c0c come before
+- **0x80210ae0 (p13): not started beyond the reading below.** 826 call-free instructions (237 FP, early `ret` at 0x80210d1c when the byte `[x2+0x96]` is negative), 8 frontiers (0x80200f10, 0x80211c00, a `blr`, 0x802175d0, 0x80204ee0 twice,
+  0x80b51ed0, a `blr`). Read so far (asm `E:/OOT/scratch-b2-p13/asm/80210ae0.s`): entry `[x2+0x96]` signed byte negative returns at once (no store); `rec = [[x1+0x10]+0x188] + 0x4c * (b < [[x1+0x10]+0x180] ? b : 0)`;
+  `[x2+0x48] != 0` goes to 0x80211348 (a frontier path); the first store is `[rec+0x18] = 0` at 0x80210b3c; then the record's flag word `[rec]` steers: bits of 0x5d0000 -> 0x802111dc, bit 21 ->
+  0x80211888, bit 23 -> 0x8021156c, else the FP block at 0x80210b64.. (round-to-integral `frinta` of `(s3 + s1 * s0) * 0x461c4000`, then a division by the same constant: the exact rule is
+  Arm's ties-away, not x86's `roundss`). Not started: the kernel needs the 0x4c record decoded from the callees' reads and a copy with a dirty mask (stores at 0x80210b3c and 0x80210c0c come before
   a re-read of [x20]). Next step as in `b2-rescue5.md`.
-- **0x80833760 (p09): skipped with a written reason.** 548 instructions, 5 FP, 473 call-free instructions, five calls (0x80210510 four times, 0x80834500): an object state machine
-  (an in-place xorshift PRNG step, slot tables walked by loops, a frame record handed to the callees by pointer). Every path that does real work calls translated code that reads
-  the stores made before it; the FP content is one `r - 1`. A native body would be glue around calls: nothing to gain. The path map in `b2-p09.md` stands.
-- **0x81b409e0 (p20): path mapped, not written.** Entry: `w26 = [x3+0x40]`; zero (or `s0 <= 0` with w26 in {2, 3}) returns at once with no store. Every other path first runs the
-  profiler scope: a thread-local lookup (`tpidr_el0 + 0x20`), the first-time-per-thread path calls 0x816e1700 (the mutex path of the triage), then 0x816e09e0 (timestamp), a store into the scope's
-  buffer, and 0x800430a0 (scope end, at 0x81b40b4c), **before** the compute (modes 1, 2, 3 loops of `fmul` / `fadd` on a 4x4 block of the record `x20 + 0x90`, the result stored through `[x21+0x20]`).
-  So the compute cannot be separated from the profiler calls: a native unit would be the compute loops (0x81b40b94..0x81b40de8, about 58 FP instructions, no call) entered after the
-  scope's prelude is run translated, which the gate cannot do (no mid-function entry). Needs `HL_REPLAY_UNIT_B` (`hlb_mutex_*`) and a decision on the profiler's determinism; not started.
+- **0x80833760 (p09): not attempted (analysis only; the earlier "skip" wording is withdrawn).** 548 instructions, 5 FP; 473 call-free instructions with a `ret` at 0x808339e0 and five
+  frontiers (0x80210510 four times, 0x80834500). An object state machine (an in-place xorshift PRNG step, slot tables walked by loops, a frame record handed to the callees by pointer).
+  Which conditions reach the `ret` without a call is not mapped (the p09 path map names the entry tests: `[x0+0xa8]`, the signed byte `[x0+0xc9]`, bit 0 of `w3`); the FP content is
+  a single `r - 1`, so the gain would be the integer / memory work only. Not dropped: next step is the path map of the call-free `ret` (the state the stores reach) and, if it is a
+  common path, a path-A unit that answers only that path.
+- **0x81b409e0 (p20): a call-free path A exists; not written.** Entry: `w26 = [x3+0x40]`; zero, or `s0 <= 0` with w26 in {2, 3}, returns at once with no store. Otherwise the profiler scope:
+  `slot = [tpidr_el0 + 0x20]` (the lift has `c->tpidr_el0`); slot null calls 0x816e1700 (the mutex path of the triage: decline); else `x19 = [slot + 0x3e0]`; `x19 == 0` skips every profiler call
+  (`cbz x19, 0x81b40b58`, w8 = 1) and falls into the compute with no call at all; `x19 != 0` calls 0x816e09e0 / 0x800430a0 (decline). So **path A = slot non-null and `[slot+0x3e0] == 0`**,
+  which is decidable from plain reads before any store, and is the likely production path (the profiler's per-thread record absent). The compute (0x81b40b58..0x81b40de8, 58 FP
+  instructions, no call) is a per-vertex loop over 16-byte entries (`[x22+0x28]`, count `[x22+0x30]`) transforming a 4-lane vector by the 4x4 block at `x20 + 0x90` (mode 1) or
+  with a distance test and a `fsqrt` / `fdiv` push-out (mode 3: `w26 == 3`, mode 2 similar with a scalar limit), storing through `[x21+0x20]` (mode 3, 1) or `[x23+0x18]` (mode 2).
+  Next step: read 0x81b40ce8..0x81b40de8 (mode 2) and the exit at 0x81b40de8..0x81b40e80 (it still tests w8 for the scope exit), write the kernel over a read callback, answer path A, decline the
+  rest; oracle through the lifted `f_81b409e0` with the four callees stubbed (reaching one fails the test), the TLS slot made by the driver (`c.tpidr_el0`). The view unit already calls a
+  translated callee mid-body, so a later extension that calls the profiler scope translated is possible.
 - **0x807352f0 (p15):** 672 instructions, 132 `fmadd`; the call-free prefix is only 46 instructions with 6 FP before the first call (0x802a5b60, the sqrt-slow stub). Not started.
 - **0x8020c8a0, 0x8020dd20 (p13):** glue around 6 and 7 callees (1 and 9 FP instructions in their call-free parts): skipped with that reason; 0x8020dd20 needs 0x8020c8a0 and 0x80210ae0 as units first.
