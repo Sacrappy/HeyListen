@@ -4,6 +4,7 @@
 // written from the header's description with plain float operations in the guest's order; a call the kernel answers must leave the
 // reference's bytes, a call it declines must leave the memory untouched and call nothing. The translation's replay check
 // (HL_REPLAY=0x83b873c0, engine/host/hl_b2g13.c) is the proof against the guest.
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
