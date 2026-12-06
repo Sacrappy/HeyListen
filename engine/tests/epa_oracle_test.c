@@ -17,9 +17,9 @@ HL_REPLAY_UNIT(epa_unit, 0x8173b340ULL, "epa", native_epa, NULL, HLR_X0, 0, 0, N
 
 #define O 0x30000000ull
 #define SHA 0x30010000ull
-#define SHB 0x30011000ull
-#define DISP 0x30012000ull
-#define VTAB 0x30012100ull
+#define SHB 0x30012000ull
+#define DISP 0x30015000ull
+#define VTAB 0x30015100ull
 #define OUTB 0x30020000ull
 #define ARRA 0x30021000ull
 #define ARRB 0x30022000ull
@@ -76,7 +76,20 @@ static float coord(int style) {
     }
 }
 static void make_shape(uint64_t sh, int style, float scale) {
-    const uint32_t n = 4 + rnd() % 9;
+    uint32_t n = 4 + rnd() % 9;
+    if (rnd() % 12 == 0) n = 1 + rnd() % 3;   /* a point, a segment, a triangle */
+    if (rnd() % 5 == 0) {   /* a round blob: many vertices, many polytope refinements (the 64-vertex cap, edge and face features) */
+        n = 12 + rnd() % 80;
+        *(uint32_t *)GP(sh) = n;
+        for (uint32_t i = 0; i < n; i++) {
+            float v[3], l;
+            do { for (int k = 0; k < 3; k++) v[k] = ((float)(int)(rnd() % 20001) - 10000.0f) / 10000.0f; l = v[0] * v[0] + v[1] * v[1] + v[2] * v[2]; } while (l < 0.05f || l > 1.0f);
+            l = sqrtf(l);
+            for (int k = 0; k < 3; k++) wf(sh + 0x10 + 16 * i + 4 * k, v[k] / l * scale);
+            wf(sh + 0x10 + 16 * i + 12, 0.0f);
+        }
+        return;
+    }
     *(uint32_t *)GP(sh) = n;
     for (uint32_t i = 0; i < n; i++) {
         wf(sh + 0x10 + 16 * i, coord(style) * scale);
@@ -98,8 +111,9 @@ int main(int argc, char **argv) {
     oracle_register(SLOT0, mock_support);
     oracle_register(SLOT8, mock_box);
     oracle_commit(O, 0x6000);
-    oracle_commit(SHA, 0x2000);
+    oracle_commit(SHA, 0x3000);
     oracle_commit(DISP, 0x1000);
+    oracle_commit(SHB, 0x3000);
     oracle_commit(OUTB, 0x4000);
     oracle_commit(ARRA, 0x2000);
     oracle_commit(0x3fff0000ull, 0x1000);
@@ -121,7 +135,11 @@ int main(int argc, char **argv) {
         memcpy(GP(O + 0x10), &(uint64_t){SHB}, 8);
         /* B's frame: R (rows) and the translation t */
         float R[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-        switch (rnd() % 4) {
+        switch (rnd() % 6) {
+        case 4: case 5: { /* a general rotation: a random unit quaternion */
+            float q[4], l; do { for (int k = 0; k < 4; k++) q[k] = ((float)(int)(rnd() % 2001) - 1000.0f) / 1000.0f; l = q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3]; } while (l < 0.1f || l > 1.0f); l = sqrtf(l); for (int k = 0; k < 4; k++) q[k] /= l;
+            const float w = q[0], x = q[1], y = q[2], z = q[3];
+            const float M[3][3] = {{1-2*(y*y+z*z), 2*(x*y-w*z), 2*(x*z+w*y)}, {2*(x*y+w*z), 1-2*(x*x+z*z), 2*(y*z-w*x)}, {2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)}}; memcpy(R, M, sizeof R); break; }
         case 0: break;
         case 1: { const float a = (float)(rnd() % 628) / 100.0f, cs = cosf(a), sn = sinf(a); R[0][0] = cs; R[0][1] = -sn; R[1][0] = sn; R[1][1] = cs; break; }
         case 2: { const float a = (float)(rnd() % 628) / 100.0f, cs = cosf(a), sn = sinf(a); R[1][1] = cs; R[1][2] = -sn; R[2][1] = sn; R[2][2] = cs; break; }
@@ -131,9 +149,23 @@ int main(int argc, char **argv) {
         const float reach = (rnd() % 3) ? 1.5f : 6.0f;
         for (int k = 0; k < 3; k++) wf(O + 0x50 + 4 * k, ((float)(int)(rnd() % 2001) - 1000.0f) / 1000.0f * reach * scale);
         wf(O + 0x5c, 0.0f);
-        wf(O + 0x60, rnd() % 2 ? 1e-3f : 1e-2f);
-        wf(O + 0x64, rnd() % 2 ? 1e-3f : 1e-2f);
+        static const float tols[] = {1e-3f, 1e-2f, 1e-6f, 1e-9f, 0.0f, 1e-4f};
+        wf(O + 0x60, tols[rnd() % 6]);
+        wf(O + 0x64, tols[rnd() % 6]);
         *(uint32_t *)GP(O + 0x80) = 0;
+        if (rnd() % 3 == 0) {   /* a caller's initial simplex: points of A and of B (in A's frame) */
+            const uint32_t k = 1 + rnd() % 4;
+            *(uint32_t *)GP(O + 0x80) = k;
+            for (uint32_t i = 0; i < k; i++) {
+                const uint64_t pa = SHA + 0x10 + 16 * (rnd() % *(uint32_t *)GP(SHA)), pbl = SHB + 0x10 + 16 * (rnd() % *(uint32_t *)GP(SHB));
+                float bl[3], bw[3], t3[3];
+                for (int j = 0; j < 3; j++) { bl[j] = rf(pbl + 4 * j); t3[j] = rf(O + 0x50 + 4 * j); }
+                for (int r = 0; r < 3; r++) bw[r] = (rf(O + 0x20 + 16 * r) * (bl[0] - t3[0]) + rf(O + 0x24 + 16 * r) * (bl[1] - t3[1])) + rf(O + 0x28 + 16 * r) * (bl[2] - t3[2]);
+                memcpy(GP(ARRA + 16 * i), GP(pa), 16);
+                for (int j = 0; j < 3; j++) wf(ARRB + 16 * i + 4 * j, bw[j]);
+                wf(ARRB + 16 * i + 12, 0.0f);
+            }
+        }
         memcpy(GP(O + 0x70), &(uint64_t){ARRA}, 8);
         memcpy(GP(O + 0x78), &(uint64_t){ARRB}, 8);
         Ctx c;

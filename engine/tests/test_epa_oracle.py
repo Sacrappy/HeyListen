@@ -5,6 +5,7 @@
 
 python -I -B tests/test_epa_oracle.py [trials]     (llvm-mingw clang first on PATH; TMP/TEMP on E:)
 """
+import os
 import sys
 from pathlib import Path
 
@@ -26,10 +27,15 @@ def main():
     header = lift.header(lift.closure(["8173b340"]))
     args = ["run", sys.argv[1] if len(sys.argv) > 1 else "20000"]
     rc = ol.build_and_run("epa_oracle", HERE / "epa_oracle_test.c", header, seg, [], args)
-    for m in sys.argv[2:]:   # mutation ids, each must be found
+    for m in sys.argv[2:]:   # mutant ids (host/hl_epa_body.h EPA_MUT(n)), each must be found by the replay
         if rc:
             break
-        rc = ol.build_and_run("epa_oracle", HERE / "epa_oracle_test.c", header, seg, [], ["mutate" + m, "4000"])
+        os.environ["HL_ORACLE_CFLAGS"] = "-DEPA_MUTANT=" + m
+        print("-- mutant", m)
+        rc = ol.build_and_run("epa_oracle", HERE / "epa_oracle_test.c", header, seg, [], ["mutate" + m, "6000"])
+        if rc & 0xffffffff >= 0xc0000000:   # (a mutated native can leave a state the translated helpers fault on: that is a find too)
+            print("mutant %s: the program faulted (exit %#x): found" % (m, rc & 0xffffffff))
+            rc = 0
     return rc
 
 

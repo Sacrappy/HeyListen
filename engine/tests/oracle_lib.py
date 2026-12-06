@@ -107,7 +107,7 @@ def build_and_run(name, test_c, gen_header, segments, cxx_sources, extra_args, c
         (tmp / "hl_oracle_gen.h").write_text(gen_header, encoding="utf-8")
         (tmp / "segments.bin").write_bytes(segments)
         flags = game_flags()
-        cdefs = ["-DHL_REPLAY_TEST", "-DA64_STORE_LOG", "-DA64_LIFT_ATOMIC_LOG", "-DA64_NATIVE_FP=1"] if False else ["-DHL_REPLAY_TEST", "-DA64_STORE_LOG", "-DA64_LIFT_ATOMIC_LOG"]
+        cdefs = ["-DHL_REPLAY_TEST", "-DA64_STORE_LOG", "-DA64_LIFT_ATOMIC_LOG"] + os.environ.get("HL_ORACLE_CFLAGS", "").split()   # (HL_ORACLE_CFLAGS: a unit's mutants, -DEPA_MUTANT=n)
         incs = ["-I" + str(tmp), "-I" + str(ROOT / "tests"), "-I" + str(ROOT / "host"), "-I" + str(ROOT / "native/include")] + ["-I" + str(p) for p in extra_include]
         common = ["-O1", "-Wno-unused-function", "-Wno-unused-variable", "-Wno-unused-but-set-variable", "-Wno-unused-label", *flags]
         objs = []

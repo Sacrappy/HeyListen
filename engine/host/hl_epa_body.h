@@ -36,6 +36,12 @@ enum { EPA_P_NONOVERLAP, EPA_P_VERTEX0, EPA_P_FACE_CAP, EPA_P_FACE_DONE, EPA_P_E
        EPA_P_NEWBRANCH, EPA_P_STATE8, EPA_P_STATE8_FAR, EPA_P_CAPPED, EPA_P_LOOPS, EPA_P_MODE1, EPA_P_MODE2, EPA_P_MODE3, EPA_P_N };
 typedef struct HlEpaCounters { volatile int64_t calls, answered, why[EPA_WHY_N], path[EPA_P_N]; } HlEpaCounters;
 
+/* the oracle test's mutants (tests/test_epa_oracle.py): -DEPA_MUTANT=n changes one formula; 0 (the default) is the body */
+#ifndef EPA_MUTANT
+#define EPA_MUTANT 0
+#endif
+#define EPA_MUT(n) (EPA_MUTANT == (n))
+
 typedef __m128 EpaV;
 
 typedef struct EpaCtx {
@@ -68,15 +74,16 @@ static inline float epa_fl(uint32_t b) { float f; memcpy(&f, &b, 4); return f; }
 static inline EpaV epa_neg(EpaV v) { return _mm_xor_ps(v, _mm_set1_ps(-0.0f)); }
 static inline float epa_neg1(float f) { return epa_fl(epa_bits(f) ^ 0x80000000u); }
 /* (v4s) the guest's (l0 + l1) + l2 of a product vector: FADDP, then the third lane added */
-static inline float epa_sum3(EpaV p) { float f[4]; _mm_storeu_ps(f, p); return (f[0] + f[1]) + f[2]; }
+static inline float epa_sum3(EpaV p) { float f[4]; _mm_storeu_ps(f, p); return EPA_MUT(1) ? f[0] + (f[1] + f[2]) : (f[0] + f[1]) + f[2]; }
 /* the square-root estimate of the guest: 0x1fbb4000 + (bits >>s 1) */
-static inline float epa_est(float x) { return epa_fl(0x1fbb4000u + (uint32_t)((int32_t)epa_bits(x) >> 1)); }
+static inline float epa_est(float x) { return epa_fl((EPA_MUT(2) ? 0x1fbb4001u : 0x1fbb4000u) + (uint32_t)((int32_t)epa_bits(x) >> 1)); }
 /* R * w with R's rows r0, r1, r2: lane i = r_i.x * w.x + r_i.y * w.y + r_i.z * w.z in the game's order z + (x + y); lane 3 is 0 (the guest's is unused or replaced) */
 static inline EpaV epa_mat3(EpaV r0, EpaV r1, EpaV r2, EpaV w) {
     float a[4], b[4], c[4], v[4];
     _mm_storeu_ps(a, r0); _mm_storeu_ps(b, r1); _mm_storeu_ps(c, r2); _mm_storeu_ps(v, w);
     const EpaV c0 = _mm_setr_ps(a[0], b[0], c[0], 0.0f), c1 = _mm_setr_ps(a[1], b[1], c[1], 0.0f), c2 = _mm_setr_ps(a[2], b[2], c[2], 0.0f);
     const EpaV t = _mm_add_ps(_mm_mul_ps(c0, _mm_set1_ps(v[0])), _mm_mul_ps(c1, _mm_set1_ps(v[1])));
+    if (EPA_MUT(5)) return _mm_add_ps(_mm_add_ps(_mm_mul_ps(c0, _mm_set1_ps(v[0])), _mm_mul_ps(c2, _mm_set1_ps(v[2]))), _mm_mul_ps(c1, _mm_set1_ps(v[1])));
     return _mm_add_ps(_mm_mul_ps(c2, _mm_set1_ps(v[2])), t);
 }
 static inline EpaV epa_lanes_mul(EpaV v, float s) { return _mm_mul_ps(v, _mm_set1_ps(s)); }
@@ -91,7 +98,7 @@ static inline int epa_nan(EpaCtx *e, float a, float b) {
 static inline float epa_fmax(EpaCtx *e, float a, float b) {
     if (epa_nan(e, a, b)) return 0.0f;
     if (a == b) return epa_fl(epa_bits(a) & epa_bits(b));   /* both zero: positive unless both negative */
-    return a > b ? a : b;
+    return EPA_MUT(6) ? (a < b ? a : b) : (a > b ? a : b);
 }
 
 /* a call back into translated code: the working registers x0..x5, sp = the callees' frame; MXCSR as the translation runs it (entry's) around the call */
@@ -159,7 +166,7 @@ static int b2r6_epa_body(Ctx *c, HlEpaCounters *cnt) {
     float k0 = epa_lane(k150, 0) * sAB, k1 = epa_lane(k150, 1) * sAB;
     const float dist = epa_est(epa_sum3(_mm_mul_ps(_mm_sub_ps(ctrA, rot), _mm_sub_ps(ctrA, rot))));
     const float scale = epa_fl(0x3f83d70au), eps23 = epa_fl(0x34000000u);
-    const float d0 = (k0 + dist) * scale, d1 = (k1 + dist) * scale;
+    const float d0 = (EPA_MUT(11) ? (dist + k0) * scale * 1.0000001f : (k0 + dist) * scale), d1 = (k1 + dist) * scale;
     const float tol0 = epa_gf(o + 0x60), tol1 = epa_gf(o + 0x64);
     float lim = (1024.0f * tol0) * 1024.0f;
     if (epa_nan(e, d0, lim)) goto decline_early;
@@ -330,7 +337,7 @@ static int b2r6_epa_body(Ctx *c, HlEpaCounters *cnt) {
                         if (epa_g32(la) == 0) {
                             const uint32_t b = *(const uint8_t *)GP(ent + 4u * k + 2);
                             epa_s32(o + 0xcd0, (uint32_t)h);
-                            epa_s32(o + 0xd54, epa_g32(o + 0xd54) + 1u);
+                            if (!EPA_MUT(9)) epa_s32(o + 0xd54, epa_g32(o + 0xd54) + 1u);
                             epa_s16(SILH + 2u * b, (uint32_t)h);
                         }
                     }
@@ -360,7 +367,7 @@ static int b2r6_epa_body(Ctx *c, HlEpaCounters *cnt) {
                     _mm_storeu_ps(e1, _mm_sub_ps(v1, v0));
                     _mm_storeu_ps(e2, _mm_sub_ps(v2, v0));
                     const double ax = e1[0], ay = e1[1], az = e1[2], bx = e2[0], by = e2[1], bz = e2[2];
-                    const double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+                    const double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = EPA_MUT(3) ? ay * bx - ax * by : ax * by - ay * bx;
                     const EpaV n32 = _mm_setr_ps((float)nx, (float)ny, (float)nz, 0.0f);
                     const float len = sqrtf(epa_sum3(_mm_mul_ps(n32, n32)));
                     const EpaV marg = epa_gv(o + 0xa0);
@@ -381,14 +388,14 @@ static int b2r6_epa_body(Ctx *c, HlEpaCounters *cnt) {
                     const double x = pv[0], y = pv[1], z = pv[2];
                     const double qsum = (qz * z) + ((qx * x) + (qy * y));
                     const double rsum = (rz * z) + ((rx * x) + (ry * y));
-                    const float s0n = (float)(qsum + rsum);
+                    const float s0n = EPA_MUT(10) ? (float)qsum + (float)rsum : (float)(qsum + rsum);
                     const float cc = epa_gf(o + 0xb0);
                     float s2 = cc * inv;
                     const float s0m = s0n * inv;
                     s2 = cc * s2;
                     s2 = cc * s2;
                     if (epa_nan(e, cc, s2)) goto fail;
-                    const float cn = cc > s2 ? cc : s2;
+                    const float cn = EPA_MUT(4) ? s2 : (cc > s2 ? cc : s2);
                     const float key = cn + s0m;
                     epa_sf(FARR + 4u * (uint32_t)idx, cn);
                     epa_sf(KEYS + 4u * (uint32_t)idx, key);
@@ -417,7 +424,7 @@ output:;
         if (e->why) goto fail;
         const uint32_t mode = epa_g32(o + 0x4dec);
         const int32_t idx = (int32_t)epa_g32(o + 0x4df0);
-        const EpaV nv = _mm_sub_ps(_mm_setzero_ps(), epa_gv(o + 0x4e00));
+        const EpaV nv = EPA_MUT(8) ? epa_neg(epa_gv(o + 0x4e00)) : _mm_sub_ps(_mm_setzero_ps(), epa_gv(o + 0x4e00));
         const float depth = epa_gf(o + 0x4e10);
         EpaV pt;
         uint32_t i0, i1, i2;
@@ -449,7 +456,7 @@ output:;
             float wf[4]; _mm_storeu_ps(wf, wq);
             const EpaV a = _mm_mul_ps(epa_gv(PA + 16u * i0), _mm_set1_ps(wf[0])), b = _mm_mul_ps(epa_gv(PA + 16u * i1), _mm_set1_ps(wf[1])),
                        cc = _mm_mul_ps(epa_gv(PA + 16u * i2), _mm_set1_ps(wf[2]));
-            pt = _mm_add_ps(_mm_add_ps(a, b), cc);
+            pt = EPA_MUT(7) ? _mm_add_ps(a, _mm_add_ps(b, cc)) : _mm_add_ps(_mm_add_ps(a, b), cc);
         } else { EPA_FAIL(e, EPA_WHY_LATE_BAD); goto fail; }   /* (the guest spins for ever) */
         if (i0 > 63 || i1 > 63 || i2 > 63) { EPA_FAIL(e, EPA_WHY_LATE_BAD); goto fail; }
         EpaV pa[3], pb[3];
