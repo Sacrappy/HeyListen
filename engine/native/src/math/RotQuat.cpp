@@ -126,15 +126,17 @@ int rot_quat_step(const RotQuatIn& a, RotQuatOut& out) {
     } else {
         // the powers, in the guest's order (the callbacks are pure, the translation runs them too on a decline)
         if (!a.powf || !a.ident) return 2;
-        const float pw0 = a.powf(a.user, P4, h);
-        const float pw1 = a.powf(a.user, P8, h);
-        const float pw2 = a.powf(a.user, P0c, h);
         const float eps = f32(0x3727c5acu);
         const bool small = fabs_bits(E44) < eps;   // then the game's constant takes the place of the entry's vector
         float q2[4];
-        for (int i = 0; i < 4; i++) q2[i] = small ? f32at(a.ident, 4 * i) : E0[i];
+        for (int i = 0; i < 4; i++) q2[i] = g.in(small ? f32at(a.ident, 4 * i) : E0[i]);   // checked before the callbacks
+        if (!g.ok) return 2;
+        // the three powers (translated callbacks: pure, they write nothing the guest keeps; a decline after them re-runs them)
+        const float pw0 = a.powf(a.user, P4, h);
+        const float pw1 = a.powf(a.user, P8, h);
+        const float pw2 = a.powf(a.user, P0c, h);
         const float pw[4] = {pw0, pw1, pw2, 0.0f};
-        for (int i = 0; i < 4; i++) out.e0[i] = g.mul(pw[i], q2[i]);
+        for (int i = 0; i < 4; i++) out.e0[i] = g.mul(g.in(pw[i]), q2[i]);
         if (!g.ok) return 2;
     }
 

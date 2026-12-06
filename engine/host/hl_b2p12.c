@@ -34,7 +34,7 @@ enum { U_SPAN, U_ROT, B2P12_UNITS };
 typedef struct {
     const char *name, *env;
     int on;
-    volatile LONG64 calls, answered, d_fpcr, d_ptr, d_overlap, d_value;
+    volatile LONG64 calls, answered, d_fpcr, d_ptr, d_overlap, d_value, d_after;
 } P12Unit;
 
 static P12Unit units[B2P12_UNITS] = {
@@ -43,7 +43,6 @@ static P12Unit units[B2P12_UNITS] = {
 };
 static volatile LONG started;
 static A64Fn t_powf;   /* the game's powf (0x85751000), kept translated */
-static A64Fn t_eval;   /* the game's eval (0x814efd20), kept translated: the span unit's tail call */
 
 static int listed(const char *list, const char *name) {
     if (!strcmp(list, "all")) return 1;
@@ -109,9 +108,9 @@ static int native_span(Ctx *c, void *user) {
     if (!rd(rec, rb, sizeof rb)) { InterlockedIncrement64(&u->d_ptr); return 0; }
     uint16_t flags;
     memcpy(&flags, rb + 0x10, 2);
-    if (flags & 0x4000) {   /* the game's tail call to eval: translated, with the registers as at entry */
-        t_eval(c);
-        return 1;
+    if (flags & 0x4000) {   /* the game's tail call to eval (0x814efd20): declined, the translation makes that call and eval's gate answers */
+        InterlockedIncrement64(&u->d_value);
+        return 0;
     }
     HlB2P12SpanIn in;
     in.flags = flags;
@@ -135,13 +134,16 @@ static int native_span(Ctx *c, void *user) {
     c->x[31] = sp0;
     float r;
     memcpy(&r, c->vreg[0], 4);
+    /* the guest loads the scale after the call: the callee may have written the record */
+    if (!rd(rec + 0x20, &scale, 4)) { entry_restore(&e, c); InterlockedIncrement64(&u->d_ptr); return 0; }
     float result;
-    if (hl_b2p12_span_result(r, scale, key.addend, &result) != 1) {   /* after the callback: give the entry back */
+    if (hl_b2p12_span_result(r, scale, key.addend, &result) != 1) {   /* after the callback: see docs/native-engine/b2-p12.md (incomplete) */
         entry_restore(&e, c);
-        InterlockedIncrement64(&u->d_value);
+        InterlockedIncrement64(&u->d_after);
         return 0;
     }
     set_s0(c, result);
+    memset((uint8_t *)c->vreg[8] + 8, 0, 8);   /* the guest's epilogue reloads d8 (a scalar load zeroes the upper half) */
     return 1;
 }
 
@@ -204,9 +206,10 @@ static int native_rotq(Ctx *c, void *user) {
     in.powf = damped ? slow_powf_cb : NULL;
     HlB2P12RotOut out;
     const int r = hl_b2p12_rot_quat(&in, &out);
+    c->x[31] = sp0;   /* the callbacks ran below the guest's frame: back to the function's own stack pointer */
     if (r != 1) {
         entry_restore(&e, c);
-        InterlockedIncrement64(&u->d_value);
+        InterlockedIncrement64(damped ? &u->d_after : &u->d_value);
         return 0;
     }
     /* the guest's stores: the four vectors, the flag word and the float (every byte of the entry's 0x48 the function writes) */
@@ -232,10 +235,10 @@ static void report(int force) {
     for (int i = 0; i < B2P12_UNITS; i++) {
         const P12Unit *u = &units[i];
         if (u->calls)
-            hos_log("hl b2p12: %s: calls %lld native %lld declined %lld (fpcr %lld, pointer %lld, overlap %lld, value %lld)", u->name,
-                    (long long)u->calls, (long long)u->answered,
-                    (long long)(u->d_fpcr + u->d_ptr + u->d_overlap + u->d_value), (long long)u->d_fpcr, (long long)u->d_ptr,
-                    (long long)u->d_overlap, (long long)u->d_value);
+            hos_log("hl b2p12: %s: calls %lld native %lld declined %lld (fpcr %lld, pointer %lld, overlap %lld, value %lld, after a callback %lld)",
+                    u->name, (long long)u->calls, (long long)u->answered,
+                    (long long)(u->d_fpcr + u->d_ptr + u->d_overlap + u->d_value + u->d_after), (long long)u->d_fpcr,
+                    (long long)u->d_ptr, (long long)u->d_overlap, (long long)u->d_value, (long long)u->d_after);
     }
 }
 
@@ -268,7 +271,6 @@ static void start(void) {
         Sleep(0);
     }
     t_powf = hl_translated(0x85751000ULL);
-    t_eval = hl_translated(0x814efd20ULL);
     const int supported = hl_supported_build();
     char line[256];
     int n = snprintf(line, sizeof line, "hl b2p12:");
@@ -286,9 +288,8 @@ static void start(void) {
 
 static int gate(int which, int (*fn)(Ctx *, void *), Ctx *c) {
     P12Unit *u = &units[which];
+    if (started != 1) start();   /* the translated callees (t_powf) are looked up here, before a replay can use them */
     if (hl_replay_wanted(replays[which]) && hl_replay_gate(replays[which], c)) return 1;
-    if (!u->on) return 0;
-    if (started != 1) start();
     if (!u->on) return 0;
     InterlockedIncrement64(&u->calls);
     const int done = fn(c, NULL);

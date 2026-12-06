@@ -33,9 +33,11 @@ int fold(Guard& g, const SpanIn& in, float lo, float hi, float d, bool below, in
     }
     }
     if (!g.ok) return 2;
+    const float up = g.add(lo, r), down = g.sub(hi, r);   // the guest computes both before it selects one: both are checked
+    if (!g.ok) return 2;
     const int from_lo = below ? 0 : 1;   // the guest's cset of (lo - t <= 0)
-    x = folded_side == from_lo ? g.add(lo, r) : g.sub(hi, r);
-    return g.ok ? 1 : 2;
+    x = folded_side == from_lo ? up : down;
+    return 1;
 }
 
 }   // namespace
@@ -52,6 +54,7 @@ int span_key(const SpanIn& in, SpanKey& out) {
         return 1;
     }
     const float s3 = g.sub(lo, t);   // positive exactly when the key is below the span
+    if (!g.ok) return 2;
     const bool below = s3 > 0.0f;
     const int mode = below ? (in.flags >> 8) & 3 : (in.flags >> 12) & 3;
     if (mode == 0) {   // clamp

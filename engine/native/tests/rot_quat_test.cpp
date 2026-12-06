@@ -106,9 +106,60 @@ float pw_cb(void* u, float x, float y) { return stand_in_powf(u, x, y); }
 
 bool same(const float* a, const float* b, int n) { return std::memcmp(a, b, 4u * n) == 0; }
 
+float tiny_powf(void*, float, float) { return 1.0e-40f; }   // a subnormal power: outside the exact rules after the callback
+
+// the declines the kernel must make (and a plain answered case for contrast): a NaN in the entry, a subnormal parameter, an angle past the
+// fixed-point range, a subnormal power (after its callbacks); 0 when all behave
+int hand_declines() {
+    uint8_t p[0x30] = {}, e[0x48] = {}, tbl[256 * 16] = {}, ident[16] = {};
+    const float one = 1.0f, half = 0.5f;
+    std::memcpy(p + 0x20, &half, 4);
+    std::memcpy(p + 0x24, &half, 4);
+    std::memcpy(p + 0x28, &half, 4);
+    std::memcpy(p + 0x04, &one, 4);
+    std::memcpy(p + 0x08, &one, 4);
+    std::memcpy(p + 0x0c, &one, 4);
+    for (int i = 0; i < 256 * 16; i += 4) {
+        const float v = 0.25f;
+        std::memcpy(tbl + i, &v, 4);
+    }
+    const float h = 0.01f;
+    RotQuatOut o{};
+    int bad = 0;
+    auto expect = [&](int want, const char* name, RotQuatIn in) {
+        const int st = rot_quat_step(in, o);
+        if (st != want) {
+            std::printf("hand %s: got %d want %d\n", name, st, want);
+            bad++;
+        }
+    };
+    RotQuatIn ok{p, e, tbl, ident, false, h, nullptr, pw_cb};
+    expect(1, "plain baseline", ok);
+    const float nan = std::nanf("");
+    uint8_t e_nan[0x48];
+    std::memcpy(e_nan, e, sizeof e);
+    std::memcpy(e_nan, &nan, 4);
+    expect(2, "NaN in the entry", RotQuatIn{p, e_nan, tbl, ident, false, h, nullptr, pw_cb});
+    uint8_t p_sub[0x30];
+    std::memcpy(p_sub, p, sizeof p);
+    const float sub = 1.0e-40f;
+    std::memcpy(p_sub + 0x04, &sub, 4);
+    expect(2, "subnormal parameter", RotQuatIn{p_sub, e, tbl, ident, false, h, nullptr, pw_cb});
+    uint8_t p_big[0x30];
+    std::memcpy(p_big, p, sizeof p);
+    const float huge = 1.0e10f;
+    std::memcpy(p_big + 0x20, &huge, 4);
+    p_big[2] = 0;   // angle mode: the angle times the fixed-point scale is past the int64 range
+    expect(2, "angle out of range", RotQuatIn{p_big, e, tbl, ident, false, h, nullptr, pw_cb});
+    expect(2, "subnormal power after its callbacks", RotQuatIn{p, e, tbl, ident, true, h, nullptr, tiny_powf});
+    std::printf(bad ? "hand declines: FAILED (%d)\n" : "hand declines: ok\n", bad);
+    return bad;
+}
+
 }   // namespace
 
 int main() {
+    int hand_bad = hand_declines();
     std::mt19937 rng(20261207u);
     std::uniform_real_distribution<float> U(-1.0f, 1.0f);
     long answered = 0, declined = 0, mismatch = 0, quat_n = 0, angle_n = 0, damped_n = 0;
@@ -163,7 +214,7 @@ int main() {
     }
     std::printf("rot_quat: answered %ld (quaternion %ld, angle %ld, damped %ld) declined %ld mismatches %ld\n", answered, quat_n, angle_n,
                 damped_n, declined, mismatch);
-    const int ok = mismatch == 0 && answered > 50000 && quat_n > 10000 && angle_n > 10000 && damped_n > 10000;
+    const int ok = mismatch == 0 && hand_bad == 0 && answered > 50000 && quat_n > 10000 && angle_n > 10000 && damped_n > 10000;
     std::printf(ok ? "rot_quat_test: ok\n" : "rot_quat_test: FAILED\n");
     return ok ? 0 : 1;
 }
