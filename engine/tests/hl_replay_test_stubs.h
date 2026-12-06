@@ -12,7 +12,9 @@
 typedef struct Ctx { uint64_t x[32]; uint64_t vreg[32][2]; uint64_t fpcr, fpsr; uint8_t n, z, c, v; } Ctx;
 typedef void (*A64Fn)(Ctx *);
 extern uint8_t *rt_mem;
-#define GP(a) ((void *)(rt_mem + (uint64_t)(a)))
+/* (a test may use main-image addresses such as 0x84cd64d8: those fold into a 1 MB window above the first one, so rt_mem stays small) */
+#define HLT_FOLD(a) ((uint64_t)(a) < 0x100000ULL ? (uint64_t)(a) : 0x100000ULL + ((uint64_t)(a) & 0xfffffULL))
+#define GP(a) ((void *)(rt_mem + HLT_FOLD(a)))
 #define HOS_WRITTEN(p, n) ((void)(p), (void)(n))
 void hos_log(const char *fmt, ...);
 int64_t hos_now_ns(void);
