@@ -34,7 +34,8 @@ struct PlaneSetIn {
 };
 
 // 1: answered (the list holds the result); 2: declined (the list is as it was; nothing is decided)
-int plane_set(const PlaneSetIn& in, PlaneList& list);
+// (*total is set when the answer needed the total policy: the exact-zero fused sums and binary32 midpoints the fast policy declines)
+int plane_set(const PlaneSetIn& in, PlaneList& list, bool* total = nullptr);
 
 }   // namespace hl::math
 

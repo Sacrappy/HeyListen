@@ -2,7 +2,8 @@
 
 // HeyListen native engine: the volume-plane builder of 0x80731c40 (hl/math/PlaneSet.h). Our own formulation of the game's arithmetic: every
 // operation is the guest's, in the guest's order and with its fused forms, because the planes are compared with tolerances and merged by
-// exact match of directions; the sums are written as 2x2 minors combined three at a time (chain3), the way the game's code expands them.
+// exact match of directions; the sums are written as 2x2 minors (d<a>_<b>_<c>_<d> = m[a] m[b] - m[c] m[d]; m<a>m<b> a plain product) combined three at a time in nested fused forms, as the game's code
+// expands them (the nesting was recovered with a local symbolic pass over the guest's dataflow, and is checked against the game's own function by the oracle test).
 // Exact rules: hl/math/Exact.h (the fast path) and hl/math/ArmFma.h (the total path, for the cases the fast path declines).
 #include "hl/math/PlaneSet.h"
 
@@ -85,68 +86,68 @@ struct Maps {
 template <class O>
 bool make_maps(Ops<O>& o, const float* m, const float* b, Maps& r) {
     // 2x2 minors of rows 1..3 of the 4x4 matrix (products first, then fused differences)
-    const float t1 = o.mul(m[6], m[8]), t2 = o.mul(m[6], m[11]), t3 = o.mul(m[4], m[11]), t4 = o.mul(m[7], m[10]);
-    const float t5 = o.mul(m[5], m[10]), t6 = o.mul(m[7], m[9]), t7 = o.mul(m[4], m[9]), t8 = o.mul(m[7], m[8]);
-    const float t9 = o.mul(m[5], m[8]), t10 = o.mul(m[6], m[9]), t20 = o.mul(m[5], m[11]), t25 = o.mul(m[4], m[10]);
+    const float m6m8 = o.mul(m[6], m[8]), m6m11 = o.mul(m[6], m[11]), m4m11 = o.mul(m[4], m[11]), m7m10 = o.mul(m[7], m[10]);
+    const float m5m10 = o.mul(m[5], m[10]), m7m9 = o.mul(m[7], m[9]), m4m9 = o.mul(m[4], m[9]), m7m8 = o.mul(m[7], m[8]);
+    const float m5m8 = o.mul(m[5], m[8]), m6m9 = o.mul(m[6], m[9]), m5m11 = o.mul(m[5], m[11]), m4m10 = o.mul(m[4], m[10]);
     // the determinant: row 0 against its four three-term sums, then the four of the second half
     const float det =
-        o.fmsub(m[3], o.fmadd(t1, m[13], o.fmadd(t7, m[14], o.mul(t5, m[12]))),
-        o.fmsub(m[2], o.fmadd(t6, m[12], o.fmadd(t3, m[13], o.mul(t9, m[15]))),
-        o.fmsub(m[1], o.fmadd(t8, m[14], o.fmadd(t25, m[15], o.mul(t2, m[12]))),
-        o.fmsub(m[0], o.fmadd(t4, m[13], o.fmadd(t20, m[14], o.mul(t10, m[15]))),
-        o.fmadd(m[3], o.fmadd(t10, m[12], o.fmadd(t25, m[13], o.mul(t9, m[14]))),
-        o.fmadd(m[2], o.fmadd(t8, m[13], o.fmadd(t7, m[15], o.mul(t20, m[12]))),
-        o.fmadd(m[0], o.fmadd(t6, m[14], o.fmadd(t5, m[15], o.mul(t2, m[13]))),
-                o.mul(m[1], o.fmadd(t4, m[12], o.fmadd(t3, m[14], o.mul(t1, m[15])))))))))));
+        o.fmsub(m[3], o.fmadd(m6m8, m[13], o.fmadd(m4m9, m[14], o.mul(m5m10, m[12]))),
+        o.fmsub(m[2], o.fmadd(m7m9, m[12], o.fmadd(m4m11, m[13], o.mul(m5m8, m[15]))),
+        o.fmsub(m[1], o.fmadd(m7m8, m[14], o.fmadd(m4m10, m[15], o.mul(m6m11, m[12]))),
+        o.fmsub(m[0], o.fmadd(m7m10, m[13], o.fmadd(m5m11, m[14], o.mul(m6m9, m[15]))),
+        o.fmadd(m[3], o.fmadd(m6m9, m[12], o.fmadd(m4m10, m[13], o.mul(m5m8, m[14]))),
+        o.fmadd(m[2], o.fmadd(m7m8, m[13], o.fmadd(m4m9, m[15], o.mul(m5m11, m[12]))),
+        o.fmadd(m[0], o.fmadd(m7m9, m[14], o.fmadd(m5m10, m[15], o.mul(m6m11, m[13]))),
+                o.mul(m[1], o.fmadd(m7m10, m[12], o.fmadd(m4m11, m[14], o.mul(m6m8, m[15])))))))))));
     if (!o.ok() || det == 0.0f) return false;
     // the minors the cofactors share
-    const float t49 = o.fnmsub(m[5], m[11], t6), t52 = o.fnmsub(m[7], m[10], t2);
-    const float t55 = o.fmadd(m[8], m[15], o.nmul(m[12], m[11])), t57 = o.fmadd(m[9], m[15], o.nmul(m[13], m[11]));
-    const float t59 = o.fmadd(m[6], m[15], o.nmul(m[14], m[7])), t60 = o.fmadd(m[7], m[13], o.nmul(m[15], m[5]));
-    const float t61 = o.fnmsub(m[6], m[9], t5), t62 = o.fmadd(m[10], m[15], o.nmul(m[14], m[11]));
-    const float t63 = o.fmadd(m[10], m[12], o.nmul(m[14], m[8])), t64 = o.fmadd(m[9], m[12], o.nmul(m[13], m[8]));
-    const float t66 = o.fmadd(m[10], m[13], o.nmul(m[14], m[9])), t67 = o.fnmsub(m[4], m[10], t1);
-    const float t68 = o.fmadd(m[4], m[15], o.nmul(m[12], m[7])), t70 = o.fmadd(m[5], m[14], o.nmul(m[13], m[6]));
-    const float t72 = o.fnmsub(m[7], m[8], t3), t73 = o.fmadd(m[6], m[12], o.nmul(m[14], m[4]));
-    const float t77 = o.fmadd(m[4], m[13], o.nmul(m[12], m[5])), t78 = o.fnmsub(m[5], m[8], t7);
-    const float n0 = o.neg(m[0]), n1 = o.neg(m[1]), n2 = o.neg(m[2]), n3 = o.neg(m[3]);
+    const float d5_11_7_9 = o.fnmsub(m[5], m[11], m7m9), d7_10_6_11 = o.fnmsub(m[7], m[10], m6m11);
+    const float d8_15_12_11 = o.fmadd(m[8], m[15], o.nmul(m[12], m[11])), d9_15_13_11 = o.fmadd(m[9], m[15], o.nmul(m[13], m[11]));
+    const float d6_15_14_7 = o.fmadd(m[6], m[15], o.nmul(m[14], m[7])), d7_13_15_5 = o.fmadd(m[7], m[13], o.nmul(m[15], m[5]));
+    const float d6_9_5_10 = o.fnmsub(m[6], m[9], m5m10), d10_15_14_11 = o.fmadd(m[10], m[15], o.nmul(m[14], m[11]));
+    const float d10_12_14_8 = o.fmadd(m[10], m[12], o.nmul(m[14], m[8])), d9_12_13_8 = o.fmadd(m[9], m[12], o.nmul(m[13], m[8]));
+    const float d10_13_14_9 = o.fmadd(m[10], m[13], o.nmul(m[14], m[9])), d4_10_6_8 = o.fnmsub(m[4], m[10], m6m8);
+    const float d4_15_12_7 = o.fmadd(m[4], m[15], o.nmul(m[12], m[7])), d5_14_13_6 = o.fmadd(m[5], m[14], o.nmul(m[13], m[6]));
+    const float d7_8_4_11 = o.fnmsub(m[7], m[8], m4m11), d6_12_14_4 = o.fmadd(m[6], m[12], o.nmul(m[14], m[4]));
+    const float d4_13_12_5 = o.fmadd(m[4], m[13], o.nmul(m[12], m[5])), d5_8_4_9 = o.fnmsub(m[5], m[8], m4m9);
+    const float neg_m0 = o.neg(m[0]), neg_m1 = o.neg(m[1]), neg_m2 = o.neg(m[2]), neg_m3 = o.neg(m[3]);
     float adj[16];
-    adj[0] = o.fmsub(m[7], t66, o.fmadd(m[5], t62, o.nmul(t57, m[6])));
-    adj[1] = o.fmadd(n1, t62, o.fmadd(m[2], t57, o.mul(m[3], t66)));
-    adj[2] = o.fmadd(m[3], t70, o.fmadd(m[1], t59, o.mul(m[2], t60)));
-    adj[3] = o.fmadd(m[3], t61, o.fmadd(m[1], t52, o.mul(m[2], t49)));
-    adj[4] = o.fmsub(m[4], t62, o.fmadd(m[6], t55, o.mul(m[7], t63)));
-    adj[5] = o.fmadd(n3, t63, o.fmadd(m[0], t62, o.nmul(t55, m[2])));
-    adj[6] = o.fmadd(n0, t59, o.fmadd(m[2], t68, o.mul(m[3], t73)));
-    adj[7] = o.fmadd(n0, t52, o.fmadd(m[2], t72, o.mul(m[3], t67)));
-    adj[8] = o.fmsub(m[7], t64, o.fmadd(m[4], t57, o.nmul(t55, m[5])));
-    adj[9] = o.fmadd(n0, t57, o.fmadd(m[1], t55, o.mul(m[3], t64)));
-    adj[10] = o.fmadd(n1, t68, o.fmadd(m[3], t77, o.nmul(t60, m[0])));
-    adj[11] = o.fmadd(n1, t72, o.fmadd(m[3], t78, o.nmul(t49, m[0])));
-    adj[12] = o.fmadd(m[6], t64, o.fmadd(m[4], t66, o.nmul(t63, m[5])));
-    adj[13] = o.fmadd(n0, t66, o.fmadd(m[1], t63, o.nmul(t64, m[2])));
-    adj[14] = o.fmadd(n1, t73, o.fmadd(n2, t77, o.nmul(t70, m[0])));
-    adj[15] = o.fmadd(n1, t67, o.fmadd(n2, t78, o.nmul(t61, m[0])));
+    adj[0] = o.fmsub(m[7], d10_13_14_9, o.fmadd(m[5], d10_15_14_11, o.nmul(d9_15_13_11, m[6])));
+    adj[1] = o.fmadd(neg_m1, d10_15_14_11, o.fmadd(m[2], d9_15_13_11, o.mul(m[3], d10_13_14_9)));
+    adj[2] = o.fmadd(m[3], d5_14_13_6, o.fmadd(m[1], d6_15_14_7, o.mul(m[2], d7_13_15_5)));
+    adj[3] = o.fmadd(m[3], d6_9_5_10, o.fmadd(m[1], d7_10_6_11, o.mul(m[2], d5_11_7_9)));
+    adj[4] = o.fmsub(m[4], d10_15_14_11, o.fmadd(m[6], d8_15_12_11, o.mul(m[7], d10_12_14_8)));
+    adj[5] = o.fmadd(neg_m3, d10_12_14_8, o.fmadd(m[0], d10_15_14_11, o.nmul(d8_15_12_11, m[2])));
+    adj[6] = o.fmadd(neg_m0, d6_15_14_7, o.fmadd(m[2], d4_15_12_7, o.mul(m[3], d6_12_14_4)));
+    adj[7] = o.fmadd(neg_m0, d7_10_6_11, o.fmadd(m[2], d7_8_4_11, o.mul(m[3], d4_10_6_8)));
+    adj[8] = o.fmsub(m[7], d9_12_13_8, o.fmadd(m[4], d9_15_13_11, o.nmul(d8_15_12_11, m[5])));
+    adj[9] = o.fmadd(neg_m0, d9_15_13_11, o.fmadd(m[1], d8_15_12_11, o.mul(m[3], d9_12_13_8)));
+    adj[10] = o.fmadd(neg_m1, d4_15_12_7, o.fmadd(m[3], d4_13_12_5, o.nmul(d7_13_15_5, m[0])));
+    adj[11] = o.fmadd(neg_m1, d7_8_4_11, o.fmadd(m[3], d5_8_4_9, o.nmul(d5_11_7_9, m[0])));
+    adj[12] = o.fmadd(m[6], d9_12_13_8, o.fmadd(m[4], d10_13_14_9, o.nmul(d10_12_14_8, m[5])));
+    adj[13] = o.fmadd(neg_m0, d10_13_14_9, o.fmadd(m[1], d10_12_14_8, o.nmul(d9_12_13_8, m[2])));
+    adj[14] = o.fmadd(neg_m1, d6_12_14_4, o.fmadd(neg_m2, d4_13_12_5, o.nmul(d5_14_13_6, m[0])));
+    adj[15] = o.fmadd(neg_m1, d4_10_6_8, o.fmadd(neg_m2, d5_8_4_9, o.nmul(d6_9_5_10, m[0])));
     const float inv = o.div(1.0f, det);
     for (int i = 0; i < 16; i++) r.a[i] = o.mul(adj[i], inv);
     // the 3x4 matrix: its 3x3 inverse and the translation carried through it
-    const float u146 = o.fmadd(b[5], b[10], o.nmul(b[6], b[9])), u148 = o.fmadd(b[4], b[9], o.nmul(b[5], b[8]));
-    const float det3 = o.fmadd(b[2], u148, o.fmadd(b[0], u146, o.mul(b[1], o.fmadd(b[6], b[8], o.nmul(b[10], b[4])))));
+    const float e5_10_6_9 = o.fmadd(b[5], b[10], o.nmul(b[6], b[9])), e4_9_5_8 = o.fmadd(b[4], b[9], o.nmul(b[5], b[8]));
+    const float det3 = o.fmadd(b[2], e4_9_5_8, o.fmadd(b[0], e5_10_6_9, o.mul(b[1], o.fmadd(b[6], b[8], o.nmul(b[10], b[4])))));
     if (!o.ok() || det3 == 0.0f) return false;
-    const float inv3 = o.div(1.0f, det3);
-    const float c163 = o.mul(u146, inv3), c164 = o.nmul(o.fmadd(b[1], b[10], o.nmul(b[2], b[9])), inv3);
-    const float c165 = o.mul(o.fmadd(b[1], b[6], o.nmul(b[2], b[5])), inv3), c166 = o.mul(u148, inv3);
-    const float c161 = o.nmul(o.fmadd(b[4], b[10], o.mul(b[8], o.neg(b[6]))), inv3);
-    const float c168 = o.mul(o.fmadd(b[0], b[10], o.nmul(b[2], b[8])), inv3);
-    const float c171 = o.nmul(o.fmadd(b[0], b[6], o.nmul(b[2], b[4])), inv3);
-    const float c174 = o.nmul(o.fmadd(b[0], b[9], o.nmul(b[1], b[8])), inv3);
-    const float c177 = o.mul(o.fmadd(b[0], b[5], o.nmul(b[1], b[4])), inv3);
-    r.bx[0] = c163; r.bx[1] = c164; r.bx[2] = c165;   // output x = t + bx[2] Z + (bx[0] X + bx[1] Y)
-    r.by[0] = c161; r.by[1] = c168; r.by[2] = c171;
-    r.bz[0] = c166; r.bz[1] = c174; r.bz[2] = c177;
-    r.tx = o.fmsub(c165, b[11], o.fmsub(c163, b[3], o.nmul(b[7], c164)));
-    r.ty = o.fmsub(c171, b[11], o.fmsub(c161, b[3], o.nmul(b[7], c168)));
-    r.tz = o.fmsub(c177, b[11], o.fmsub(c166, b[3], o.nmul(b[7], c174)));
+    const float inv_det3 = o.div(1.0f, det3);
+    // the three output rows (each applied to X, Y, Z as row[0] X + row[1] Y + row[2] Z) and the translation carried through them
+    r.bx[0] = o.mul(e5_10_6_9, inv_det3);
+    r.bx[1] = o.nmul(o.fmadd(b[1], b[10], o.nmul(b[2], b[9])), inv_det3);
+    r.bx[2] = o.mul(o.fmadd(b[1], b[6], o.nmul(b[2], b[5])), inv_det3);
+    r.bz[0] = o.mul(e4_9_5_8, inv_det3);
+    r.by[0] = o.nmul(o.fmadd(b[4], b[10], o.mul(b[8], o.neg(b[6]))), inv_det3);
+    r.by[1] = o.mul(o.fmadd(b[0], b[10], o.nmul(b[2], b[8])), inv_det3);
+    r.by[2] = o.nmul(o.fmadd(b[0], b[6], o.nmul(b[2], b[4])), inv_det3);
+    r.bz[1] = o.nmul(o.fmadd(b[0], b[9], o.nmul(b[1], b[8])), inv_det3);
+    r.bz[2] = o.mul(o.fmadd(b[0], b[5], o.nmul(b[1], b[4])), inv_det3);
+    r.tx = o.fmsub(r.bx[2], b[11], o.fmsub(r.bx[0], b[3], o.nmul(b[7], r.bx[1])));
+    r.ty = o.fmsub(r.by[2], b[11], o.fmsub(r.by[0], b[3], o.nmul(b[7], r.by[1])));
+    r.tz = o.fmsub(r.bz[2], b[11], o.fmsub(r.bz[0], b[3], o.nmul(b[7], r.bz[1])));
     return o.ok();
 }
 
@@ -328,7 +329,8 @@ int build(Ops<P>& o, const PlaneSetIn& in, PlaneList& list) {
 
 }   // namespace
 
-int plane_set(const PlaneSetIn& in, PlaneList& list) {
+int plane_set(const PlaneSetIn& in, PlaneList& list, bool* total) {
+    if (total) *total = false;
     PlaneList work = list;
     {
         Ops<Fast> o;
@@ -342,6 +344,7 @@ int plane_set(const PlaneSetIn& in, PlaneList& list) {
     o.fz = in.fz;
     if (build(o, in, work) == 1) {
         list = work;
+        if (total) *total = true;
         return 1;
     }
     return 2;

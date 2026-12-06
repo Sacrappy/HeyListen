@@ -30,17 +30,27 @@ game's `csel` does).
   of infinity (the game's two constant-scaled branches 0x83e60ccc / 0x83e610e0 are not replicated).
 - Stack: the game's frame is dead stack; v8-v15 upper halves are zeroed as its epilogue's `ldp d` does.
 - **Test (the strong one):** `engine/tests/test_planeset_oracle.py` runs random inputs through the kernel and through the REAL lifted function (the text is
-  copied from the lift at run time into a temp header, SKIP without it; the runtime is the kit's `a64.h` with the lift's `a64_fpx.h` / `a64_suyu.c`):
-  20,000 runs (a third with structured 0 / +-1 / +-0.5 / 2 matrices, half with a reference, a quarter with edge planes, lists pre-seeded from a first run so
-  directions repeat, counts up to the cap): answered 19,455, declined 545, MISMATCHES 0, count changed in 17,775 runs. Seven mutants (dot order, length
-  order, offset max, flip, an edge corner, a determinant term, the output order) each fail with 200 to 3,800 mismatches.
+  copied from the lift at run time into a temp header, SKIP without it; the runtime is the kit's `a64.h` with the lift's `a64_fpx.h` / `a64_suyu.c`; run on
+  the live `E:\OOTuilder-work\sa\gen` of 6 Dec ~03:00, the function is in `code_006*.c`). Per FPCR.FZ mode (off, then on with MXCSR FTZ|DAZ around the
+  lifted call): 20,000 runs (a third with structured 0 / +-1 / +-0.5 / 2 matrices, half with a reference, a quarter with edge planes, lists pre-seeded from a
+  first run so directions repeat, counts up to the cap): answered 19,428 (5,656 of them by the `Total` policy: exact-zero fused sums and midpoints), declined
+  572, **0 mismatches** in the list bytes, v8-v15 as the epilogue leaves them (low half kept, upper half zero): 0 bad. Seven mutants (dot order, length
+  order, offset max, flip, an edge corner, a determinant term, the output order) each fail with 200 to 3,800 mismatches (run on the scratch copy of the test).
+  **Not covered by the oracle (verified by reading only):** the write SET (the oracle compares final bytes; the kit's `a64.h` was not built with
+  `A64_STORE_LOG` here), FPSR flags, x19-x30. The replay (`HL_REPLAY=0x80731c40` in a `RX_STORE_LOG=1` check build) checks those; run it before enabling.
 - `engine/native/tests/plane_set_test.cpp`: game-free hand cases (box, merge, singular, NaN, cap clamp, reference).
-- Risks: the d8-d15 handling (checked by the replay, `HLR_D_LOW64` is not set); `p` the host struct is 0x4f0 bytes on the stack; the unit has not run in the
-  game. Stale-register paths (a zero determinant) always decline.
+- Risks: the host struct is 0x4f0 bytes on the stack; `docs/SWITCHES.md` is not regenerated (`HL_B2E5`, `HL_B2E5_PLANES`); the unit has not run in the game. Stale-register paths (a zero determinant) always decline.
 
 ## 3. Not done (precise next steps)
-- 0x8025bcc0 (b2-p08), 0x80210ae0 FP block (b2-p13), 0x80833760 (b2-p09), 0x835c1d10 stage 2 (b2-p21), 0x81b409e0 (b2-p20), 0x8020c8a0, 0x8020dd20,
-  0x80733be0, 0x807352f0: not started in this session (context). The method that worked for 0x80731c40 and should be reused: (a) read the asm into a
-  symbolic trace (a scratch script that maps registers to expressions over the input arrays: `E:\OOT\scratch-b2-rescue1\tools\sym.py`, `nest.py`), (b) write
-  the arithmetic as nested named formulas, (c) check against the lifted function with `tests/planeset_oracle_lift.c` / `planeset_oracle_drv.cpp` as the
-  model (the lift harness is generic: change the function text and the driver), (d) mutate.
+Not started (context): 0x8025bcc0 (b2-p08), 0x80210ae0 FP block (b2-p13), 0x80833760 (b2-p09), 0x835c1d10 stage 2 (b2-p21), 0x81b409e0 (b2-p20),
+0x8020c8a0, 0x8020dd20, 0x80733be0, 0x807352f0. The method that worked for 0x80731c40 and is reusable:
+1. read the asm into a symbolic trace (scratch tools `E:\OOT\scratch-b2-rescue1	ools\sym.py` and `nest.py`: registers to expressions over the input
+   arrays, fused forms kept; they ignore `fcsel`, have no `fabs` / `fsqrt` and no loop handling, so loops and selects are read by hand);
+2. write the arithmetic as nested formulas over named minors, with a Fast (Guard) and a Total (ArmFma.h) policy running the same template;
+3. check against the lifted function with the generic harness `engine/tests/planeset_oracle_lift.c` + `planeset_oracle_drv.cpp` + `test_planeset_oracle.py`
+   as the model: map a guest window at the runtime's host base, copy the function's text into a temp header, run both, compare bytes (change the function
+   text, the memory layout and the driver; a lifted callee is linked in the same way and called back by the native through a function pointer);
+4. mutate each formula and the order of each fused sum.
+For 0x8025bcc0: the only callee is 0x8025b910 (stays translated: link the lifted `f_8025b910` into the harness); read the addendum of `b2-p08.md` on
+`native/b2-p08` (the 8-record loop at 0x8025c1e8, the nine float-to-half packs at 0x8025c4c8-0x8025c8a0 as one tested pure function, outputs at x20 / x21);
+two determinants decline at 0x8025bd88 and 0x8025befc.

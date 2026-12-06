@@ -8,17 +8,18 @@
 #include <cstdlib>
 #include <random>
 #include "hl/math/PlaneSet.h"
-extern "C" { uint8_t *oracle_mem(void); int oracle_init(void); void oracle_run(uint64_t,uint64_t,uint64_t,uint64_t,uint32_t,float,float); }
+extern "C" { uint8_t *oracle_mem(void); int oracle_init(void); void oracle_run(uint64_t,uint64_t,uint64_t,uint64_t,uint32_t,float,float,int); extern int oracle_dbad; }
 using namespace hl::math;
 static const int faces_cube[6][4] = {{0,1,5,4},{3,2,6,7},{0,3,7,4},{1,2,6,5},{0,1,2,3},{4,5,6,7}};
 int main(int argc,char**argv){
   int N = argc>1? atoi(argv[1]) : 20000;
+  const int fzmode = argc>3? atoi(argv[3]) : 0;
   if(!oracle_init()){ puts("init failed"); return 2; }
   uint8_t* mem = oracle_mem();
   std::mt19937_64 rng(argc>2? atoll(argv[2]) : 1);
   auto U=[&](float a,float b){ return a + (b-a)*(float)((rng()>>40)/16777216.0); };
   const float picks[] = {0,1,-1,0.5f,-0.5f,2,-2,0.25f};
-  long chg=0, lane_only=0, answered=0, declined=0, mism=0, withref=0, edges=0, fullcnt=0, totalpath=0;
+  long total_ans=0, chg=0, lane_only=0, answered=0, declined=0, mism=0, withref=0, edges=0, fullcnt=0, totalpath=0;
   for(int it=0; it<N; it++){
     PlaneSetIn in{}; 
     const bool structured = rng()%3==0;
@@ -29,7 +30,7 @@ int main(int argc,char**argv){
     in.has_ref = rng()%2; in.edges = in.has_ref && (rng()%2);
     for(int i=0;i<3;i++) in.ref[i] = structured? picks[rng()%8] : U(-1,1);
     for(int f=0;f<6;f++) for(int k=0;k<4;k++) in.face[f*4+k] = (rng()%16==0)? (int)(rng()%8) : faces_cube[f][k];
-    in.fz = false;
+    in.fz = fzmode != 0;
     // guest memory
     memset(mem+0x20000, 0, 0x1000);
     uint32_t cnt = rng()%4==0 ? (uint32_t)(rng()%25) : (uint32_t)(rng()%4);
@@ -42,7 +43,7 @@ int main(int argc,char**argv){
     memcpy(mem+0x83f498ac, in.face, 96);
     // a second pass: seed the list from a first oracle run so that directions repeat (merge path)
     if(rng()%2){
-      oracle_run(0x20000,0x30000,0x40000, in.has_ref?0x38000:0, in.edges?1:0, in.z_b, in.z_a);
+      oracle_run(0x20000,0x30000,0x40000, in.has_ref?0x38000:0, in.edges?1:0, in.z_b, in.z_a, fzmode);
       uint32_t c2; memcpy(&c2, mem+0x20490,4);
       if(c2>24) { c2 = 24; memcpy(mem+0x20490,&c2,4);} 
       // jitter nothing; keep it as the existing list but force a smaller count to re-add
@@ -53,12 +54,12 @@ int main(int argc,char**argv){
     uint8_t before[0x20490+0x1000-0x20490+0x200]; (void)before;
     PlaneList orig = list;
     // careful: the oracle takes args s0,s1; native: s0 = z_b?, s1 = z_a (corners 0,1,4,5 take s1)
-    int r = plane_set(in, list);
+    bool used_total=false; int r = plane_set(in, list, &used_total);
     // oracle
     uint8_t snap[0x500]; memcpy(snap, mem+0x20490, 0x500);
-    oracle_run(0x20000,0x30000,0x40000, in.has_ref?0x38000:0, in.edges?1:0, in.z_b, in.z_a);
+    oracle_run(0x20000,0x30000,0x40000, in.has_ref?0x38000:0, in.edges?1:0, in.z_b, in.z_a, fzmode);
     if(r!=1){ declined++; continue; }
-    answered++; if(in.has_ref) withref++; if(in.edges) edges++; if(orig.count>=0x16) fullcnt++;
+    answered++; if(used_total) total_ans++; if(in.has_ref) withref++; if(in.edges) edges++; if(orig.count>=0x16) fullcnt++;
     { uint32_t c0,c1; memcpy(&c0,snap,4); memcpy(&c1,mem+0x20490,4); if(c1!=c0) chg++; else if(memcmp(snap,mem+0x20490,0x500)) lane_only++; }
     // native image
     uint8_t img[0x500]; memcpy(img, snap, 0x500);
@@ -70,6 +71,6 @@ int main(int argc,char**argv){
         for(int b=0;b<4+24*16;b+=4) if(memcmp(img+b, mem+0x20490+b,4)) { float a,c; memcpy(&a,img+b,4); memcpy(&c,mem+0x20490+b,4); printf("  off %d native %g(%08x) oracle %g(%08x)\n", b, a, *(uint32_t*)(img+b), c, *(uint32_t*)(mem+0x20490+b)); } }
     }
   }
-  printf("count changed in %ld runs, only entries changed in %ld\n", chg, lane_only); printf("planeset oracle: %d runs, answered %ld declined %ld mismatches %ld (with ref %ld, edges %ld, near-full lists %ld)\n", N, answered, declined, mism, withref, edges, fullcnt);
-  return mism?1:0;
+  printf("count changed in %ld runs, only entries changed in %ld\n", chg, lane_only); printf("planeset oracle (fz %d): %d runs, answered %ld (by the total policy %ld) declined %ld mismatches %ld, v8-v15 bad %d (with ref %ld, edges %ld, near-full lists %ld)\n", fzmode, N, answered, total_ans, declined, mism, oracle_dbad, withref, edges, fullcnt);
+  return (mism||oracle_dbad)?1:0;
 }

@@ -46,6 +46,7 @@ def main():
     kit = ROOT / "third_party/a64-kit/rt"
     nat = ROOT / "native"
     flags = ["-O1", "-march=x86-64-v3", "-ffp-contract=off", "-w", "-DA64_NAT_NO_FOLLOW"]
+    cflags_extra = []
     with tempfile.TemporaryDirectory(prefix="hl-planeset-") as temp:
         temp = Path(temp)
         (temp / "f_80731c40.h").write_text(text, encoding="utf-8")
@@ -57,11 +58,14 @@ def main():
         exe = temp / "planeset_oracle.exe"
         subprocess.run([args.cxx, "-std=c++20", *flags, "-I" + str(nat / "include"), str(ROOT / "tests/planeset_oracle_drv.cpp"),
                         str(nat / "src/math/PlaneSet.cpp"), *objs, "-o", str(exe)], check=True)
-        r = subprocess.run([str(exe), str(args.runs), "1"], timeout=900, capture_output=True, text=True)
-        sys.stdout.write(r.stdout[-2500:])
-        if r.returncode:
-            sys.stdout.write(r.stderr[-500:])
-        return r.returncode
+        rc = 0
+        for fz in (0, 1):   # FPCR.FZ off, then on (the host's MXCSR flush flags follow it around the lifted call)
+            r = subprocess.run([str(exe), str(args.runs), "1", str(fz)], timeout=900, capture_output=True, text=True)
+            sys.stdout.write(r.stdout[-2500:])
+            if r.returncode:
+                sys.stdout.write(r.stderr[-500:])
+            rc = rc or r.returncode
+        return rc
 
 
 if __name__ == "__main__":

@@ -110,6 +110,22 @@ void nan_table() {
 
 // ---- 2. independent oracle: the CPU's FMA with DAZ/FTZ and the flags ----
 #ifdef __FMA__
+// operand generator: classes weighted toward the interesting ones
+uint32_t gen(std::mt19937_64& rng, int cls) {
+    const uint32_t sign = (uint32_t)(rng() & 1) << 31;
+    const uint32_t frac = (uint32_t)(rng() & 0x7fffffu);
+    switch (cls) {
+    case 0: return sign;                                              // zero
+    case 1: return sign | (uint32_t)(1 + rng() % 0x7fffffu);          // subnormal
+    case 2: return sign | 0x7f800000u;                                // inf
+    case 3: return sign | (uint32_t)(((rng() % 40) + 1) << 23) | frac;           // tiny normals (exp 1..40)
+    case 4: return sign | (uint32_t)((254 - (rng() % 30)) << 23) | frac;          // huge
+    case 5: return sign | (uint32_t)((127 - 15 + rng() % 30) << 23) | frac;       // near 1
+    case 6: return sign | (uint32_t)((rng() % 254 + 1) << 23) | frac;             // any normal
+    default: return sign | (uint32_t)((rng() % 254 + 1) << 23) | (frac & 0x7ff000u);   // few bits: exact products, midpoints
+    }
+}
+
 struct Hw {
     uint32_t r, flags;
 };
@@ -180,22 +196,6 @@ bool oracle_check(uint32_t a, uint32_t n, uint32_t m, bool fz) {
     return true;
 }
 #endif
-
-// operand generator: classes weighted toward the interesting ones
-uint32_t gen(std::mt19937_64& rng, int cls) {
-    const uint32_t sign = (uint32_t)(rng() & 1) << 31;
-    const uint32_t frac = (uint32_t)(rng() & 0x7fffffu);
-    switch (cls) {
-    case 0: return sign;                                              // zero
-    case 1: return sign | (uint32_t)(1 + rng() % 0x7fffffu);          // subnormal
-    case 2: return sign | 0x7f800000u;                                // inf
-    case 3: return sign | (uint32_t)(((rng() % 40) + 1) << 23) | frac;           // tiny normals (exp 1..40)
-    case 4: return sign | (uint32_t)((254 - (rng() % 30)) << 23) | frac;          // huge
-    case 5: return sign | (uint32_t)((127 - 15 + rng() % 30) << 23) | frac;       // near 1
-    case 6: return sign | (uint32_t)((rng() % 254 + 1) << 23) | frac;             // any normal
-    default: return sign | (uint32_t)((rng() % 254 + 1) << 23) | (frac & 0x7ff000u);   // few bits: exact products, midpoints
-    }
-}
 
 }   // namespace
 
