@@ -179,7 +179,8 @@ int range_select(const HlB2P14Mem& m, const HlB2P14Param& p, uint64_t items, int
                 flag_b = b_part ? 1 : 0;
                 flag_c = ((p0 < start) || (p.b14 & 1)) ? 1 : 0;
             }
-            if (match && w22 < room) {
+            if (!match) continue;   // (the guest's running count w22 counts MATCHES only: a record's place is total + the matches before it)
+            if (w22 < room) {
                 if (out.emitted >= HL_B2P14_EMIT_MAX) return kDeclined;
                 const uint64_t name = ld64(it, 0);
                 uint64_t len = 0;

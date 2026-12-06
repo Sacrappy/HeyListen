@@ -301,7 +301,8 @@ Expect ref_range(const Image& im, const HlB2P14Param& p, uint64_t items, int32_t
                 b28 = set_b ? 1 : 0;
                 b29 = ((p.p0 < S) || (p.b14 & 1)) ? 1 : 0;
             }
-            if (match && got < room) {
+            if (!match) continue;   // (only a match counts and takes a place; the integrator's replay found the first version counting every sub-record)
+            if (got < room) {
                 // the record: the item, its name, the name's length (the guest's strlen), the sub-record, the type, the id, the flags
                 const uint64_t name = u64(ia);
                 uint64_t len = 0;
@@ -490,6 +491,37 @@ void test_range_hand() {
     CHECK(hl_b2p14_range(&mem, &p, items, 1, 0x30, 0, &out) == kAnswered && out.total == 1 && out.emitted == 0);
     // no items: the result is 0, nothing stored
     CHECK(hl_b2p14_range(&mem, &p, items, 0, 0x30, 4, &out) == kAnswered && out.total == 0 && out.emitted == 0);
+    // regression (integrator's replay, 1993 mismatching calls): a sub-record that does not match takes no place and is not counted
+    {
+        const uint64_t arr = im.alloc(0x60);
+        im.putf(arr + 0x10, -1.0f);
+        im.putf(arr + 0x18 + 0x10, -2.0f);
+        im.putf(arr + 0x30 + 0x10, -1.0f);
+        im.put64(items + 8, arr);
+        im.put32(items + 0x10, 3);
+        im.put32(items + 0x14, 0x18);
+        im.put32(items + 0x28, 0);
+        im.put32(pa + 0x10, 0xffffffffu);
+        p.id = -1;
+        // sub-records -1, -2, -1 with only the -2 flag set: one match, at index 0, result 1
+        CHECK(hl_b2p14_range(&mem, &p, items, 1, 0x30, 4, &out) == kAnswered);
+        CHECK(out.total == 1 && out.emitted == 1 && out.emit[0].index == 0);
+        uint64_t sa;
+        std::memcpy(&sa, out.emit[0].rec + 0x18, 8);
+        CHECK(sa == arr + 0x18);
+        // two items of that shape: the second item's match takes place 1
+        const uint64_t items2 = im.alloc(0x60);
+        std::memcpy(&im.m[items2 - BASE], &im.m[items - BASE], 0x30);
+        std::memcpy(&im.m[items2 + 0x30 - BASE], &im.m[items - BASE], 0x30);
+        CHECK(hl_b2p14_range(&mem, &p, items2, 2, 0x30, 8, &out) == kAnswered);
+        CHECK(out.total == 2 && out.emitted == 2 && out.emit[0].index == 0 && out.emit[1].index == 1);
+        // matches at sub-records 0 and 2 around a miss, capacity 1: both counted (2), the first stored at index 0
+        im.putf(arr + 0x10, -2.0f);
+        im.putf(arr + 0x18 + 0x10, -1.0f);
+        im.putf(arr + 0x30 + 0x10, -2.0f);
+        CHECK(hl_b2p14_range(&mem, &p, items, 1, 0x30, 1, &out) == kAnswered);
+        CHECK(out.total == 2 && out.emitted == 1 && out.emit[0].index == 0);
+    }
     std::printf("range hand cases: ok\n");
 }
 
