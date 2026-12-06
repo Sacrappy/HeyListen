@@ -10,7 +10,8 @@
    TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0). Replay: HL_REPLAY=0x8025bcc0 in a RX_STORE_LOG=1 build.
    A call is declined (the translated function runs) for an FPCR with a bit but FZ set, a guest read outside the guest, an output range that overlaps
    the record or the other output, or a value outside the exact rules (including a zero determinant, where the game runs on stale registers).
-   A decline after the callee has run runs the callee twice (it rewrites its own block from the same inputs: harmless). Counters every 10 s and at exit. */
+   The callee is called (translated) only when its argument's bytes +8 / +9 ask for real work (else it just returns x0 + 12); a decline after a real call
+   restores the whole Ctx and runs the callee a second time. Counters every 10 s and at exit. */
 #include "hl_host.h"
 #include "hl/c/hl_b2e9.h"
 #include "hl_guest.h"
@@ -37,10 +38,6 @@ static void gstore(uint64_t a, const void *p, uint32_t n) { hl_replay_store(a, p
 
 static float f32at(const uint8_t *b, uint32_t off) { float f; memcpy(&f, b + off, 4); return f; }
 static uint32_t u32at(const uint8_t *b, uint32_t off) { uint32_t v; memcpy(&v, b + off, 4); return v; }
-
-typedef struct { uint64_t x[8], sp, fpsr; uint8_t v0[16]; } Entry;
-static void entry_save(Entry *e, const Ctx *c) { memcpy(e->x, c->x, sizeof e->x); e->sp = c->x[31]; e->fpsr = c->fpsr; memcpy(e->v0, c->vreg[0], 16); }
-static void entry_restore(const Entry *e, Ctx *c) { memcpy(c->x, e->x, sizeof e->x); c->x[31] = e->sp; c->fpsr = e->fpsr; memcpy(c->vreg[0], e->v0, 16); }
 
 #define REC_WIN 0x100u   /* the record bytes the function reads: [+0x100, +0x880) */
 #define REC_WIN_LEN 0x780u
@@ -74,19 +71,25 @@ static int native_view(Ctx *c, void *user) {
         InterlockedIncrement64(&d_overlap);
         return 0;
     }
-    /* the callee: the 4x4 block's maker, run translated on the guest's own stack position */
-    Entry e;
-    entry_save(&e, c);
-    c->x[31] = sp0 - 0x120;
-    c->x[0] = rec + 0x198;
-    t_proj(c);
-    const uint64_t blk = c->x[0];
-    c->x[31] = sp0;
+    /* the callee 0x8025b910 answers at once (returns x0 + 12, stores only dead stack) unless byte +8 or +9 of its argument is 1: then the unit need not call it
+       (a decline stays clean: no register touched). Otherwise it runs translated on the guest's own stack position and a later decline restores the whole Ctx. */
+    uint8_t kind[2];
+    if (!rd(rec + 0x198 + 8, kind, 2)) { InterlockedIncrement64(&d_ptr); return 0; }
+    const int real_call = kind[0] == 1 || kind[1] == 1;
+    Ctx saved;
+    uint64_t blk = rec + 0x198 + 12;
+    if (real_call) {
+        saved = *c;
+        c->x[31] = sp0 - 0x120;
+        c->x[0] = rec + 0x198;
+        t_proj(c);
+        blk = c->x[0];
+        c->x[31] = sp0;
+    }
     uint8_t win[REC_WIN_LEN];
     float a[16];
     if (!rd(rec + REC_WIN, win, REC_WIN_LEN) || !rd(blk, a, 64) || overlaps(blk, 64, o20, 0x60) || overlaps(blk, 64, o21, 0x40)) {
-        entry_restore(&e, c);
-        InterlockedIncrement64(&d_after);
+        if (real_call) { *c = saved; InterlockedIncrement64(&d_after); } else InterlockedIncrement64(&d_ptr);
         return 0;
     }
 #define W(off) (win + ((off) - REC_WIN))
@@ -105,8 +108,7 @@ static int native_view(Ctx *c, void *user) {
     p.k = k;
     p.fz = (c->fpcr & FPCR_FZ) != 0;
     if (hl_b2e9_view(&p) != 1) {
-        entry_restore(&e, c);
-        InterlockedIncrement64(&d_value);
+        if (real_call) { *c = saved; InterlockedIncrement64(&d_after); } else InterlockedIncrement64(&d_value);
         return 0;
     }
     /* the guest's stores: x21 (a word and eleven floats), x20 (a constant, a 48-byte copy of the record, eight words) */

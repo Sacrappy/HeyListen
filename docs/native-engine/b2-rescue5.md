@@ -22,12 +22,15 @@ at `x0 + 12` of its argument `rec + 0x198` and returns that pointer in x0), then
 - Files: `engine/native/include/hl/math/ViewVolume.h`, `engine/native/src/math/ViewVolume.cpp` (the kernel), `hl/math/ArmOps.h` (the policies, shared by the next units),
   `hl/c/hl_b2e9.h` + `src/c/hl_b2e9.cpp` (C surface), `engine/host/hl_b2e9.c` (gate `00000000b2e90001`, HL_REPLAY_UNIT `view`, switches `HL_B2E9=view|all`,
   `HL_B2E9_VIEW=0|1`, counters). Host files syntax-checked with and without `-DA64_STORE_LOG=1`.
-- Host flow: the unit reads x20 / x21, runs the callee translated on the guest's own stack position (`sp - 0x120`), reads the record window `+0x100..+0x880` and the
-  returned block, runs the kernel (Fast then Total), and stores exactly the guest's bytes. A decline AFTER the callee runs the translated function from the start (the
-  callee runs twice: it rewrites its own block from the same inputs, harmless; counted as "after the callee").
-- Declines (all but the last before the callee): an FPCR bit but FZ; a read outside the guest; an output range overlapping the record window, the other output, the
-  depth cell or the constant; **a zero determinant of either matrix** (the guest then continues on stale stack registers: not replicated); any value outside the exact
-  rules (subnormal, NaN, infinity, a division by zero, a conversion outside int32).
+- Host flow: the unit reads x20 / x21 and peeks bytes `rec+0x1a0` / `rec+0x1a1` (the callee's argument `+8` / `+9`). The callee's lifted text returns `x0 + 12` at once, storing only dead
+  stack, unless one of them is 1. **Neither is 1 (answered in the oracle's setting): the unit does not call it**, reads the block at `rec+0x1a4`, runs the kernel (Fast then Total) and
+  stores exactly the guest's bytes; every decline there is CLEAN (no register touched: `hl_replay.c` counts a decline as dirty when any `c->x` / `c->vreg` differs from entry).
+  **One is 1 (the callee does real work; its text past the first 6,000 characters was not read for idempotence): the unit runs it translated on the guest's stack position
+  (`sp - 0x120`), reads the returned block, and after a later decline restores the whole saved `Ctx` and lets the translated function run (the callee then runs a second time);
+  that case has its own counter ("after a real callee call") and the replay will show whether the second run is harmless.
+- Declines (before any call or register change on the common path): an FPCR bit but FZ; a read outside the guest; an output range overlapping the record window, the other output, the
+  depth cell or the constant; **a zero determinant of either matrix** (the guest then continues on stale stack registers: not replicated); any value outside the exact rules
+  (subnormal, NaN, infinity, a division by zero, a conversion outside int32).
 - Arithmetic: every operation is the game's, in its order and with its fused forms (the 4x4 determinant and adjugate as nested fused sums over products and fused minors of
   rows 1..3; `fcmp / fcsel` clamps as written).
 - **Test (the strong one):** `engine/tests/test_viewvolume_oracle.py` (+ `viewvol_oracle_lift.c`, `viewvol_oracle_drv.cpp`): random records go through the kernel and through the
