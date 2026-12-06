@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1785,
+ "count": 1786,
  "switches": [
   {
    "name": "A64_",
@@ -1308,6 +1308,27 @@
    "source": "undocumented",
    "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G1C",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g1c.c",
+     "line": 150
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: probe 0x820e2520 (rank 12, NavMeshCAStepDepWorker) a point against a capsule: fills a table of 32 four-float records, may add to a 16-byte accumulator, returns 0 or 1 in w0 (hl/math/CrowdProbe.h). No callee is left translated: the guest's callee 0x820e1ae0 is run natively inside it seg 0x820e1ae0 its callee, a gate of its own (the other callers, if any) HL_B2G1C=probe,seg the units named (a list, or \"all\") native; HL_B2G1C_PROBE=0|1 / HL_B2G1C_SEG=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (both gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x820e2520 or 0x820e1ae0 (or all) in a check build; every store goes through hl_replay_store.",
+   "comment": "Units: probe 0x820e2520 (rank 12, NavMeshCAStepDepWorker) a point against a capsule: fills a table of 32 four-float records, may add to a 16-byte accumulator, returns 0 or 1 in w0 (hl/math/CrowdProbe.h). No callee is left translated: the guest's callee 0x820e1ae0 is run natively inside it seg 0x820e1ae0 its callee, a gate of its own (the other callers, if any) HL_B2G1C=probe,seg the units named (a list, or \"all\") native; HL_B2G1C_PROBE=0|1 / HL_B2G1C_SEG=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (both gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x820e2520 or 0x820e1ae0 (or all) in a check build; every store goes through hl_replay_store.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g1c.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
   {
@@ -3127,6 +3148,10 @@
     {
      "path": "host/hl_b1c.c",
      "line": 81
+    },
+    {
+     "path": "host/hl_b2g1c.c",
+     "line": 148
     },
     {
      "path": "host/hl_integrate.c",
