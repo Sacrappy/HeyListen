@@ -31,7 +31,7 @@ game's `csel` does).
 - Stack: the game's frame is dead stack; v8-v15 upper halves are zeroed as its epilogue's `ldp d` does.
 - **Test (the strong one):** `engine/tests/test_planeset_oracle.py` runs random inputs through the kernel and through the REAL lifted function (the text is
   copied from the lift at run time into a temp header, SKIP without it; the runtime is the kit's `a64.h` with the lift's `a64_fpx.h` / `a64_suyu.c`; run on
-  the live `E:\OOTuilder-work\sa\gen` of 6 Dec ~03:00, the function is in `code_006*.c`). Per FPCR.FZ mode (off, then on with MXCSR FTZ|DAZ around the
+  the live `E:/OOT/builder-work/sa/gen` of 6 Dec ~03:00, the function is in `code_006*.c`). Per FPCR.FZ mode (off, then on with MXCSR FTZ|DAZ around the
   lifted call): 20,000 runs (a third with structured 0 / +-1 / +-0.5 / 2 matrices, half with a reference, a quarter with edge planes, lists pre-seeded from a
   first run so directions repeat, counts up to the cap): answered 19,428 (5,656 of them by the `Total` policy: exact-zero fused sums and midpoints), declined
   572, **0 mismatches** in the list bytes, v8-v15 as the epilogue leaves them (low half kept, upper half zero): 0 bad. Seven mutants (dot order, length
@@ -44,7 +44,7 @@ game's `csel` does).
 ## 3. Not done (precise next steps)
 Not started (context): 0x8025bcc0 (b2-p08), 0x80210ae0 FP block (b2-p13), 0x80833760 (b2-p09), 0x835c1d10 stage 2 (b2-p21), 0x81b409e0 (b2-p20),
 0x8020c8a0, 0x8020dd20, 0x80733be0, 0x807352f0. The method that worked for 0x80731c40 and is reusable:
-1. read the asm into a symbolic trace (scratch tools `E:\OOT\scratch-b2-rescue1	ools\sym.py` and `nest.py`: registers to expressions over the input
+1. read the asm into a symbolic trace (scratch tools `E:/OOT/scratch-b2-rescue1/tools/sym.py` and `nest.py`: registers to expressions over the input
    arrays, fused forms kept; they ignore `fcsel`, have no `fabs` / `fsqrt` and no loop handling, so loops and selects are read by hand);
 2. write the arithmetic as nested formulas over named minors, with a Fast (Guard) and a Total (ArmFma.h) policy running the same template;
 3. check against the lifted function with the generic harness `engine/tests/planeset_oracle_lift.c` + `planeset_oracle_drv.cpp` + `test_planeset_oracle.py`
