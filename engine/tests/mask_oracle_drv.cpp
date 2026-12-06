@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
   auto putf = [&](uint64_t a, float f) { put(a, &f, 4); };
   auto put32 = [&](uint64_t a, uint32_t v) { put(a, &v, 4); };
   auto put64 = [&](uint64_t a, uint64_t v) { put(a, &v, 8); };
-  long answered = 0, declined = 0, mism = 0, occl = 0, walked = 0, stores10 = 0, stores30 = 0, hit = 0, levels_used = 0;
+  long outside = 0, fillers = 0, answered = 0, declined = 0, mism = 0, occl = 0, walked = 0, stores10 = 0, stores30 = 0, hit = 0, levels_used = 0;
   for (int it = 0; it < N; it++) {
     std::memset(g_mem + 0x10000, 0, 0x100000);
     const uint32_t idx = (uint32_t)(rng() % 3);
@@ -56,8 +56,10 @@ int main(int argc, char** argv) {
     put(IN, in, 16);
     const float s = friendly ? U(-0.5f, 2.5f) : U(-1.5f, 3);
     // the occlusion object
-    putf(OCC + 0x6a0, U(-4, 0.5f));
-    g_mem[OCC + 0x6de] = (rng() % 6 == 0) ? (uint8_t)(1 + rng() % 3) : 0;
+    const bool deep = rng() % 2 == 0;
+    const uint32_t dens[] = {2u, 8u, 150u, 1500u}, sparse = dens[rng() % 4], dens8 = (rng() % 3 == 0) ? 2u : (rng() % 2 ? 16u : 100000u), fmix = 2u + (uint32_t)(rng() % 3);   // density of the flag bytes in a deep scene's base grid   // deep: every depth far below the query, so the walk runs to its end and the flag bits can be stored
+    putf(OCC + 0x6a0, deep ? U(-9, -6) : U(-4, 0.5f));
+    g_mem[OCC + 0x6de] = (rng() % 6 == 0) ? (uint8_t)(1 + rng() % 2) : 0;   // modes 1 and 2 only: the stubs stand in for their fillers (other values are not exercised)
     putf(OCC + 0x5c8, U(-2, 2));
     const uint16_t Wd = (uint16_t)(32 + rng() % 200), Hd = (uint16_t)(32 + rng() % 200);
     put(OCC + 0x5d0, &Wd, 2); put(OCC + 0x5d2, &Hd, 2);
@@ -68,26 +70,28 @@ int main(int argc, char** argv) {
     put32(OCC + 0x6c0, cnt14); put64(OCC + 0x6c8, LEVELS); put32(OCC + 0x6b0, cnt16); put64(OCC + 0x6b8, CELLS);
     for (uint32_t l = 0; l < 4; l++) { const uint16_t st = (uint16_t)(1 + rng() % 40), off = (uint16_t)(rng() % 100); put(LEVELS + 6 * l, &st, 2); put(LEVELS + 6 * l + 4, &off, 2); }
     for (uint32_t c2 = 0; c2 < 200; c2++) {
-      putf(CELLS + 12 * c2, rng() % 3 ? U(-4, -0.3f) : U(-1, 1)); putf(CELLS + 12 * c2 + 4, U(-3, 3));
-      g_mem[CELLS + 12 * c2 + 8] = (rng() % 4 == 0) ? (uint8_t)rng() : 0;
+      putf(CELLS + 12 * c2, deep ? U(-9, -6) : rng() % 3 ? U(-4, -0.3f) : U(-1, 1)); putf(CELLS + 12 * c2 + 4, deep ? (rng() % fmix == 0 ? U(-3, 3) : U(-9, -6)) : U(-3, 3));
+      g_mem[CELLS + 12 * c2 + 8] = deep ? ((rng() % dens8 == 0) ? (uint8_t)rng() : 0) : ((rng() % 4 == 0) ? (uint8_t)rng() : 0);
     }
     const int32_t stride5c0 = (int32_t)(1 + rng() % 256);
     put(OCC + 0x5c0, &stride5c0, 4); put64(OCC + 0x668, GRID);
-    for (uint32_t c2 = 0; c2 < 0x10000; c2++) { putf(GRID + 8 * c2, rng() % 3 ? U(-4, -0.3f) : U(-1, 1)); g_mem[GRID + 8 * c2 + 7] = (rng() % 3 == 0) ? (uint8_t)rng() : 0; }
+    for (uint32_t c2 = 0; c2 < 0x10000; c2++) { putf(GRID + 8 * c2, deep ? U(-9, -6) : rng() % 3 ? U(-4, -0.3f) : U(-1, 1)); g_mem[GRID + 8 * c2 + 7] = deep ? ((rng() % sparse == 0) ? (uint8_t)(1 + rng() % 3) : 0) : ((rng() % 3 == 0) ? (uint8_t)rng() : 0); }   // deep: sparse flag bytes, so the walk's extent decides the result
     const uint32_t flags = (rng() % 4 == 0) ? 0u : 0x10u;
     // oracle, then the native on the same (unchanged) scene
     uint8_t before[0x1000]; std::memcpy(before, g_mem + REC, 0x1000);
     uint8_t snapA[0x2000]; std::memcpy(snapA, g_mem + TABLE, 0x2000);
+    // the native first, on the untouched scene: a decline for a read outside the guest means the guest would read wild memory too (the lifted text has no guard), so the oracle is skipped
+    HlB2P21Mem mem{host_read, nullptr};
+    HlB2P21Out out{};
+    const int rc = mask_update(mem, REC, IN, s, flags, out);
+    // an occlusion decline (modes 1 and 2) is not run either: the stub fillers leave the scratch the guest reads next unwritten, so the lifted text would read wild memory
+    if (rc == HL_B2P21_OCCLUSION) { fillers++; continue; }
+    if (rc == HL_B2P21_READ) { outside++; if (outside < 4) printf("native declined a read outside the window (it %d): the generator keeps every address inside\n", it); continue; }
     oracle_callee_hit = 0;
     oracle_run(REC, IN, flags, s, fzmode);
     // (the grid is not compared whole: the function does not write it; an unexpected store would show in the record page or the pages below)
     uint8_t after[0x1000]; std::memcpy(after, g_mem + REC, 0x1000);
     const int hitnow = oracle_callee_hit;
-    // restore the record page to run the native on the original scene (the native reads the scene, not the oracle's result)
-    std::memcpy(g_mem + REC, before, 0x1000);
-    HlB2P21Mem mem{host_read, nullptr};
-    HlB2P21Out out{};
-    const int rc = mask_update(mem, REC, IN, s, flags, out);
     if (rc != HL_B2P21_ANSWERED) { declined++; std::memcpy(g_mem + REC, after, 0x1000); continue; }
     answered++;
     if (hitnow) { hit++; mism++; if (mism < 5) printf("ANSWERED but a filler was reached (it %d)\n", it); }
@@ -99,13 +103,14 @@ int main(int argc, char** argv) {
     if (std::memcmp(img, after, 0x1000) || std::memcmp(snapA, g_mem + TABLE, 0x2000) ) {
       mism++;
       if (mism < 5) {
-        printf("MISMATCH it %d flags %x idx %u occ %d mode %u\n", it, flags, idx, (int)has_occ, g_mem[OCC + 0x6de]);
+        printf("MISMATCH it %d flags %x idx %u occ %d mode %u f24 %x w30 %08x lev %d stride %d\n", it, flags, idx, (int)has_occ, g_mem[OCC + 0x6de], g_mem[REC + 0x24], *(uint32_t*)(before + 0x30), (int)(int8_t)g_mem[OCC + 0x6da], *(int32_t*)(g_mem + OCC + 0x5c0));
         for (int o = 0; o < 0x1000; o += 4) if (std::memcmp(img + o, after + o, 4)) printf("  rec+%03x native %08x oracle %08x\n", o, *(uint32_t*)(img + o), *(uint32_t*)(after + o));
       }
     }
     std::memcpy(g_mem + REC, after, 0x1000);
     (void)levels_used;
   }
-  printf("mask oracle (fz %d): %d runs, answered %ld (with the occlusion object %ld; rec+0x10 stores %ld, rec+0x30 stores %ld) declined %ld, mismatches %ld, v8 bad %d\n", fzmode, N, answered, occl, stores10, stores30, declined, mism, oracle_dbad);
+  printf("mask oracle (fz %d): %d runs, answered %ld (with the occlusion object %ld; rec+0x10 stores %ld, rec+0x30 stores %ld) declined %ld, skipped: filler modes %ld, read outside the window %ld (must be 0), mismatches %ld, v8 bad %d\n", fzmode, N, answered, occl, stores10, stores30, declined, fillers, outside, mism, oracle_dbad);
+  if (outside) mism++;
   return (mism || oracle_dbad) ? 1 : 0;
 }

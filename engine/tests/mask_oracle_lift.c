@@ -26,7 +26,7 @@ int oracle_init(void){
 int oracle_dbad;
 void oracle_run(uint64_t x0, uint64_t x1, uint32_t w2, float s0, int fz){
   Ctx c; memset(&c,0,sizeof c);
-  c.x[31]=0x80000; c.x[0]=x0; c.x[1]=x1; c.x[2]=w2;
+  c.x[31]=0x108000;   /* the stack: above the grid (0x60000..0xdffff) */ c.x[0]=x0; c.x[1]=x1; c.x[2]=w2;
   c.fpcr = fz ? (1ull<<24) : 0;
   memcpy(c.vreg[0], &s0, 4);
   uint8_t keep[16]; for(int k=0;k<16;k++) c.vreg[8][k] = (uint8_t)(0x91 + k); memcpy(keep, c.vreg[8], 16);
