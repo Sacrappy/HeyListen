@@ -1,7 +1,7 @@
 /* The native units that are ON by default: those whose write-log replay (HL_REPLAY, check build) came back clean on
    Market, Kakariko and Field (integ1, 6 Dec). Runs before every unit's own constructor (priority 101) and only fills
    a switch nobody set, so HL_<UNIT>=0 / HL_MATH=0 still turn a unit off. HL_NATIVE_DEFAULTS=0 skips the whole list.
-   Left OFF on purpose (see docs/native-engine/integ1.md): clone, scan, range, extent, palette, span, workloop, bvhq,
+   Left OFF on purpose: clone, scan, range, extent, palette, span, workloop, bvhq,
    fit, record, rate, jacobian, cos, sincos, seg, mask (stage 2), nodetick, cursor (814ef380), curve16, curve8, rows, runs (each slows Market from 98 to 18-60 fps alone: 6 Dec), pair (81977e78, to be retested), walk (81855ca0: null-read exceptions in Kokiri, 100 s runs, 6 Dec). */
 #include <stdlib.h>
 #include <string.h>
