@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1776 switches: 56 players may be told to use, 430 diagnostic, 1290 developer-only; 1530 have a real explanation and 246 are marked `undocumented`.
+1778 switches: 56 players may be told to use, 430 diagnostic, 1292 developer-only; 1530 have a real explanation and 248 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -73,7 +73,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 326 | 0 | 326 | 0 |
-| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 121 | 0 | 0 | 121 |
+| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 123 | 0 | 0 | 123 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
@@ -10401,13 +10401,13 @@ undocumented: gpu/vk/vk_rbring.cpp:42 (in `frame_log_on()`) reads it as an on/of
 
 #### `HL_STACK_WATCH_CHECK` - diagnostic
 
-(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).
+(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant; with A64_SP_ALIAS, through a register the lift's dataflow proves to hold an address inside the function's own frame): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).
 
 **Values:** a whole number (`0`, `1` in the description). **Default:** 0 (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvdrv.c:238`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvdrv.c:239`.
 
 #### `HL_STAGES_CHECK` - diagnostic
 
@@ -16727,7 +16727,7 @@ The Khronos validation layer.
 
 ## Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)
 
-121 switches read by the builder or the lifter, in their environment.
+123 switches read by the builder or the lifter, in their environment.
 
 ### Lift (A64_*)
 
@@ -17033,13 +17033,13 @@ undocumented: nx2/markalias.py:219 reads it as an on/off switch: `if os.environ.
 
 #### `A64_MARK_FRAME` - developer
 
-undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get("A64_MARK_FRAME"):`. No comment in the source says what it changes.
+undocumented: nx2/spalias.py:88 reads it as a text value: `return not (os.environ.get("A64_MARK_STACK") or os.environ.get("A64_MARK_FRAME"))`. No comment in the source says what it changes.
 
-**Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
+**Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/stackmarks.py:80` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/spalias.py:88` and 2 more places.
 
 #### `A64_MARK_STACK` - developer
 
@@ -17049,7 +17049,7 @@ undocumented: nx2/markalias.py:81 reads it as a text value: `keep_stack = bool(o
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:81` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:81` and 3 more places.
 
 #### `A64_MARK_STATS` - developer
 
@@ -17130,6 +17130,26 @@ undocumented: nx2/guest_locals.py:57 reads it as an on/off switch: `if os.enviro
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `third_party/a64-kit/rt/a64_rt.c:148` and 1 more place.
+
+#### `A64_SP_ALIAS` - developer
+
+undocumented: nx2/spalias.py:86 reads it as a number: `v = os.environ.get("A64_SP_ALIAS", "1").strip().lower()`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 1.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/spalias.py:86` and 1 more place.
+
+#### `A64_SP_ALIAS_JOINS` - developer
+
+undocumented: nx2/spalias.py:96 reads it as a number: `return max(2, int(os.environ.get("A64_SP_ALIAS_JOINS", "64")))`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 64.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/spalias.py:96`.
 
 #### `A64_SP_VSTORES` - developer
 

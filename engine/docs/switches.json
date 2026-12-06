@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1776,
+ "count": 1778,
  "switches": [
   {
    "name": "A64_",
@@ -685,6 +685,10 @@
    "audience": "developer",
    "files": [
     {
+     "path": "nx2/spalias.py",
+     "line": 88
+    },
+    {
      "path": "nx2/stackmarks.py",
      "line": 80
     },
@@ -693,9 +697,9 @@
      "line": 2142
     }
    ],
-   "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get(\"A64_MARK_FRAME\"):`. No comment in the source says what it changes.",
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/spalias.py:88 reads it as a text value: `return not (os.environ.get(\"A64_MARK_STACK\") or os.environ.get(\"A64_MARK_FRAME\"))`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -712,6 +716,10 @@
     {
      "path": "nx2/markalias.py",
      "line": 81
+    },
+    {
+     "path": "nx2/spalias.py",
+     "line": 88
     },
     {
      "path": "nx2/stackmarks.py",
@@ -909,6 +917,52 @@
    "documented_in": null,
    "source": "comment at third_party/a64-kit/rt/a64_rt.c",
    "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_SP_ALIAS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/spalias.py",
+     "line": 86
+    },
+    {
+     "path": "nx2/spalias.py",
+     "line": 91
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/spalias.py:86 reads it as a number: `v = os.environ.get(\"A64_SP_ALIAS\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_SP_ALIAS_JOINS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/spalias.py",
+     "line": 96
+    }
+   ],
+   "default": "64",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/spalias.py:96 reads it as a number: `return max(2, int(os.environ.get(\"A64_SP_ALIAS_JOINS\", \"64\")))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
@@ -5160,13 +5214,13 @@
    "files": [
     {
      "path": "host/nvdrv.c",
-     "line": 238
+     "line": 239
     }
    ],
    "default": "0 (unset)",
    "values": "a whole number (`0`, `1` in the description)",
-   "explanation": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
-   "comment": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
+   "explanation": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant; with A64_SP_ALIAS, through a register the lift's dataflow proves to hold an address inside the function's own frame): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
+   "comment": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant; with A64_SP_ALIAS, through a register the lift's dataflow proves to hold an address inside the function's own frame): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
    "documented_in": null,
    "source": "comment at host/nvdrv.c",
    "documented": true,
