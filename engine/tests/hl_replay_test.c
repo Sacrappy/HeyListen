@@ -23,6 +23,11 @@ void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v) {
     e->a = a; e->n = n; e->old = 0; e->nw = n == 8 ? v : v & ((1ull << (8 * n)) - 1);
     memcpy(&e->old, GP(a), n);
 }
+void a64_slog_rec2(uint64_t a, uint32_t n, uint64_t old, uint64_t nw) {
+    if (sl_n >= 4096) { sl_over++; return; }
+    sl_ent *e = &slog[sl_n++];
+    e->a = a; e->n = n; e->old = old; e->nw = nw;
+}
 void hl_slog_reset(void) { sl_n = sl_over = 0; }
 const void *hl_slog_stores(uint32_t *n, uint32_t *over) { *n = sl_n; *over = sl_over; return slog; }
 
@@ -52,8 +57,8 @@ void hos_log(const char *fmt, ...) {
 }
 int64_t hos_now_ns(void) { return (int64_t)clock() * (1000000000LL / CLOCKS_PER_SEC); }
 int hl_supported_build(void) { return 1; }
-static A64Fn table[8];
-static uint64_t table_at[8];
+static A64Fn table[32];
+static uint64_t table_at[32];
 static int ntable;
 A64Fn hl_translated(uint64_t g) {
     for (int i = 0; i < ntable; i++) if (table_at[i] == g) return table[i];
@@ -156,6 +161,7 @@ static int call(HlReplayUnit *u, int m, int *replayed) {
            memcmp(c.x, ref.x, sizeof c.x) == 0;
 }
 
+static void test_replay2(void);
 int main(int argc, char **argv) {
     const char *how = argc > 1 ? argv[1] : "none";
     rt_mem = (uint8_t *)calloc(1, 0x40000);
@@ -284,6 +290,8 @@ int main(int argc, char **argv) {
     CHECK(differs >= 1 && nlog >= 3, "the report has a line per unit that was called, DIFFERS for the failing ones");
     (void)clean;
 
+    test_replay2();
+
     /* 10: a log that overflowed is counted, not compared */
     printf(failed ? "FAILED\n" : "OK\n");
     return failed;
@@ -306,4 +314,250 @@ int nested_probe(void) {
     const int64_t before = unit_low64.n.calls;
     hl_replay_gate(&unit_outer, &c);
     return inner_result != 0 || unit_low64.n.calls != before || unit_outer.n.compared != 1;
+}
+
+/* ================= REPLAY2: boundary callees (mutex, allocation, event wait, a virtual call) and atomics ================= */
+int a64_slog_icall(Ctx *c, uint64_t t);
+void a64_slog_atomic(uint32_t kind, uint64_t a, uint32_t n, uint64_t old, uint64_t nw);
+
+static int lock_real, unlock_real, alloc_real, wait_real, valloc_real, other_real;
+static uint64_t next_ptr = 0x6000;
+static const HlBoundary bd_lock = {0x85100001ULL, "lock", HLB_CALL, 1, 0, 0, 0, 0, NULL};
+static const HlBoundary bd_unlock = {0x85100002ULL, "unlock", HLB_CALL, 1, 0, 0, 0, 0, NULL};
+static const HlBoundary bd_wait = {0x85100003ULL, "wait", HLB_WAIT, 1, 0, 0, 0, 0, NULL};
+static const HlBoundary bd_alloc = {0x85100004ULL, "alloc", HLB_CALL, 2, 1, 0, 0, 0, NULL};
+static const HlBoundary bd_valloc = {0x85100005ULL, "valloc", HLB_CALL, 1, 1, 0, 0x3000ULL, 0, NULL};
+HL_REPLAY_BOUNDS(r2_bounds, &bd_lock, &bd_unlock, &bd_wait, &bd_alloc, &bd_valloc);
+
+/* "lifted" callees: the gate at the head, as the lift puts it (HL_GATE / the HLE's HLR_BD) */
+static void lifted_lock(Ctx *c) {
+    if (hl_replay_boundary_gate(&bd_lock, c)) return;
+    lock_real++;
+    const uint32_t one = 1;
+    memcpy(GP(c->x[0]), &one, 4);   /* (host code: not in the store log) */
+    c->x[0] = 0;
+}
+static void lifted_unlock(Ctx *c) {
+    if (hl_replay_boundary_gate(&bd_unlock, c)) return;
+    unlock_real++;
+    const uint32_t zero = 0;
+    memcpy(GP(c->x[0]), &zero, 4);
+    c->x[0] = 0;
+}
+static void lifted_wait(Ctx *c) {
+    if (hl_replay_boundary_gate(&bd_wait, c)) return;
+    wait_real++;
+}
+static void lifted_alloc(Ctx *c) {
+    if (hl_replay_boundary_gate(&bd_alloc, c)) return;
+    alloc_real++;
+    const uint64_t p = next_ptr;
+    next_ptr += 0x40;
+    tstore32(p, 0xA110C);   /* the block's header: a logged guest store */
+    c->x[0] = p;
+}
+static void lifted_valloc(Ctx *c) {
+    valloc_real++;
+    const uint64_t p = next_ptr;
+    next_ptr += 0x40;
+    tstore32(p, 0xB110C);
+    c->x[0] = p;
+}
+/* an indirect call as the lift does it (nx2/rtgen.py A64_ICALL) */
+static void t_icall(Ctx *c, uint64_t t) {
+    if (a64_slog_on && a64_slog_icall(c, t)) return;
+    hl_translated(t)(c);
+}
+/* exclusives as a64_rt.c's, with the lift's logging */
+static uint64_t t_ldxr(uint64_t a, uint32_t n) {
+    uint64_t v = 0;
+    memcpy(&v, GP(a), n);
+    if (a64_slog_on) a64_slog_atomic(0, a, n, v, 0);
+    return v;
+}
+static int t_stxr(uint64_t a, uint32_t n, uint64_t old, uint64_t nw, int fail) {
+    if (fail) { if (a64_slog_on) a64_slog_atomic(2, a, n, old, nw); return 1; }
+    memcpy(GP(a), &nw, n);
+    if (a64_slog_on) a64_slog_atomic(1, a, n, old, nw);
+    return 0;
+}
+static void t_add32(uint64_t a, uint32_t v, int fail_first) {
+    int fail = fail_first;
+    for (;;) {
+        const uint32_t o = (uint32_t)t_ldxr(a, 4);
+        if (!t_stxr(a, 4, o, o + v, fail)) break;
+        fail = 0;
+    }
+}
+static void lifted_other(Ctx *c) {   /* a callee the unit does not list, with an atomic of its own */
+    other_real++;
+    t_add32(c->x[0] + 0x20, 1, 0);
+}
+
+enum { S_PLAIN, S_CHAIN, S_FAILSC, S_WAIT, S_OTHER, S_VIRT, S_LDONLY };
+enum { N_GOOD, N_ORDER, N_ARG, N_ATOM, N_NOATOM, N_NOCALL, N_ATOMADDR, N_SKIPALLOC };
+static int smode, nmode;
+enum { R2REC = 0x2000, R2LOCK = 0x2030 };
+#define VALLOC_AT 0x85100005ULL
+
+static void sync_translated(Ctx *c) {
+    const uint64_t r = c->x[0];
+    c->x[0] = r + 0x30; lifted_lock(c);
+    tstore32(r, (uint32_t)c->x[1]);
+    t_add32(r + 0x10, 5, smode == S_FAILSC);
+    if (smode == S_CHAIN) { const uint32_t junk = 4242; memcpy(GP(r + 0x10), &junk, 4); t_add32(r + 0x10, 5, 0); }
+    if (smode == S_LDONLY) { (void)t_ldxr(r + 0x24, 4); }   /* a load-exclusive the guest does not follow with a store */
+    c->x[0] = 0; c->x[1] = 0x40; lifted_alloc(c);
+    tstore64(r + 8, c->x[0]);
+    if (smode == S_WAIT) { c->x[0] = r + 0x30; lifted_wait(c); }
+    if (smode == S_OTHER) { c->x[0] = r; lifted_other(c); }
+    if (smode == S_VIRT) { c->x[0] = 0x10; t_icall(c, VALLOC_AT); tstore64(r + 0x18, c->x[0]); }
+    c->x[0] = r + 0x30; lifted_unlock(c);
+    c->x[0] = r + 1;
+}
+static int sync_native(Ctx *c, void *user) {
+    (void)user;
+    const uint64_t r = c->x[0];
+    if (nmode == N_ORDER) { c->x[0] = r + 0x30; lifted_unlock(c); }
+    c->x[0] = nmode == N_ARG ? r + 0x38 : r + 0x30; lifted_lock(c);
+    const uint32_t v = (uint32_t)c->x[1];
+    hl_replay_store(r, &v, 4);
+    if (nmode != N_NOATOM) hl_replay_atomic_rmw(nmode == N_ATOMADDR ? r + 0x14 : r + 0x10, 4, HLA_ADD, nmode == N_ATOM ? 6 : 5);
+    if (smode == S_CHAIN && nmode == N_GOOD) hl_replay_atomic_rmw(r + 0x10, 4, HLA_ADD, 5);
+    if (smode == S_LDONLY) (void)hl_replay_atomic_load(r + 0x24, 4);
+    if (nmode != N_SKIPALLOC) { c->x[0] = 0; c->x[1] = 0x40; lifted_alloc(c); }
+    const uint64_t p = c->x[0];
+    hl_replay_store(r + 8, &p, 8);
+    if (smode == S_OTHER) { c->x[0] = r; lifted_other(c); }
+    if (smode == S_VIRT) { c->x[0] = 0x10; t_icall(c, VALLOC_AT); const uint64_t q = c->x[0]; hl_replay_store(r + 0x18, &q, 8); }
+    if (nmode != N_NOCALL && nmode != N_ORDER) { c->x[0] = r + 0x30; lifted_unlock(c); }
+    c->x[0] = r + 1;
+    return 1;
+}
+HL_REPLAY_UNIT_B(unit_sync, 0x80000010ULL, "sync", sync_native, NULL, HLR_X0, 0, 0, NULL, r2_bounds)
+
+static HlReplayCounters r2call(int sm, int nm, int *replayed) {
+    Ctx c;
+    fresh(&c);
+    const uint32_t hundred = 100;
+    memcpy(rt_mem + R2REC + 0x10, &hundred, 4);
+    smode = sm; nmode = nm;
+    { const uint64_t tab = 0x3100, fn = VALLOC_AT; memcpy(rt_mem + 0x3000, &tab, 8); memcpy(rt_mem + 0x3100, &fn, 8); }
+    c.x[0] = R2REC;
+    *replayed = hl_replay_gate(&unit_sync, &c);
+    return unit_sync.n;
+}
+
+static void test_replay2(void) {
+    int rep;
+    table[ntable] = sync_translated; table_at[ntable++] = 0x80000010ULL;
+    table[ntable] = lifted_lock; table_at[ntable++] = 0x85100001ULL;
+    table[ntable] = lifted_unlock; table_at[ntable++] = 0x85100002ULL;
+    table[ntable] = lifted_wait; table_at[ntable++] = 0x85100003ULL;
+    table[ntable] = lifted_alloc; table_at[ntable++] = 0x85100004ULL;
+    table[ntable] = lifted_valloc; table_at[ntable++] = VALLOC_AT;
+    table[ntable] = lifted_other; table_at[ntable++] = 0x85100006ULL;
+    hl_replay_enable(&unit_sync, 0);
+
+    /* atomics outside a replay: the real operation */
+    {
+        const uint32_t v = 10;
+        memcpy(rt_mem + 0x2800, &v, 4);
+        uint64_t old = 0;
+        CHECK(hl_replay_atomic_rmw(0x2800, 4, HLA_ADD, 5) == 10 && hl_replay_atomic_rmw(0x2800, 4, HLA_SWAP, 99) == 15, "atomic rmw outside a replay: real, returns the old value");
+        CHECK(hl_replay_atomic_cas(0x2800, 4, 99, 7, &old) == 1 && old == 99 && hl_replay_atomic_cas(0x2800, 4, 99, 8, &old) == 0 && old == 7, "cas outside a replay");
+        CHECK(hl_replay_atomic_load(0x2800, 4) == 7, "atomic load outside a replay");
+    }
+
+    /* a right native: callees run once, the lock pair, the allocation and the atomic add are all answered from the records */
+    const int l0 = lock_real, u0 = unlock_real, a0 = alloc_real;
+    const uint64_t p0 = next_ptr;
+    HlReplayCounters b = unit_sync.n;
+    HlReplayCounters a = r2call(S_PLAIN, N_GOOD, &rep);
+    CHECK(rep == 1 && a.compared == b.compared + 1, "sync good: compared");
+    CHECK(a.bd_mismatch_calls == b.bd_mismatch_calls && a.atomic_mismatch_calls == b.atomic_mismatch_calls && a.mismatch_calls == b.mismatch_calls &&
+          a.outside_calls == b.outside_calls && a.reg_calls == b.reg_calls && a.unlisted_atomic_calls == b.unlisted_atomic_calls, "sync good: no difference of any kind");
+    CHECK(lock_real == l0 + 1 && unlock_real == u0 + 1 && alloc_real == a0 + 1 && next_ptr == p0 + 0x40, "sync good: each callee ran ONCE (the translation's)");
+    CHECK(a.bd_calls == b.bd_calls + 3 && a.atomic_events == b.atomic_events + 1, "sync good: 3 callee records (lock, alloc, unlock) and 1 atomic event");
+    {
+        uint32_t w;
+        uint64_t p;
+        memcpy(&w, rt_mem + R2REC + 0x10, 4);
+        memcpy(&p, rt_mem + R2REC + 8, 8);
+        uint32_t hdr;
+        memcpy(&hdr, rt_mem + p0, 4);
+        CHECK(w == 105 && p == p0 && hdr == 0xA110C, "sync good: the game has the translation's atomic result, the allocation and the block header");
+        memcpy(&w, rt_mem + R2LOCK, 4);
+        CHECK(w == 0, "sync good: the lock word is as the translation left it (unlocked)");
+    }
+
+    /* a wrong order: unlock before lock */
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_ORDER, &rep);
+    CHECK(rep == 1 && a.bd_mismatch_calls == b.bd_mismatch_calls + 1 && a.compared == b.compared + 1, "wrong order: counted as a callee mismatch");
+    /* a wrong argument */
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_ARG, &rep);
+    CHECK(a.bd_mismatch_calls == b.bd_mismatch_calls + 1, "wrong argument: counted as a callee mismatch");
+    /* a callee the native never calls */
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_NOCALL, &rep);
+    CHECK(a.bd_mismatch_calls == b.bd_mismatch_calls + 1, "a recorded call the native does not make: mismatch");
+    /* an allocation the native does not make: its header store is then missing, and the call is a mismatch */
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_SKIPALLOC, &rep);
+    CHECK(a.bd_mismatch_calls == b.bd_mismatch_calls + 1, "an allocation the native skips: mismatch");
+    /* a wrong atomic: another operand, another address, none */
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_ATOM, &rep);
+    CHECK(a.atomic_mismatch_calls == b.atomic_mismatch_calls + 1 && a.mismatch_calls == b.mismatch_calls + 1, "wrong atomic operand: atomic mismatch and the word differs");
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_ATOMADDR, &rep);
+    CHECK(a.atomic_mismatch_calls == b.atomic_mismatch_calls + 1, "wrong atomic address");
+    b = unit_sync.n;
+    a = r2call(S_PLAIN, N_NOATOM, &rep);
+    CHECK(a.atomic_mismatch_calls == b.atomic_mismatch_calls + 1, "an atomic the native does not make");
+
+    /* a load-exclusive alone */
+    b = unit_sync.n;
+    a = r2call(S_LDONLY, N_GOOD, &rep);
+    CHECK(a.compared == b.compared + 1 && a.atomic_mismatch_calls == b.atomic_mismatch_calls && a.atomic_events == b.atomic_events + 2, "ldxr without a store: answered by hl_replay_atomic_load");
+
+    /* racy: a failed store-exclusive, and another thread's write between two atomics of the same word */
+    b = unit_sync.n;
+    a = r2call(S_FAILSC, N_GOOD, &rep);
+    CHECK(rep == 1 && a.racy == b.racy + 1 && a.compared == b.compared, "a failed store-exclusive: racy, not compared");
+    b = unit_sync.n;
+    a = r2call(S_CHAIN, N_GOOD, &rep);
+    CHECK(rep == 1 && a.racy == b.racy + 1 && a.compared == b.compared, "the word changed between two atomics: racy, not compared");
+    {
+        uint64_t p;
+        memcpy(&p, rt_mem + R2REC + 8, 8);
+        CHECK(p != 0xcccccccccccccccc && alloc_real > 0, "a racy call keeps the translation's results");
+    }
+
+    /* an event wait that ran: the whole call is declined (counted), nothing is compared */
+    b = unit_sync.n;
+    const int w0 = wait_real;
+    a = r2call(S_WAIT, N_GOOD, &rep);
+    CHECK(rep == 1 && a.waited == b.waited + 1 && a.compared == b.compared && wait_real == w0 + 1, "an event wait: declined, counted as waited, ran once");
+
+    /* a callee with an atomic that the unit does not list: flagged, never clean */
+    b = unit_sync.n;
+    a = r2call(S_OTHER, N_GOOD, &rep);
+    CHECK(a.unlisted_atomic_calls == b.unlisted_atomic_calls + 1 && a.compared == b.compared + 1, "an unlisted callee's atomic taken a second time: flagged");
+
+    /* a virtual call to a listed boundary (the target is *(*0x3000)): recorded, then answered */
+    b = unit_sync.n;
+    const int v0 = valloc_real;
+    a = r2call(S_VIRT, N_GOOD, &rep);
+    CHECK(a.compared == b.compared + 1 && a.bd_mismatch_calls == b.bd_mismatch_calls && a.bd_calls == b.bd_calls + 4 && valloc_real == v0 + 1, "a virtual allocation: one real call, answered to the native");
+
+    /* the report: a unit with a mismatching callee call is not CLEAN, and one whose every call was racy would say nothing compared */
+    nlog = 0;
+    hl_replay_report(1);
+    int clean_sync = 0;
+    for (int i = 0; i < nlog; i++) clean_sync += strstr(logbuf[i], "sync") && strstr(logbuf[i], "CLEAN") && !strstr(logbuf[i], "DIFFERS");
+    CHECK(clean_sync == 0, "the sync unit, with mismatching calls, is not reported CLEAN");
+    CHECK(hl_replay_nest == 0, "nest back to 0");
 }

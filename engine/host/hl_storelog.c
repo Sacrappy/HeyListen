@@ -50,6 +50,14 @@ void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v) {
     memcpy(&e->old, GP(a), n);
 }
 
+/* (the write-log replay's atomics: a store-exclusive that succeeded is a store whose old value is the load-exclusive's, not what memory holds after) */
+void a64_slog_rec2(uint64_t a, uint32_t n, uint64_t old, uint64_t nw) {
+    if (!sl_buf) sl_buf = (sl_ent *)malloc(sizeof(sl_ent) * SL_CAP);
+    if (!sl_buf || sl_n >= SL_CAP) { sl_over++; return; }
+    sl_ent *e = &sl_buf[sl_n++];
+    e->a = a; e->n = n; e->old = n == 8 ? old : old & ((1ull << (8 * n)) - 1); e->nw = n == 8 ? nw : nw & ((1ull << (8 * n)) - 1);
+}
+
 /* ---- statistics (one process-wide table; the gate runs on the driver job's thread, twice a frame) ---- */
 enum { CLS_380, CLS_80, CLS_OTHER, CLS_N };
 static const char *const cls_name[CLS_N] = {"flags 0x380", "flags 0x80 alone", "other bit 7"};

@@ -84,9 +84,90 @@ without any code. Consequences:
   `cl_timer`) inside a replayed tree: a function whose tree reaches them is out of scope of this check.
 - Native code that is neither a gate, an answer nor a lift hook (step hooks, the GPU side, a unit's own switches read in a callee) is not stopped.
 
+## Callees, locks, allocation and atomics (REPLAY2)
+
+The first version could not take a function whose run changes shared or host state: the native run would take a lock, an allocation or an atomic a
+second time. REPLAY2 records them in the translated run and answers the native run from the record.
+
+### Boundary callees (`HlBoundary`, `HL_REPLAY_BOUNDS`, `HL_REPLAY_UNIT_B`)
+
+A boundary is a guest function the translated run calls for real and the replay records: x0..x7 at the call, the result registers (`ret_x`, `ret_v`),
+and the slice of the store log it wrote. In the native run the call is **not made**: the replay compares x0..x(nargs-1) with the record, re-applies the
+recorded stores (through `a64_slog_rec`, so the undo and the outside-store check hold), puts the results in the registers and returns. The callee ran once.
+The native keeps calling it as before (`hl_translated(addr)(c)` or a lifted indirect call); nothing changes in the unit's code.
+
+```c
+HL_REPLAY_BOUNDS(my_bds, &hlb_mutex_lock, &hlb_mutex_unlock, &hlb_alloc);          /* the unit's list (check builds; a normal build: nothing) */
+HL_REPLAY_UNIT_B(my_unit, 0x80123450ULL, "my unit", my_native, NULL, HLR_X0, 0, 0, NULL, my_bds)
+```
+
+A boundary a unit does not list runs as before (translated, in both runs). Calls are matched **in order**: a call the native makes that is not the next
+record (another callee, or another argument) and a record the native never asks for are counted as "callee mismatches" (`bd_mismatch_calls`; not CLEAN).
+A callee reached inside another callee, or inside a translated callee the native runs, is matched in the same sequence. A boundary reached while another
+boundary runs for real belongs to that record (only the outermost is recorded).
+
+Where a boundary is caught (host/hl_replay_bd.c has the table; `hlb_*` are the standard ones, addresses are those the lift resolves the PLT thunks to):
+
+| boundary | guest function | caught by |
+|---|---|---|
+| `hlb_mutex_lock` / `hlb_mutex_unlock` | 0x851047f0 / 0x851048a0 (the thunks 0x83c62460 / 0x83c62470 tail-call them) | `HLR_BD(...)` at the head of the host HLE in `host/nn_os_sync.c` (no lift change) |
+| `hlb_event_set` / `hlb_event_clear` | 0x85101620 / 0x85101710 (0x83c62cd0 / 0x83c62ce0) | the same |
+| `hlb_event_wait` (`HLB_WAIT`) | 0x85101740 (0x83c62cb0) | the same; the call is not replayed (below) |
+| `hlb_alloc` | 0x80ab8e00, the arena fallback, a lifted function with an `HL_GATE` (hl_math.c) | the `HL_GATE` macro asks `hl_replay_nested_gate` first while a replay runs: no change in the lift or in that gate; the gate's switch is turned on when a wanted unit lists it |
+| a virtual call | a `HlBoundary` with `vslot`/`voff`: the target is `*(*vslot + voff)` (the heap function table at `*0x84ca78c0`: +0 allocate, +8 free) | the lifted indirect call hook (`nx2/rtgen.py` `A64_ICALL` / `A64_IJUMP` call `a64_slog_icall` while the store log is on) |
+
+Any other function can be a boundary: add an `HlBoundary` and make sure it is reached through one of the three doors above (a gate that is already in the
+lift, an HLE, or an indirect call). A function that needs a new gate needs the lift-text hash like every `HL_GATE`; none was added here.
+
+An **event wait** (`HLB_WAIT`) that the translated run reached cannot be replayed (the native run would wait again or skip a wait the game made): the call is
+counted `waited`, nothing is rewound, nothing is compared, the game keeps the translation's results. The same for a call with an unsupported atomic.
+
+### Atomics (`hl_replay_atomic_rmw`, `_cas`, `_load`)
+
+The lifted exclusives (`recomp_ldxr` / `recomp_stxr` in `a64_rt.c`; the lifter emits no LSE instructions) tell the replay what they did while the store log is on
+(`nx2/rtgen.py`, `A64_ALOG`, a check build only). A load-exclusive followed by a successful store-exclusive on the same address is one event
+(address, size, old, new), and it is also an entry of the **store log** (old = the value the load-exclusive read), so the rewind, the byte compare and the
+aftermath cover atomic words like any other store. A load-exclusive with no store is an event of its own.
+
+A native unit uses the API instead of its own atomic operation:
+
+```c
+uint64_t old = hl_replay_atomic_rmw(addr, 4, HLA_ADD, 1);                 /* returns the old value */
+uint64_t seen; if (hl_replay_atomic_cas(addr, 4, expected, desired, &seen)) ...;   /* 1: swapped */
+uint64_t v = hl_replay_atomic_load(addr, 4);                              /* a load-exclusive the guest does not follow with a store */
+```
+
+Outside a replayed call (a normal build, or a check build with nothing replayed) they are the real atomic operation (+ `HOS_WRITTEN`). While the native is
+replayed they are matched, in order, with the translation's events: same address and size, the memory holding the logged old value, the new value the
+native computes equal to the logged one (`atomic_mismatch_calls` otherwise; so is an event the native never asks for), and then the new value is really written
+(logged, so it is undone) so that the byte compare sees it. The native must use the API for every atomic of the function's own body (ADD/SUB/AND/OR/XOR/SWAP/CAS).
+
+**Racy calls are skipped, never CLEAN** (counter `racy`, the call is not `compared`): a store-exclusive that failed; two atomics on the same word where the
+second's old value is not the first's new value and no plain store of the call lies between (another thread wrote it); a word that another thread changed
+after the translation (the rewind and the restore of atomic words are compare-exchanges, not byte writes; if one fails nothing is rewound). The pair
+exclusives (ldxp/stxp) and more than 64 distinct atomic words are `unsupported`.
+
+**A translated callee the unit does not list that takes an atomic** is taken a second time in the native run: the lift's hook sees it (phase 2), logs it so
+that it is undone, and counts `unlisted_atomic_calls` (not CLEAN): list that callee as a boundary (its atomics are then part of its record).
+
+Report line: `callee records: R recorded, M calls mismatching; atomics: E logged, A calls mismatching, U taken twice by an unlisted callee; not replayed: N racy,
+W waited, X unsupported`. CLEAN needs `compared > 0` and every mismatch counter at 0; a unit whose calls were all racy or waited prints "nothing compared".
+
+### Limits of the new part
+
+- Memory of an atomic word and of a lock word is rewound for the native run (the compare-exchange keeps another thread's concurrent change from being
+  overwritten; an operation of another thread on the rewound value, in the microseconds of the native run, is still lost or double-counted: the restore
+  counts it in `racy`). Check builds only.
+- A boundary callee's host-side effect (the mutex itself) is real once, in the translated run; the native run does not take or release it. The record is
+  exact only if the native's calls are the same calls in the same order; the answer to a call the translation did not make is zero.
+- A translated callee that locks or allocates and is not listed runs twice (a lock twice can deadlock the check build). The triage's class C-callee
+  rows say which callees to list.
+- The control run (`HL_REPLAY_CONTROL=1`, the translation twice) is not meaningful for a function with atomics or locks (the second run takes them again).
+- The A64_INLINE_RT experiment (inline exclusives in a64.h) is not hooked.
+
 ## What the method cannot see (so a clean replay does not prove it)
 
-- Atomic read-modify-writes and stores of host code the guest calls (the SDK mutex, thread functions): not logged, so not rewound or compared.
+- Stores of host code the guest calls (the SDK mutex, thread functions): not logged, so not rewound or compared (atomic read-modify-writes are logged since REPLAY2: see the section above).
 - Another thread writing the same bytes during the call: the rewind overwrites them (check functions whose data the thread owns for the call; the
   control run shows the noise), and a different value read by the second run shows as a mismatch.
 - Reads: the replay reads the memory as the translation had it (the rewind), so inputs read from memory are the same; but an input from outside
