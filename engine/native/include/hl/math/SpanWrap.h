@@ -31,8 +31,10 @@ struct SpanKey {
 // 1: answered; 2: declined (the values are outside the exact rules; nothing is decided)
 int span_key(const SpanIn& in, SpanKey& out);
 
-// the table function's result r: r * scale + addend, one rounding (the guest's FMADD). 1: answered; 2: declined
-int span_result(float r, float scale, float addend, float& result);
+// the table function's result r: addend + r * scale, one rounding (the guest's FMADD Sd, Sn, Sm, Sa). TOTAL (hl/math/ArmFma.h): any bits,
+// FZ as the caller's FPCR has it (default NaN mode off, round to nearest: the caller declines other FPCR bits); the bits of the result, and
+// the flags to OR into FPSR. It runs after the table callback, where giving up is no longer possible.
+uint32_t span_result(uint32_t r, uint32_t scale, uint32_t addend, bool fz, uint32_t* fpsr_flags);
 
 }   // namespace hl::math
 

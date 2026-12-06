@@ -24,7 +24,8 @@ typedef struct HlB2P12SpanKey {
 } HlB2P12SpanKey;
 
 int hl_b2p12_span_key(const HlB2P12SpanIn *in, HlB2P12SpanKey *out);
-int hl_b2p12_span_result(float r, float scale, float addend, float *result);
+/* total (hl/math/ArmFma.h): the bits of addend + r * scale (all operands as bits); *fpsr_flags gets the FPSR flags to OR in */
+uint32_t hl_b2p12_span_result(uint32_t r, uint32_t scale, uint32_t addend, int fz, uint32_t *fpsr_flags);
 
 typedef float (*HlB2P12Powf)(void *user, float x, float y);
 

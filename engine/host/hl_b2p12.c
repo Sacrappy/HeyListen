@@ -121,8 +121,6 @@ static int native_span(Ctx *c, void *user) {
     memcpy(&in.t, c->vreg[0], 4);
     HlB2P12SpanKey key;
     if (hl_b2p12_span_key(&in, &key) != 1) { InterlockedIncrement64(&u->d_value); return 0; }
-    float scale;
-    memcpy(&scale, rb + 0x20, 4);
     uint64_t tbl = 0, fn = 0;
     const unsigned col = (flags >> 2) & 3, row = (flags >> 4) & 0xf;
     if (!rd64(0x84cb4d80ULL, &tbl) || !rd64(tbl + row * 0x30 + col * 16, &fn)) { InterlockedIncrement64(&u->d_ptr); return 0; }
@@ -132,17 +130,17 @@ static int native_span(Ctx *c, void *user) {
     c->x[31] = sp0 - 0x20;   /* the guest's frame of this function (str d8 pre-indexed) */
     a64_icall(c, fn);
     c->x[31] = sp0;
-    float r;
-    memcpy(&r, c->vreg[0], 4);
-    /* the guest loads the scale after the call: the callee may have written the record */
-    if (!rd(rec + 0x20, &scale, 4)) { entry_restore(&e, c); InterlockedIncrement64(&u->d_ptr); return 0; }
-    float result;
-    if (hl_b2p12_span_result(r, scale, key.addend, &result) != 1) {   /* after the callback: see docs/native-engine/b2-p12.md (incomplete) */
-        entry_restore(&e, c);
-        InterlockedIncrement64(&u->d_after);
-        return 0;
-    }
-    set_s0(c, result);
+    uint32_t rbits, sbits, abits, fpsr_add = 0;
+    memcpy(&rbits, c->vreg[0], 4);
+    /* the guest loads the scale after the call: the callee may have written the record (a read of the record that now fails is the
+       one decline left after the callback: the record was readable a moment ago, it is the guest's own memory, so it cannot happen) */
+    if (!rd(rec + 0x20, &sbits, 4)) { entry_restore(&e, c); InterlockedIncrement64(&u->d_after); return 0; }
+    memcpy(&abits, &key.addend, 4);
+    /* total: any r, scale and addend, FZ as the guest's FPCR has it; the flags go to FPSR as the guest's FMADD would raise them */
+    const uint32_t result = hl_b2p12_span_result(rbits, sbits, abits, (c->fpcr & FPCR_FZ) != 0, &fpsr_add);
+    c->fpsr |= fpsr_add;
+    memset(c->vreg[0], 0, 16);
+    memcpy(c->vreg[0], &result, 4);
     memset((uint8_t *)c->vreg[8] + 8, 0, 8);   /* the guest's epilogue reloads d8 (a scalar load zeroes the upper half) */
     return 1;
 }
