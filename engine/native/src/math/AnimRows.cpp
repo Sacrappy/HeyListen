@@ -192,4 +192,65 @@ int anchor_offset(const AnchorArgs& a, float out[3]) {
     return 0;
 }
 
+
+namespace {
+// the product of three scalar lanes with the three basis rows: c0 * r0, then fused c1 * r1 and c2 * r2
+V4 combine(Lanes& L, const V4 c[3], const float r[3]) {
+    V4 t = L.mul(c[0], r[0]);
+    t = L.fmla(t, c[1], r[1]);
+    return L.fmla(t, c[2], r[2]);
+}
+inline void put(uint8_t* out, size_t off, const void* p, size_t n) { std::memcpy(out + off, p, n); }
+inline void putf(uint8_t* out, size_t off, float f) { std::memcpy(out + off, &f, 4); }
+}   // namespace
+
+int build_record(const RecordArgs& a, uint8_t out[0x1d0]) {
+    Guard g;
+    Lanes L{g};
+    V4 cr[4];
+    for (int k = 0; k < 4; k++) {
+        std::memcpy(cr[k].v, a.c70 + 16 * k, 16);
+        for (int i = 0; i < 4; i++) g.in(cr[k].v[i]);
+    }
+    float sc[3], deg[3], raw2[3];
+    const float to_rad = f32(0x3c8efa35u);
+    for (int i = 0; i < 3; i++) {
+        sc[i] = g.in(a.scale[i]);
+        deg[i] = g.mul(fused(g, g.in(a.a_base[i]), g.in(a.a_mul0[i]), g.in(a.a_mul1[i])), to_rad);
+        raw2[i] = fused(g, g.in(a.b_base[i]), g.in(a.b_mul0[i]), g.in(a.b_mul1[i]));
+    }
+    float s[3], c[3];
+    if (!g.ok || !sincos3(g, deg, a.sin_poly, a.cos_poly, s, c)) return 2;
+    const float one[3] = {1.0f, 1.0f, 1.0f};
+    V4 rs[3], ru[3];
+    if (!rotation_rows(g, s, c, sc, rs) || !rotation_rows(g, s, c, one, ru)) return 2;
+    // the scaled rows and the angle set 2 carried through the three basis rows
+    const V4 p0 = combine(L, cr, rs[0].v), p1 = combine(L, cr, rs[1].v), p2 = combine(L, cr, rs[2].v);
+    const V4 sh = combine(L, cr, raw2);
+    V4 t = L.add(cr[3], sh);
+    t.v[3] = 1.0f;
+    if (!g.ok) return 2;
+    uint8_t rec[0x1d0] = {};
+    put(rec, 0x00, p0.v, 16); put(rec, 0x10, p1.v, 16); put(rec, 0x20, p2.v, 16); put(rec, 0x30, t.v, 16);
+    put(rec, 0x40, a.c70, 0x30);
+    V4 v = cr[3]; v.v[3] = 1.0f; put(rec, 0x70, v.v, 16);
+    put(rec, 0x80, a.c270, 0x30);
+    std::memcpy(v.v, a.c270 + 0x30, 16); v.v[3] = 1.0f; put(rec, 0xb0, v.v, 16);
+    put(rec, 0xc0, rs[0].v, 16); put(rec, 0xd0, rs[1].v, 16); put(rec, 0xe0, rs[2].v, 16);
+    const V4 r2{{raw2[0], raw2[1], raw2[2], 1.0f}};
+    put(rec, 0xf0, r2.v, 16);
+    put(rec, 0x100, ru[0].v, 16); put(rec, 0x110, ru[1].v, 16); put(rec, 0x120, ru[2].v, 16);
+    put(rec, 0x130, r2.v, 16);
+    put(rec, 0x140, a.c2b0, 12); putf(rec, 0x14c, a.pe4);
+    putf(rec, 0x150, a.scale[0]); putf(rec, 0x154, a.scale[1]); putf(rec, 0x158, a.scale[2]); putf(rec, 0x15c, a.pdc);
+    put(rec, 0x160, a.c300, 12); putf(rec, 0x16c, a.pe0);
+    put(rec, 0x170, a.c320, 16);
+    for (int i = 0; i < 8; i++) putf(rec, 0x180 + 4 * i, 1.0f);
+    putf(rec, 0x1a0, a.pd4); putf(rec, 0x1a4, a.pd8);   // 0x1a8..0x1af stay zero
+    put(rec, 0x1b0, a.c330, 12);                        // 0x1bc..0x1bf stay zero
+    put(rec, 0x1c0, a.o_ea0, 12);                       // 0x1cc..0x1cf stay zero
+    std::memcpy(out, rec, 0x1d0);
+    return 0;
+}
+
 }   // namespace hl::math

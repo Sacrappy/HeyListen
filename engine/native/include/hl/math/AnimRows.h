@@ -63,6 +63,25 @@ struct AnchorArgs {
 // 0 answered (out[3]); 2 a value outside the exact rules
 int anchor_offset(const AnchorArgs& a, float out[3]);
 
+// -------- the draw record of 0x81260600: one 0x1d0-byte record of a posed object's basis products and copied parameters --------
+// Raw blocks are pointers to the guest's bytes (read at the call); the record is made whole in out[] and the caller stores it once.
+struct RecordArgs {
+    const uint8_t* c70;     // 64 bytes: three basis rows and a vector (the context's +0x70)
+    const uint8_t* c270;    // 64 bytes: four vectors (+0x270)
+    const uint8_t* c2b0;    // 12 bytes
+    const uint8_t* c300;    // 12 bytes
+    const uint8_t* c320;    // 16 bytes
+    const uint8_t* c330;    // 12 bytes
+    const uint8_t* o_ea0;   // 12 bytes (the owner's)
+    float pe4, pdc, pe0, pd4, pd8;                       // five floats of the object copied into the record
+    float scale[3];                                      // the row scales of the pose
+    float a_base[3], a_mul0[3], a_mul1[3];               // angle set 1 (degrees = base + mul0 * mul1, fused; then times pi / 180)
+    float b_base[3], b_mul0[3], b_mul1[3];               // angle set 2 (raw, copied into the record)
+    EvenPoly sin_poly, cos_poly;
+};
+// 0 answered (out[0x1d0]); 2 a value outside the exact rules (out untouched)
+int build_record(const RecordArgs& a, uint8_t out[0x1d0]);
+
 }   // namespace hl::math
 
 #endif

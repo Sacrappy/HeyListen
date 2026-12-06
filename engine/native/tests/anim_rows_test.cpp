@@ -188,6 +188,79 @@ void rand_args(AnchorArgs& a, bool rotate) {
     a.cos_poly = {cos_poly.lead, {cos_poly.c[0], cos_poly.c[1], cos_poly.c[2], cos_poly.c[3]}};
 }
 
+
+// the draw record: layout of the copies, the products against the scalar reference (bit for bit), declines
+void record_test() {
+    int answered = 0;
+    for (int n = 0; n < 3000; n++) {
+        uint8_t blk[64 * 2 + 12 * 4 + 16 + 12];
+        float f[160];
+        for (auto& x : f) x = frnd(-4.0f, 4.0f);
+        std::memcpy(blk, f, sizeof blk);
+        RecordArgs a;
+        const uint8_t* b = blk;
+        a.c70 = b; a.c270 = b + 64; a.c2b0 = b + 128; a.c300 = b + 140; a.c320 = b + 152; a.c330 = b + 168; a.o_ea0 = b + 180;   // 192 bytes of 640 used
+        float pf[5] = {frnd(-1, 1), frnd(-1, 1), frnd(-1, 1), frnd(-1, 1), frnd(-1, 1)};
+        a.pe4 = pf[0]; a.pdc = pf[1]; a.pe0 = pf[2]; a.pd4 = pf[3]; a.pd8 = pf[4];
+        for (int i = 0; i < 3; i++) {
+            a.scale[i] = frnd(0.5f, 2.0f);
+            a.a_base[i] = frnd(-720, 720); a.a_mul0[i] = frnd(-2, 2); a.a_mul1[i] = frnd(-100, 100);
+            a.b_base[i] = frnd(-5, 5); a.b_mul0[i] = frnd(-2, 2); a.b_mul1[i] = frnd(-3, 3);
+        }
+        a.sin_poly = {sin_poly.lead, {sin_poly.c[0], sin_poly.c[1], sin_poly.c[2], sin_poly.c[3]}};
+        a.cos_poly = {cos_poly.lead, {cos_poly.c[0], cos_poly.c[1], cos_poly.c[2], cos_poly.c[3]}};
+        uint8_t out[0x1d0];
+        std::memset(out, 0xee, sizeof out);
+        const int why = build_record(a, out);
+        if (why) { for (int i = 0; i < 0x1d0; i++) CHECK(out[i] == 0xee); continue; }
+        answered++;
+        // reference
+        float C[4][4], s[3], c[3], rs[3][4], ru[3][4];
+        std::memcpy(C, a.c70, 64);
+        PolyRef sp{a.sin_poly.lead, {a.sin_poly.c[0], a.sin_poly.c[1], a.sin_poly.c[2], a.sin_poly.c[3]}};
+        PolyRef cp{a.cos_poly.lead, {a.cos_poly.c[0], a.cos_poly.c[1], a.cos_poly.c[2], a.cos_poly.c[3]}};
+        float raw2[3];
+        for (int i = 0; i < 3; i++) {
+            ref_sincos(fm(a.a_base[i], a.a_mul0[i], a.a_mul1[i]) * f32(0x3c8efa35u), sp, cp, s[i], c[i]);
+            raw2[i] = fm(a.b_base[i], a.b_mul0[i], a.b_mul1[i]);
+        }
+        const float one[3] = {1, 1, 1};
+        ref_rows(s, c, a.scale, rs);
+        ref_rows(s, c, one, ru);
+        auto at = [&](int off, int i) { float x; std::memcpy(&x, out + off + 4 * i, 4); return x; };
+        auto prod = [&](const float* r, int off, bool lane3one, const float* add) {
+            for (int i = 0; i < 4; i++) {
+                float t = C[0][i] * r[0];
+                t = fm(t, C[1][i], r[1]);
+                t = fm(t, C[2][i], r[2]);
+                if (add) t = add[i] + t;
+                if (lane3one && i == 3) t = 1.0f;
+                CHECK(bits(at(off, i)) == bits(t));
+            }
+        };
+        prod(rs[0], 0x00, false, nullptr); prod(rs[1], 0x10, false, nullptr); prod(rs[2], 0x20, false, nullptr);
+        prod(raw2, 0x30, true, C[3]);
+        CHECK(std::memcmp(out + 0x40, a.c70, 0x30) == 0);
+        CHECK(std::memcmp(out + 0x70, a.c70 + 0x30, 12) == 0 && at(0x70, 3) == 1.0f);
+        CHECK(std::memcmp(out + 0x80, a.c270, 0x30) == 0);
+        CHECK(std::memcmp(out + 0xb0, a.c270 + 0x30, 12) == 0 && at(0xb0, 3) == 1.0f);
+        for (int r = 0; r < 3; r++) for (int i = 0; i < 4; i++) {
+            CHECK(bits(at(0xc0 + 16 * r, i)) == bits(rs[r][i]));
+            CHECK(bits(at(0x100 + 16 * r, i)) == bits(ru[r][i]));
+        }
+        for (int i = 0; i < 3; i++) { CHECK(at(0xf0, i) == raw2[i]); CHECK(at(0x130, i) == raw2[i]); CHECK(at(0x150, i) == a.scale[i]); }
+        CHECK(at(0xf0, 3) == 1.0f && at(0x130, 3) == 1.0f);
+        CHECK(std::memcmp(out + 0x140, a.c2b0, 12) == 0 && at(0x140, 3) == pf[0] && at(0x150, 3) == pf[1] && at(0x160, 3) == pf[2]);
+        CHECK(std::memcmp(out + 0x160, a.c300, 12) == 0 && std::memcmp(out + 0x170, a.c320, 16) == 0);
+        for (int i = 0; i < 8; i++) CHECK(at(0x180, i) == 1.0f);
+        CHECK(at(0x1a0, 0) == pf[3] && at(0x1a0, 1) == pf[4] && at(0x1a0, 2) == 0.0f && at(0x1a0, 3) == 0.0f);
+        CHECK(std::memcmp(out + 0x1b0, a.c330, 12) == 0 && at(0x1b0, 3) == 0.0f);
+        CHECK(std::memcmp(out + 0x1c0, a.o_ea0, 12) == 0 && at(0x1c0, 3) == 0.0f);
+    }
+    std::printf("anim_rows: record %d of 3000 answered, layout and products equal to the reference\n", answered);
+    CHECK(answered > 2400);
+}
+
 }   // namespace
 
 int main() {
@@ -274,6 +347,7 @@ int main() {
         b = a; b.dt = f32(0x7f800000u); b.rotate = 0;
         CHECK(anchor_offset(b, out) == 2 && out[0] == 1);
     }
+    record_test();
     // the C surface agrees with the kernel
     {
         AnchorArgs a;

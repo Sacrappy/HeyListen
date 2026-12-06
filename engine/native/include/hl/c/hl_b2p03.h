@@ -23,6 +23,16 @@ typedef struct {
 /* 0x81281850 (hl/math/AnimRows.h anchor_offset): 0 answered (out[3]), 2 a value outside the exact rules. */
 int hl_b2p03_anchor_offset(const hl_b2p03_anchor_args *a, float out[3]);
 
+typedef struct {
+    const uint8_t *c70, *c270, *c2b0, *c300, *c320, *c330, *o_ea0;   /* the context's blocks and the owner's (hl/math/AnimRows.h RecordArgs) */
+    float pe4, pdc, pe0, pd4, pd8;
+    const uint8_t *scale, *a_base, *a_mul0, *a_mul1, *b_base, *b_mul0, *b_mul1;   /* three floats each */
+    const uint8_t *sin_poly, *cos_poly;
+} hl_b2p03_record_args;
+
+/* 0x81260600 (hl/math/AnimRows.h build_record): 0 answered (out is the 0x1d0-byte record), 2 a value outside the exact rules. */
+int hl_b2p03_build_record(const hl_b2p03_record_args *a, uint8_t out[0x1d0]);
+
 #ifdef __cplusplus
 }
 #endif
