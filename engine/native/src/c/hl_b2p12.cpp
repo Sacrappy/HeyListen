@@ -20,8 +20,8 @@ extern "C" int hl_b2p12_span_key(const HlB2P12SpanIn* in, HlB2P12SpanKey* out) {
     return r;
 }
 
-extern "C" int hl_b2p12_span_result(float r, float scale, float addend, float* result) {
-    return hl::math::span_result(r, scale, addend, *result);
+extern "C" uint32_t hl_b2p12_span_result(uint32_t r, uint32_t scale, uint32_t addend, int fz, uint32_t* fpsr_flags) {
+    return hl::math::span_result(r, scale, addend, fz != 0, fpsr_flags);
 }
 
 extern "C" int hl_b2p12_rot_quat(const HlB2P12RotIn* in, HlB2P12RotOut* out) {

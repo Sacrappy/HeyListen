@@ -3,6 +3,7 @@
 // Game-free differential test of hl/math/SpanWrap.h (0x814ee4a0's key selection and its result). The reference below is written from the
 // meaning of the function in plain float operations with std::fma for the guest's fused operations (one rounding, the same as Arm's); the
 // kernel's Guard-based fused sums are checked against it where the kernel answers. Build: see docs/native-engine/b2-p12.md.
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -105,8 +106,18 @@ int main() {
         check(span_key(z, o) == 2, "decline: zero span");
         SpanIn big{fl(1, 1), 0, 1, 5, 2, 1e9f};
         check(span_key(big, o) == 2, "decline: count beyond 2^30");
-        float res = 0;
-        check(span_result(NAN, 1, 1, res) == 2, "decline: NaN result");
+        // the result step never declines: a NaN, an infinity, a subnormal or an overflowing table result gets Arm's answer and flags
+        uint32_t fl = 0;
+        auto bb = [](float f) { return std::bit_cast<uint32_t>(f); };
+        check(span_result(0x7fc00000u, bb(1), bb(1), false, &fl) == 0x7fc00000u && fl == 0, "total: quiet NaN result passes through");
+        fl = 0;
+        check(span_result(0x7f800001u, bb(1), bb(1), false, &fl) == 0x7fc00001u && fl == 1, "total: signalling NaN quieted, IOC");
+        fl = 0;
+        check(span_result(0x7f800000u, 0, bb(1), false, &fl) == 0x7fc00000u && fl == 1, "total: inf * 0 is the default NaN, IOC");
+        fl = 0;
+        check(span_result(bb(1e30f), bb(1e30f), bb(1), false, &fl) == 0x7f800000u && fl == 0x14, "total: overflow is inf, OFC | IXC");
+        fl = 0;
+        check(span_result(bb(1e-30f), bb(1e-30f), bb(1), true, &fl) == bb(1) && fl == 0x10, "total: a tiny product added to 1: 1, inexact only");
     }
 
     // random differential cases
@@ -142,13 +153,16 @@ int main() {
             mismatch++;
         }
         // the result: addend + r * scale, the table result taken as the key itself
-        float res = 0;
-        if (span_result(o.x, k, o.addend, res) == 1) {
-            results++;
+        {
+            uint32_t fl = 0;
+            const uint32_t got = span_result(std::bit_cast<uint32_t>(o.x), std::bit_cast<uint32_t>(k), std::bit_cast<uint32_t>(o.addend), false, &fl);
             const float want = std::fma(o.x, k, o.addend);
-            if (!same(res, want)) {
-                if (mismatch < 5) std::printf("result mismatch\n");
-                mismatch++;
+            if (std::isnormal(want) || want == 0.0f) {   // (outside it the reference's flags and flush differ by design: arm_fma_test.cpp covers those)
+                results++;
+                if (!same(std::bit_cast<float>(got), want)) {
+                    if (mismatch < 5) std::printf("result mismatch\n");
+                    mismatch++;
+                }
             }
         }
     }

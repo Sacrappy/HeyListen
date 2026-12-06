@@ -3,6 +3,7 @@
 // HeyListen native engine: the span key selection of 0x814ee4a0 (hl/math/SpanWrap.h). Exact rules: hl/math/Exact.h.
 #include "hl/math/SpanWrap.h"
 
+#include "hl/math/ArmFma.h"
 #include "hl/math/Exact.h"
 
 namespace hl::math {
@@ -74,12 +75,8 @@ int span_key(const SpanIn& in, SpanKey& out) {
     return 1;
 }
 
-int span_result(float r, float scale, float addend, float& result) {
-    Guard g;
-    const float rr = g.in(r), s = g.in(scale), a = g.in(addend);
-    if (!g.ok) return 2;
-    result = g.fma(a, rr, s);   // the guest's FMADD: addend + r * scale
-    return g.ok ? 1 : 2;
+uint32_t span_result(uint32_t r, uint32_t scale, uint32_t addend, bool fz, uint32_t* fpsr_flags) {
+    return arm_fmadd32(addend, r, scale, fz, false, fpsr_flags);   // the guest's FMADD: addend + r * scale
 }
 
 }   // namespace hl::math
