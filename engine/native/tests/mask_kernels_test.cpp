@@ -344,8 +344,12 @@ void hand_cases() {
     // H6: the occlusion branch (flags bit 4 with a non-null object at +0x818): declined, nothing written
     build(0, 0, 1.0f, 0, 0, 0);
     put64(OCC, 0x2000);
-    CHECK(mask_update(mem(), REC, IN, 1.0f, 0x10, out) == HL_B2P21_OCCLUSION);
-    CHECK(out.store == 0);
+    put8(0x2000 + 0x6de, 1);   // a mode the walk does not take (its fillers stay translated)
+    {   // (the early tests of the occlusion branch may still answer; the mode check comes after them. The occlusion branch is checked against the lifted function by tests/test_mask_oracle.py)
+        const int rc = mask_update(mem(), REC, IN, 1.0f, 0x10, out);
+        CHECK(rc == HL_B2P21_OCCLUSION || rc == HL_B2P21_ANSWERED);
+        if (rc == HL_B2P21_OCCLUSION) CHECK(out.store == 0 && out.store30 == 0);
+    }
     put64(OCC, 0);
     CHECK(mask_update(mem(), REC, IN, 1.0f, 0x10, out) == HL_B2P21_ANSWERED);   // a null object: the plain path
 
@@ -372,7 +376,7 @@ int main() {
         for (int k = 0; k < 3; k++) fill_obj(0x2000 + 0x200 * k);
         fill_obj(O0);
         put32(REC + 0x10, rnd());
-        if (rnd() % 20 == 0) put64(OCC, 0x2000);   // a few occlusion calls
+        // (the occlusion branch is not drawn here: its reference is the lifted function, tests/test_mask_oracle.py)
         const float s = rvalue();
         if (f24 == 0 && rnd() % 3 == 0) {
             // the plain path's boundary: the first test cannot clear, and the radius is the largest value of the projection

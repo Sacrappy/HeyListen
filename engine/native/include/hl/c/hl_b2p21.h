@@ -17,7 +17,7 @@ typedef struct HlB2P21Mem {
 } HlB2P21Mem;
 
 #define HL_B2P21_ANSWERED 0    /* out holds the result (store or no store) */
-#define HL_B2P21_OCCLUSION 1   /* flags bit 4 set and the occlusion object (+0x818) non-null: not ported (stage 2), translated runs */
+#define HL_B2P21_OCCLUSION 1   /* flags bit 4 set and the occlusion object's mode byte (+0x6de) is not 0 (its fillers stay translated), translated runs */
 #define HL_B2P21_READ 2        /* a guest read is outside guest memory */
 #define HL_B2P21_OVERLAP 3     /* the record's mask word overlaps a span the guest reads after its store */
 #define HL_B2P21_VALUE 4       /* a NaN, infinity, subnormal or an operation Exact.h gives up on */
@@ -26,6 +26,9 @@ typedef struct HlB2P21Out {
     uint32_t store;            /* 1: the guest stores word at addr (4 bytes), 0: nothing is stored */
     uint32_t word;             /* the new value of the word */
     uint64_t addr;             /* rec + 0x10 */
+    uint32_t store30;          /* (stage 2, the occlusion walk) 1: the guest stores word30 (4 bytes) at addr30 = rec + 0x30 */
+    uint32_t word30;
+    uint64_t addr30;
 } HlB2P21Out;
 
 /* 0x835c1d10: rec = x0 (the query record), in = x1 (the query vector: floats at +0, +4, +8 and the radius at +0xc), flags = w2,
