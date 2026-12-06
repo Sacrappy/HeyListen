@@ -45,3 +45,33 @@ operands 100,000 of 100,000 answered natively. The mutation (one bit of a polyno
 Risks: (1) the hardware FMA must be real (the tree builds with -march=host; Vec.h has the same dependence); (2) the table addresses are those of this build (the unit turns itself off
 unless `hl_supported_build()` and the two ranges are guest memory); (3) the counters' call counts are plain increments (exact to within thread races).
 Integrator: retake the hash `00000000b2e60001`; `HL_REPLAY=0x85751000` in the check build for the real-game confirmation; the callers are 0x800b3ce0 (36 %) and 0x80166100 (27 %).
+
+## 0x8173b340 EPA (penetration depth over a work object): NOT DONE, analysis and a precise next step
+
+No code is committed for this unit (a partial port was started and removed rather than leave a declining stub). What was established (our words):
+- Role: expanding-polytope penetration query over a work object `o`. Shapes A and B at o+8 / o+0x10 are asked through two virtuals (slot +8: bounding box accumulate into a
+  frame buffer pair initialised to {+K, -K}; slot +0: support point for a direction). Helper callees, all taking x0 = o: 0x81738fa0 (GJK, bool), 0x8173a220, 0x8173a5c0,
+  0x8173ae00 (also w1). All four stay translated and are reached through callbacks.
+- Prologue: tolerances from the two boxes' sizes and the centre distance, through the sqrt-by-bit-trick estimate (add 0x1fbb4000 to the arithmetic-shifted bits); stores the
+  margin splats (+0x90, +0xa0), the unit float (+0xb0), the cube pair (+0xb8) and the squared tolerance pair (+0x60/+0x68); then GJK; false means the non-overlap exit.
+- Layout: vertex arrays PA +0xd0, PB +0x4d0, PW +0x8d0 (16 B each), count +0xc0; face records +0xd60 (16 B), face points +0x1560, normals +0x1d60, keys +0x2760, flags +0x2b60,
+  double planes +0x2be0 / +0x3be0, links +0x4be4, state words +0x4de4..+0x4e30 (state, mode, feature, normal, depth, barycentric weights, edge parameter).
+- Epilogue: mode 1 vertex, 2 edge, 3 face selects the closest feature; writes the negated normal and depth to the caller's buffer (x21) and copies the PA/PB points to the
+  two output pointers at o+0x70 / o+0x78; result is 3 when the vertex count exceeds 0x3f, else the state word. A mode outside 1..3 spins for ever in the guest: decline.
+- Why not finished: the main loop (argmax over keys, support callback, dot / distance decisions, accept a vertex, visible-face walk, double-precision cross products quantised
+  through the margin vector) is a long fused-op sequence whose exactness can only be trusted with the oracle, and the oracle needs a mock shape vtable (random point clouds,
+  slot 0 = argmax of dot, slot +8 = box accumulate) over a closure of nine lifted functions. The oracle infrastructure for that exists (below); the port itself did not fit.
+- Next step: (1) port the prologue + epilogue + the non-overlap exit natively around the GJK callback (the prologue alone is a pure FP block, testable first through the oracle by
+  stopping after GJK), (2) port the main loop in pieces split at the calls to 0x8173a220 / 0x8173a5c0, with a snapshot of o[0..0x4e40) before the first store and rollback on any
+  Guard failure, FPCR other than FZ, or bad mode. Gate HL_GATE(8173b340, "00000000b2e60002"), frame at entry sp - 0x160.
+
+## 0x8007e200, 0x805621c0, 0x800493e0, 0x800453f0: NOT ANALYSED (out of budget)
+
+Order of work put powf (to build the oracle) and 0x8173b340 first, and the 0x8173b340 analysis consumed the budget; none of these four was ported or classified.
+Only 0x805621c0 was disassembled (asm in the scratch, trimmed to its 1045 instructions) with no conclusion drawn. They need the same first pass: callee list, virtual-call
+count, atomics (the store log does not record them: such a function is skipped unless the atomic API of replay2 covers it), and whether a pure FP sub-kernel exists. No
+skip reason is claimed; this is a deferral, not a decision.
+
+## Reusable oracle infrastructure (from the powf unit)
+`engine/tests/oracle_lib.py` (lift index, call closure, image segments, build and run), `hl_oracle_env.h` (guest window, mock store log, call table), `hl_replay_test_stubs.h`.
+Any leaf or near-leaf unit can be checked against the real lifted function with them; a function with virtual callees needs mock vtable entries added to the call table.
