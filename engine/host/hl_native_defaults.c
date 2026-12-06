@@ -2,7 +2,7 @@
    Market, Kakariko and Field (integ1, 6 Dec). Runs before every unit's own constructor (priority 101) and only fills
    a switch nobody set, so HL_<UNIT>=0 / HL_MATH=0 still turn a unit off. HL_NATIVE_DEFAULTS=0 skips the whole list.
    Left OFF on purpose (see docs/native-engine/integ1.md): clone, scan, range, extent, palette, span, workloop, bvhq,
-   fit, record, rate, jacobian, cos, sincos, seg, mask (stage 2), nodetick, pair (81977e78: null-read crashes in Kokiri, 6 Dec). */
+   fit, record, rate, jacobian, cos, sincos, seg, mask (stage 2), nodetick, pair (81977e78, to be retested), walk (81855ca0: null-read exceptions in Kokiri, 100 s runs, 6 Dec). */
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,7 +15,7 @@ static const char *const on_by_default[] = {
     "HL_B2P02_CLOSE", "HL_B2P02_COLS", "HL_B2P02_SIZE", "HL_B2P02_TABLE", "HL_B2P03_ANCHOR",
     "HL_B2P12_ROT", "HL_B2P14_CURSOR", "HL_B2P16_TIMERS", "HL_B2P19_HASH", "HL_B2P20_SPLIT",
     "HL_B2P31_CURVE16", "HL_B2P31_CURVE8", "HL_B2P31_ROWS", "HL_B2P31_RUNS",
-    "HL_B2R2_POWF", "HL_P05_WALK", "HL_P06_UNIFORM",
+    "HL_B2R2_POWF", "HL_P06_UNIFORM",
 };
 
 __attribute__((constructor(101))) static void hl_native_defaults(void) {
