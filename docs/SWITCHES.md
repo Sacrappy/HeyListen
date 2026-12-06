@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1847 switches: 56 players may be told to use, 440 diagnostic, 1351 developer-only; 1601 have a real explanation and 246 are marked `undocumented`.
+1880 switches: 56 players may be told to use, 441 diagnostic, 1383 developer-only; 1608 have a real explanation and 272 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,11 +69,11 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 254 | 10 | 0 | 244 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 270 | 1 | 64 | 205 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 301 | 1 | 65 | 235 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 327 | 0 | 327 | 0 |
-| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 121 | 0 | 0 | 121 |
+| [Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)](#build-and-lift-time-a64_-rx_-and-hookshot_-the-builder-reads) | 123 | 0 | 0 | 123 |
 
 ## Renderer: upscaling, frame generation, HDR, V-Sync and presentation
 
@@ -9829,7 +9829,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-270 switches of the native engine (`HL_*`).
+301 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -9873,7 +9873,7 @@ The kernel: engine/native/src/math/BoxFrame.cpp (over hl/math/Exact.h). Unit: fr
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p09.c:99`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p09.c:99` and 1 more place.
 
 #### `HL_B2P18_FRAME` - developer
 
@@ -9883,7 +9883,7 @@ Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p18.c:159`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p18.c:159` and 1 more place.
 
 #### `HL_LOWEND_FPS` - developer
 
@@ -9945,7 +9945,27 @@ A decline restores the Ctx; an answer restores x30 and d8..d11 as the guest's ep
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p10.c:179`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p10.c:188`.
+
+#### `HL_B2R8_REC` - developer
+
+HL_B2R8_REC=1 every call is observed at the gate (then the translation runs: the gate answers 0 and the Ctx is untouched): the owner object's vtable and the targets of its slots +0x1e8 (element count) and +0x1f0 (element accessor), the element count the +0x1e8 accessor answers (it is RUN, on a saved Ctx, below the entry sp: a getter; a diagnostic switch, not for a normal run), the number of objects, the first instruction words of each target (so that a trivial getter shows), the flags of the call and of the first objects, and whether the guest's default cells match the virtuals the function compares them with. One report line group every 10 s and at exit ("hl b2r8 rec: ..."): the first line says FIXED when a single (vtable, +0x1e8, +0x1f0) key was seen in every call.
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r8.c:149`.
+
+#### `HL_B2R8_REC_OBJ` - developer
+
+The pointer cells the function calls through (cache maintenance, profiler scope) and the default cells are logged once at the first call. HL_B2R8_REC_OBJ=n objects scanned per call for the per-object tallies (default 16, 0 = none) The gate's hash is a placeholder (TO RETAKE from the integrator's lift: python -I nx2/hl_gates.py <gen> --hash 83647b20; until then the lift leaves the function alone and the switch does nothing).
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r8.c:151`.
 
 #### `HL_CLOTH_REC` - developer
 
@@ -10188,6 +10208,16 @@ The back end (gpu/vk, through the renderer interface's trace_gpu) records its wr
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_trace.c:457`.
 
 ### Native engine diagnostics
+
+#### `HL_B2G1C_PROBE` - diagnostic
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2G3C_LOG` - diagnostic
 
@@ -10571,13 +10601,13 @@ HL_REPLAY=<addresses | all> (a check build, RX_STORE_LOG=1): the guest functions
 
 #### `HL_STACK_WATCH_CHECK` - diagnostic
 
-(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).
+(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant; with A64_SP_ALIAS, through a register the lift's dataflow proves to hold an address inside the function's own frame): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).
 
 **Values:** a whole number (`0`, `1` in the description). **Default:** 0 (unset).
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvdrv.c:238`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/nvdrv.c:239`.
 
 #### `HL_STAGES_CHECK` - diagnostic
 
@@ -10729,7 +10759,7 @@ The eight corners of the box through both inverses, six face planes (and six edg
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e5.c:106`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e5.c:106` and 1 more place.
 
 #### `HL_B2E9` - developer
 
@@ -10749,7 +10779,67 @@ The translated callee 0x8025b910 makes the 4x4 block (kept translated, called ba
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e9.c:163`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e9.c:163` and 1 more place.
+
+#### `HL_B2EB` - developer
+
+The mode table's word 0 sends the function to a translated callee (0x83c62370): that mode stays translated (declined before any store). HL_B2EB=fit|all the unit native; HL_B2EB_FIT=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80733be0).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2eb.c:98`.
+
+#### `HL_B2EB_FIT` - developer
+
+The mode table's word 0 sends the function to a translated callee (0x83c62370): that mode stays translated (declined before any store). HL_B2EB=fit|all the unit native; HL_B2EB_FIT=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80733be0).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2eb.c:100`.
+
+#### `HL_B2EE` - developer
+
+No result register. HL_B2EE=push,objstep,record|all the units native; HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hashes are placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2ee.c:181`.
+
+#### `HL_B2EE_OBJSTEP` - developer
+
+undocumented: host/hl_b2ee.c:186 reads it as a text value: `o = getenv("HL_B2EE_OBJSTEP");`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2ee.c:186`.
+
+#### `HL_B2EE_PUSH` - developer
+
+No result register. HL_B2EE=push,objstep,record|all the units native; HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hashes are placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2ee.c:184`.
+
+#### `HL_B2EE_RECORD` - developer
+
+undocumented: host/hl_b2ee.c:189 reads it as a text value: `o = getenv("HL_B2EE_RECORD");`. No comment in the source says what it changes.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2ee.c:189`.
 
 #### `HL_B2G12` - developer
 
@@ -10761,6 +10851,36 @@ Units: rot 0x814f6c60 the angular-step integrator (hl/math/RotStep.h): one 0x50-
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g12.c:354`.
 
+#### `HL_B2G12_EVAL` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2G12_ROT` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2G12_WRAP` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2G13` - developer
 
 Notes: docs/native-engine/b2-g13.md. Units: rebuild 0x83b873c0 the pose rebuild loop (hl/math/PoseRebuild.h): for each present bone of the state's bone set, the 3x4 pose matrix from a stored quaternion and the inverse of a parent's scale; the sub-object call 0x809f5f70 of its tail stays translated (called back into on a saved Ctx, below the entry stack pointer) HL_B2G13=rebuild the units named (a list, or "all") native; HL_B2G13_REBUILD=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x83b873c0 (or all) in a check build; every store goes through hl_replay_store.
@@ -10771,6 +10891,16 @@ Notes: docs/native-engine/b2-g13.md. Units: rebuild 0x83b873c0 the pose rebuild 
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g13.c:132`.
 
+#### `HL_B2G13_REBUILD` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2G18` - developer
 
 Units: angle 0x8031c540 the relative angle of two quaternions and, with an output, the rotation axis (hl/math/QuatAngle.h); the arc cosine (the game's libm, reached through the import stub 0x83c61d90 -> the table entry at 0x84cdf090) stays translated pose 0x8031ef80 the lazy world-transform lookup of a pose: x0 pose, w1 bone index; answers x0 = the address of the bone's 28-byte world transform, bringing the dirty chain of ancestors up to date first (hl/math/PoseWorld.h) HL_B2G18=pose,angle the units named (a list, or "all") native; HL_B2G18_POSE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80).
@@ -10780,6 +10910,16 @@ Units: angle 0x8031c540 the relative angle of two quaternions and, with an outpu
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g18.c:146`.
+
+#### `HL_B2G18_ANGLE` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2G1C` - developer
 
@@ -10799,7 +10939,7 @@ The call is declined, before a byte is written, for a set flag or a record flag 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3c.c:87`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3c.c:87` and 1 more place.
 
 #### `HL_B2G3D_BVHQ` - developer
 
@@ -10819,7 +10959,7 @@ HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3.c:65`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3.c:65` and 1 more place.
 
 #### `HL_B2G4` - developer
 
@@ -10871,6 +11011,16 @@ The quaternion build 0x801c0d7c is the g4 unit's kernel (hl/math/QuatRows.h), in
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g4c.c:169`.
 
+#### `HL_B2G4_QUAT` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2G7` - developer
 
 Notes, the ledger of every span of the function and the reasons for what stays translated: docs/native-engine/b2-g7.md. Units: model 0x8031ef80 the lazy "model transform of bone i" accessor of a pose record (hl/math/PoseSync.h), 43 of the evaluator's call sites; a leaf: no callee to keep translated HL_B2G7=model the units named (a list, or "all") native; HL_B2G7_MODEL=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate's hash is a placeholder (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80; until then the lift leaves the function alone).
@@ -10880,6 +11030,16 @@ Notes, the ledger of every span of the function and the reasons for what stays t
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g7.c:123`.
+
+#### `HL_B2G7_MODEL` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2P01` - developer
 
@@ -10891,6 +11051,36 @@ Kernels: hl/math/B2P01.h. Units: octant 0x81a043b0 the octant (sign pattern) of 
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p01.c:200`.
 
+#### `HL_B2P01_BOX` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2P01_OCTANT` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2P01_POP` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2P02` - developer
 
 Units: close 0x803be11c two 3-row boxes agree within a tolerance (hl/math/SmallKernels.h box_within); result w0 cols 0x803a1360 a 4x4 matrix of a record's table written as three columns, with an optional translation added to the last row size 0x8036d9b0 a vector's extent or length folded with a scale under a mode word; result x0 (high half) and v0 (the float) table 0x800452b0 one float of a table picked by row and column, with a replacement on some rows; result v0 (the float) HL_B2P02=close,cols the units named (a list, or "all") native; HL_B2P02_<NAME>=0|1 the one unit off / on (CLOSE, COLS, SIZE, TABLE) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.
@@ -10901,6 +11091,46 @@ Units: close 0x803be11c two 3-row boxes agree within a tolerance (hl/math/SmallK
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p02.c:225`.
 
+#### `HL_B2P02_CLOSE` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2P02_COLS` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2P02_SIZE` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
+#### `HL_B2P02_TABLE` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2P03` - developer
 
 Units: anchor 0x81281850 the offset of an attachment point through two basis inverses (hl/math/AnimRows.h); the power function it calls (the import stub 0x83c61d10) stays translated and is called back into on the guest's stack record 0x81260600 the per-object update: buffer copies, the visible-range bookkeeping, the 0x1d0-byte draw record (the same kernels), then four lists of virtual calls, which stay translated (a64_icall, the lifted BLR) HL_B2P03=anchor the units named (a list, or "all") native; HL_B2P03_ANCHOR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate's hash is a placeholder (TO RETAKE from the integrator's one check build: nx2/hl_gates.py <gen> --hash <addr>).
@@ -10910,6 +11140,16 @@ Units: anchor 0x81281850 the offset of an attachment point through two basis inv
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p03.c:369`.
+
+#### `HL_B2P03_ANCHOR` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2P07` - developer
 
@@ -10929,7 +11169,7 @@ Notes: docs/native-engine/b2-p07.md. Units: bind 0x801d7040 the bind-pose builde
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p07.c:86`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p07.c:86` and 1 more place.
 
 #### `HL_B2P09` - developer
 
@@ -10949,7 +11189,7 @@ A decline restores the Ctx; an answer restores x30 and d8..d11 as the guest's ep
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p10.c:176`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p10.c:185`.
 
 #### `HL_B2P12` - developer
 
@@ -10960,6 +11200,16 @@ Flags bit 14: the game's eval (0x814efd20) is called back in the tail position, 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p12.c:253`.
+
+#### `HL_B2P12_ROT` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2P14` - developer
 
@@ -10989,7 +11239,7 @@ Notes: docs/native-engine/b2-p16.md. Units: timers 0x82e61f80 twelve float timer
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p16.c:108`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p16.c:108` and 1 more place.
 
 #### `HL_B2P18` - developer
 
@@ -11011,6 +11261,16 @@ Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision 
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p19.c:173`.
 
+#### `HL_B2P19_HASH` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2P20` - developer
 
 Notes: docs/native-engine/b2-p20.md. Unit: split 0x81a2bba0 the BVH split of a range of 16-byte items: axis by the key extents, sort along it, the split with the least cost (x0 = axis | split value bits << 32; x5 and x6 = the two children (first, count)) HL_B2P20=split (or "all") native; HL_B2P20_SPLIT=0|1 the unit off / on; HL_MATH=0 turns everything off. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x81a2bba0 in a RX_STORE_LOG=1 check build (HL_REPLAY_CONTROL=1 once).
@@ -11020,6 +11280,16 @@ Notes: docs/native-engine/b2-p20.md. Unit: split 0x81a2bba0 the BVH split of a r
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p20.c:122`.
+
+#### `HL_B2P20_SPLIT` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2P21` - developer
 
@@ -11069,7 +11339,17 @@ Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r2.c:96`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r2.c:97`.
+
+#### `HL_B2R2_POWF` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_B2R3` - developer
 
@@ -11091,6 +11371,16 @@ One unit each, in this file (own switches and counters; the shared hl_math.c sta
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r4.c:117`.
 
+#### `HL_B2R4_PLANEBOX` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
+
 #### `HL_B2R6` - developer
 
 A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.
@@ -11109,7 +11399,7 @@ A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) d
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r6.c:71`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r6.c:71` and 1 more place.
 
 #### `HL_CLOTH_EVERY` - developer
 
@@ -11459,7 +11749,7 @@ Notes: docs/native-engine/b2-g1.md. HL_DAC0=1 native (default off until the inte
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_dac0.c:153`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_dac0.c:153` and 1 more place.
 
 #### `HL_DISPATCH` - developer
 
@@ -11539,7 +11829,7 @@ The mode with the "collide" bits 0x60 (a second routine, 0x80ab1820) and any vir
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:297` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_integrate.c:297` and 2 more places.
 
 #### `HL_INTEGRATE_REPLAY` - developer
 
@@ -11649,7 +11939,7 @@ Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units na
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 40 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 42 more places.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -11951,6 +12241,16 @@ HL_JOBGROUP_CHECK=1: its invariants are counted and the counters logged every 10
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_jobs.c:169`.
 
+#### `HL_NATIVE_DEFAULTS` - developer
+
+Runs before every unit's own constructor (priority 101) and only fills a switch nobody set, so HL_<UNIT>=0 / HL_MATH=0 still turn a unit off. HL_NATIVE_DEFAULTS=0 skips the whole list. Left OFF on purpose (see docs/native-engine/integ1.md): clone, scan, range, extent, palette, span, workloop, bvhq, fit, record, rate, jacobian, cos, sincos, seg, mask (stage 2), nodetick, cursor (814ef380), curve16, curve8, rows, runs (each slows Market from 98 to 18-60 fps alone: 6 Dec), pair (81977e78, to be retested), walk (81855ca0: null-read exceptions in Kokiri, 100 s runs, 6 Dec).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:21`.
+
 #### `HL_NODETICK` - developer
 
 The recursion into the node's children is native (no gate between levels). HL_NODETICK=1 native (default off until the replay is clean; HL_MATH=0 turns it off too) HL_REPLAY=0x800e98c0 (a CHECK build: RX_STORE_LOG=1) the generic replay of host/hl_replay.c on every call (the nested rule: the callees run translated, and a call that comes while a replay runs is not gated) HL_NODETICK_SAMPLE=n every n-th call runs translated and timed (matched ticks a call in one run); HL_MATH_TIME=1 times the native calls Counters every 10 s and at exit: calls, nodes walked, nodes with a byte-code program, instructions run, calls back into the translation.
@@ -12000,6 +12300,16 @@ Units: clone 0x80561a20 the copy of a bit-set record (hl/p06/Clone.h): the desti
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_p06.c:177`.
+
+#### `HL_P06_UNIFORM` - developer
+
+undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], "1");`. No comment in the source says what it changes.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:24`.
 
 #### `HL_PHASE_OVERLAP` - developer
 
@@ -17437,7 +17747,7 @@ The Khronos validation layer.
 
 ## Build and lift time (`A64_*`, `RX_*` and `HOOKSHOT_*` the builder reads)
 
-121 switches read by the builder or the lifter, in their environment.
+123 switches read by the builder or the lifter, in their environment.
 
 ### Lift (A64_*)
 
@@ -17743,13 +18053,13 @@ undocumented: nx2/markalias.py:219 reads it as an on/off switch: `if os.environ.
 
 #### `A64_MARK_FRAME` - developer
 
-undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get("A64_MARK_FRAME"):`. No comment in the source says what it changes.
+undocumented: nx2/spalias.py:88 reads it as a text value: `return not (os.environ.get("A64_MARK_STACK") or os.environ.get("A64_MARK_FRAME"))`. No comment in the source says what it changes.
 
-**Values:** on or off (0, false, off, no and empty are off). **Default:** off (unset).
+**Values:** text. **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/stackmarks.py:80` and 1 more place.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/spalias.py:88` and 2 more places.
 
 #### `A64_MARK_STACK` - developer
 
@@ -17759,7 +18069,7 @@ undocumented: nx2/markalias.py:81 reads it as a text value: `keep_stack = bool(o
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:81` and 2 more places.
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/markalias.py:81` and 3 more places.
 
 #### `A64_MARK_STATS` - developer
 
@@ -17840,6 +18150,26 @@ undocumented: nx2/guest_locals.py:57 reads it as an on/off switch: `if os.enviro
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `third_party/a64-kit/rt/a64_rt.c:148` and 1 more place.
+
+#### `A64_SP_ALIAS` - developer
+
+undocumented: nx2/spalias.py:86 reads it as a number: `v = os.environ.get("A64_SP_ALIAS", "1").strip().lower()`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 1.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/spalias.py:86` and 1 more place.
+
+#### `A64_SP_ALIAS_JOINS` - developer
+
+undocumented: nx2/spalias.py:96 reads it as a number: `return max(2, int(os.environ.get("A64_SP_ALIAS_JOINS", "64")))`. No comment in the source says what it changes.
+
+**Values:** a whole number. **Default:** 64.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In the build's environment (the builder or the command line), before the build runs. **Read at:** `nx2/spalias.py:96`.
 
 #### `A64_SP_VSTORES` - developer
 

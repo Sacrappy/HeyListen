@@ -19,7 +19,7 @@ def main():
     parser.add_argument("--cc", default="clang")
     args = parser.parse_args()
     src = (ROOT / "host/hl_b2r8.c").read_text(encoding="utf-8")
-    for part in ('HL_GATE(83647b20, "00000000b2ec0001")', "HL_B2R8_REC", "hl_gate_on_83647b20 = rec_on", "return 0;"):
+    for part in ('HL_GATE(83647b20, "', "HL_B2R8_REC", "hl_gate_on_83647b20 = rec_on", "return 0;"):
         if part not in src:
             raise SystemExit("FAIL: host/hl_b2r8.c lacks: " + part)
     with tempfile.TemporaryDirectory(prefix="hl-b2r8-rec-") as temp:

@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1847,
+ "count": 1880,
  "switches": [
   {
    "name": "A64_",
@@ -685,6 +685,10 @@
    "audience": "developer",
    "files": [
     {
+     "path": "nx2/spalias.py",
+     "line": 88
+    },
+    {
      "path": "nx2/stackmarks.py",
      "line": 80
     },
@@ -693,9 +697,9 @@
      "line": 2142
     }
    ],
-   "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/stackmarks.py:80 reads it as an on/off switch: `if _suspended[0] or os.environ.get(\"A64_MARK_FRAME\"):`. No comment in the source says what it changes.",
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: nx2/spalias.py:88 reads it as a text value: `return not (os.environ.get(\"A64_MARK_STACK\") or os.environ.get(\"A64_MARK_FRAME\"))`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -712,6 +716,10 @@
     {
      "path": "nx2/markalias.py",
      "line": 81
+    },
+    {
+     "path": "nx2/spalias.py",
+     "line": 88
     },
     {
      "path": "nx2/stackmarks.py",
@@ -909,6 +917,52 @@
    "documented_in": null,
    "source": "comment at third_party/a64-kit/rt/a64_rt.c",
    "documented": true,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_SP_ALIAS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/spalias.py",
+     "line": 86
+    },
+    {
+     "path": "nx2/spalias.py",
+     "line": 91
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/spalias.py:86 reads it as a number: `v = os.environ.get(\"A64_SP_ALIAS\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_SP_ALIAS_JOINS",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/spalias.py",
+     "line": 96
+    }
+   ],
+   "default": "64",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/spalias.py:96 reads it as a number: `return max(2, int(os.environ.get(\"A64_SP_ALIAS_JOINS\", \"64\")))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In the build's environment (the builder or the command line), before the build runs.",
    "use": null
   },
@@ -1428,6 +1482,10 @@
     {
      "path": "host/hl_b2e5.c",
      "line": 106
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -1470,6 +1528,10 @@
     {
      "path": "host/hl_b2e9.c",
      "line": 163
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -1479,6 +1541,132 @@
    "documented_in": null,
    "source": "comment at host/hl_b2e9.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2EB",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2eb.c",
+     "line": 98
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The mode table's word 0 sends the function to a translated callee (0x83c62370): that mode stays translated (declined before any store). HL_B2EB=fit|all the unit native; HL_B2EB_FIT=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80733be0).",
+   "comment": "The mode table's word 0 sends the function to a translated callee (0x83c62370): that mode stays translated (declined before any store). HL_B2EB=fit|all the unit native; HL_B2EB_FIT=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80733be0).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2eb.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2EB_FIT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2eb.c",
+     "line": 100
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The mode table's word 0 sends the function to a translated callee (0x83c62370): that mode stays translated (declined before any store). HL_B2EB=fit|all the unit native; HL_B2EB_FIT=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80733be0).",
+   "comment": "The mode table's word 0 sends the function to a translated callee (0x83c62370): that mode stays translated (declined before any store). HL_B2EB=fit|all the unit native; HL_B2EB_FIT=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80733be0).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2eb.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2EE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2ee.c",
+     "line": 181
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "No result register. HL_B2EE=push,objstep,record|all the units native; HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hashes are placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760).",
+   "comment": "No result register. HL_B2EE=push,objstep,record|all the units native; HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hashes are placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2ee.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2EE_OBJSTEP",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2ee.c",
+     "line": 186
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: host/hl_b2ee.c:186 reads it as a text value: `o = getenv(\"HL_B2EE_OBJSTEP\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2EE_PUSH",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2ee.c",
+     "line": 184
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "No result register. HL_B2EE=push,objstep,record|all the units native; HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hashes are placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760).",
+   "comment": "No result register. HL_B2EE=push,objstep,record|all the units native; HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hashes are placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2ee.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2EE_RECORD",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2ee.c",
+     "line": 189
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "undocumented: host/hl_b2ee.c:189 reads it as a text value: `o = getenv(\"HL_B2EE_RECORD\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -1504,6 +1692,69 @@
    "use": null
   },
   {
+   "name": "HL_B2G12_EVAL",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G12_ROT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G12_WRAP",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G13",
    "area": "native",
    "group": "Native engine",
@@ -1521,6 +1772,27 @@
    "documented_in": null,
    "source": "comment at host/hl_b2g13.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G13_REBUILD",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -1546,6 +1818,27 @@
    "use": null
   },
   {
+   "name": "HL_B2G18_ANGLE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G1C",
    "area": "native",
    "group": "Native engine",
@@ -1567,6 +1860,27 @@
    "use": null
   },
   {
+   "name": "HL_B2G1C_PROBE",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G3C_COLLIDER",
    "area": "native",
    "group": "Native engine",
@@ -1575,6 +1889,10 @@
     {
      "path": "host/hl_b2g3c.c",
      "line": 87
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -1659,6 +1977,10 @@
     {
      "path": "host/hl_b2g3.c",
      "line": 65
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -1798,6 +2120,27 @@
    "use": null
   },
   {
+   "name": "HL_B2G4_QUAT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G7",
    "area": "native",
    "group": "Native engine",
@@ -1815,6 +2158,27 @@
    "documented_in": null,
    "source": "comment at host/hl_b2g7.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G7_MODEL",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -1840,6 +2204,69 @@
    "use": null
   },
   {
+   "name": "HL_B2P01_BOX",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P01_OCTANT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P01_POP",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2P02",
    "area": "native",
    "group": "Native engine",
@@ -1861,6 +2288,90 @@
    "use": null
   },
   {
+   "name": "HL_B2P02_CLOSE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P02_COLS",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P02_SIZE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P02_TABLE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2P03",
    "area": "native",
    "group": "Native engine",
@@ -1878,6 +2389,27 @@
    "documented_in": null,
    "source": "comment at host/hl_b2p03.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P03_ANCHOR",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -1911,6 +2443,10 @@
     {
      "path": "host/hl_b2p07.c",
      "line": 86
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -1953,6 +2489,10 @@
     {
      "path": "host/hl_b2p09.c",
      "line": 99
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -1973,7 +2513,7 @@
    "files": [
     {
      "path": "host/hl_b2p10.c",
-     "line": 176
+     "line": 185
     }
    ],
    "default": "unset",
@@ -1994,7 +2534,7 @@
    "files": [
     {
      "path": "host/hl_b2p10.c",
-     "line": 179
+     "line": 188
     }
    ],
    "default": "unset",
@@ -2025,6 +2565,27 @@
    "documented_in": null,
    "source": "comment at host/hl_b2p12.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P12_ROT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -2079,6 +2640,10 @@
     {
      "path": "host/hl_b2p16.c",
      "line": 108
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -2121,6 +2686,10 @@
     {
      "path": "host/hl_b2p18.c",
      "line": 159
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -2155,6 +2724,27 @@
    "use": null
   },
   {
+   "name": "HL_B2P19_HASH",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2P20",
    "area": "native",
    "group": "Native engine",
@@ -2172,6 +2762,27 @@
    "documented_in": null,
    "source": "comment at host/hl_b2p20.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P20_SPLIT",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -2267,7 +2878,7 @@
    "files": [
     {
      "path": "host/hl_b2r2.c",
-     "line": 96
+     "line": 97
     }
    ],
    "default": "unset",
@@ -2277,6 +2888,27 @@
    "documented_in": null,
    "source": "comment at host/hl_b2r2.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R2_POWF",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -2323,6 +2955,27 @@
    "use": null
   },
   {
+   "name": "HL_B2R4_PLANEBOX",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2R6",
    "area": "native",
    "group": "Native engine",
@@ -2352,6 +3005,10 @@
     {
      "path": "host/hl_b2r6.c",
      "line": 71
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -2360,6 +3017,48 @@
    "comment": "A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.",
    "documented_in": null,
    "source": "comment at host/hl_b2r6.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R8_REC",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2r8.c",
+     "line": 149
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_B2R8_REC=1 every call is observed at the gate (then the translation runs: the gate answers 0 and the Ctx is untouched): the owner object's vtable and the targets of its slots +0x1e8 (element count) and +0x1f0 (element accessor), the element count the +0x1e8 accessor answers (it is RUN, on a saved Ctx, below the entry sp: a getter; a diagnostic switch, not for a normal run), the number of objects, the first instruction words of each target (so that a trivial getter shows), the flags of the call and of the first objects, and whether the guest's default cells match the virtuals the function compares them with. One report line group every 10 s and at exit (\"hl b2r8 rec: ...\"): the first line says FIXED when a single (vtable, +0x1e8, +0x1f0) key was seen in every call.",
+   "comment": "HL_B2R8_REC=1 every call is observed at the gate (then the translation runs: the gate answers 0 and the Ctx is untouched): the owner object's vtable and the targets of its slots +0x1e8 (element count) and +0x1f0 (element accessor), the element count the +0x1e8 accessor answers (it is RUN, on a saved Ctx, below the entry sp: a getter; a diagnostic switch, not for a normal run), the number of objects, the first instruction words of each target (so that a trivial getter shows), the flags of the call and of the first objects, and whether the guest's default cells match the virtuals the function compares them with. One report line group every 10 s and at exit (\"hl b2r8 rec: ...\"): the first line says FIXED when a single (vtable, +0x1e8, +0x1f0) key was seen in every call.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r8.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R8_REC_OBJ",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2r8.c",
+     "line": 151
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "The pointer cells the function calls through (cache maintenance, profiler scope) and the default cells are logged once at the first call. HL_B2R8_REC_OBJ=n objects scanned per call for the per-object tallies (default 16, 0 = none) The gate's hash is a placeholder (TO RETAKE from the integrator's lift: python -I nx2/hl_gates.py <gen> --hash 83647b20; until then the lift leaves the function alone and the switch does nothing).",
+   "comment": "The pointer cells the function calls through (cache maintenance, profiler scope) and the default cells are logged once at the first call. HL_B2R8_REC_OBJ=n objects scanned per call for the per-object tallies (default 16, 0 = none) The gate's hash is a placeholder (TO RETAKE from the integrator's lift: python -I nx2/hl_gates.py <gen> --hash 83647b20; until then the lift leaves the function alone and the switch does nothing).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r8.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -3229,6 +3928,10 @@
     {
      "path": "host/hl_dac0.c",
      "line": 153
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -3816,6 +4519,10 @@
     {
      "path": "host/hl_integrate.c",
      "line": 304
+    },
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
     }
    ],
    "default": "unset",
@@ -4254,6 +4961,14 @@
      "line": 159
     },
     {
+     "path": "host/hl_b2eb.c",
+     "line": 96
+    },
+    {
+     "path": "host/hl_b2ee.c",
+     "line": 179
+    },
+    {
      "path": "host/hl_b2g12.c",
      "line": 352
     },
@@ -4323,7 +5038,7 @@
     },
     {
      "path": "host/hl_b2p10.c",
-     "line": 174
+     "line": 183
     },
     {
      "path": "host/hl_b2p12.c",
@@ -4363,7 +5078,7 @@
     },
     {
      "path": "host/hl_b2r2.c",
-     "line": 94
+     "line": 95
     },
     {
      "path": "host/hl_b2r4.c",
@@ -5293,6 +6008,27 @@
    "use": null
   },
   {
+   "name": "HL_NATIVE_DEFAULTS",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 21
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Runs before every unit's own constructor (priority 101) and only fills a switch nobody set, so HL_<UNIT>=0 / HL_MATH=0 still turn a unit off. HL_NATIVE_DEFAULTS=0 skips the whole list. Left OFF on purpose (see docs/native-engine/integ1.md): clone, scan, range, extent, palette, span, workloop, bvhq, fit, record, rate, jacobian, cos, sincos, seg, mask (stage 2), nodetick, cursor (814ef380), curve16, curve8, rows, runs (each slows Market from 98 to 18-60 fps alone: 6 Dec), pair (81977e78, to be retested), walk (81855ca0: null-read exceptions in Kokiri, 100 s runs, 6 Dec).",
+   "comment": "Runs before every unit's own constructor (priority 101) and only fills a switch nobody set, so HL_<UNIT>=0 / HL_MATH=0 still turn a unit off. HL_NATIVE_DEFAULTS=0 skips the whole list. Left OFF on purpose (see docs/native-engine/integ1.md): clone, scan, range, extent, palette, span, workloop, bvhq, fit, record, rate, jacobian, cos, sincos, seg, mask (stage 2), nodetick, cursor (814ef380), curve16, curve8, rows, runs (each slows Market from 98 to 18-60 fps alone: 6 Dec), pair (81977e78, to be retested), walk (81855ca0: null-read exceptions in Kokiri, 100 s runs, 6 Dec).",
+   "documented_in": null,
+   "source": "comment at host/hl_native_defaults.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_NODETICK",
    "area": "native",
    "group": "Native engine",
@@ -5415,6 +6151,27 @@
    "documented_in": null,
    "source": "comment at host/hl_p06.c",
    "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_P06_UNIFORM",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_native_defaults.c",
+     "line": 24
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "undocumented: host/hl_native_defaults.c:24 reads it as a text value: `if (!getenv(on_by_default[i])) _putenv_s(on_by_default[i], \"1\");`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -6747,13 +7504,13 @@
    "files": [
     {
      "path": "host/nvdrv.c",
-     "line": 238
+     "line": 239
     }
    ],
    "default": "0 (unset)",
    "values": "a whole number (`0`, `1` in the description)",
-   "explanation": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
-   "comment": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
+   "explanation": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant; with A64_SP_ALIAS, through a register the lift's dataflow proves to hold an address inside the function's own frame): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
+   "comment": "(HeyListen, LIFTMARK1) HL_STACK_WATCH_CHECK=1: the guest stacks are never write-watched. The lifted code leaves out the page marks of every store through SP or x29 (and, with A64_MARK_ALIAS, through a register that is SP plus a constant; with A64_SP_ALIAS, through a register the lift's dataflow proves to hold an address inside the function's own frame): that is right only while no guest thread's or fiber's stack lies in a page the GPU can read (the renderer reads the marks of those pages only: this file's hos_gpu_guest_ranges_exact, the GPU mappings and the native pools).",
    "documented_in": null,
    "source": "comment at host/nvdrv.c",
    "documented": true,
