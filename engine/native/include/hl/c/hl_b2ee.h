@@ -58,6 +58,18 @@ typedef struct HlB2EEObjOut {
 
 int hl_b2ee_objstep(const HlB2EEMem *mem, uint64_t obj, uint32_t flags, uint32_t w2, uint32_t w3, uint32_t w4, uint64_t sp, HlB2EEObjOut *out);
 
+/* 0x80210ae0: path A of the record update (hl/app/RecordStep.h). Result of hl_b2ee_record: 0 answered (runs to store), HL_B2EE_CALL when the call is on a path
+   other than A, else HL_B2EE_READ / OVERLAP / VALUE / BIG. */
+#define HL_B2EE_MAX_RECRUNS 48
+typedef struct HlB2EERecOut {
+    uint32_t nruns;
+    HlB2EERun runs[HL_B2EE_MAX_RECRUNS];
+    int total;
+    int stage;
+} HlB2EERecOut;
+
+int hl_b2ee_record(const HlB2EEMem *mem, uint64_t x1, uint64_t x2, uint64_t sp, int fz, HlB2EERecOut *out);
+
 #ifdef __cplusplus
 }
 #endif

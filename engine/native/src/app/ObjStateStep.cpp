@@ -4,10 +4,10 @@
 // order of reads and writes is kept where one can alias the other: the kernel's overlay answers reads from its own earlier writes). Checked against the game's
 // own function by tests/test_state_oracle.py.
 #include "hl/app/ObjStateStep.h"
+#include "hl/app/Overlay.h"
 
 #include <bit>
 #include <cstring>
-#include <map>
 
 namespace hl::app {
 
@@ -15,50 +15,7 @@ namespace {
 
 constexpr uint64_t kRngCell = 0x84c9df08ULL;   // 0x84c9d000 + 0xf08: a pointer to a pointer to the generator's four words
 
-class Memory {
-public:
-    Memory(const OsMem& m, uint64_t sp) : m_(m), lo_(sp - 0x100), hi_(sp) {}
-    bool bad = false, frame = false;
-
-    template <class T> T rd(uint64_t a) {
-        T v{};
-        if (touches_frame(a, sizeof(T))) { frame = true; return v; }
-        if (!m_.read(m_.ctx, a, &v, sizeof v)) { bad = true; return T{}; }
-        if (!ov_.empty()) {
-            uint8_t* p = reinterpret_cast<uint8_t*>(&v);
-            for (size_t i = 0; i < sizeof(T); i++) {
-                const auto it = ov_.find(a + i);
-                if (it != ov_.end()) p[i] = it->second;
-            }
-        }
-        return v;
-    }
-    template <class T> void wr(uint64_t a, T v) {
-        if (touches_frame(a, sizeof(T))) { frame = true; return; }
-        const uint8_t* p = reinterpret_cast<const uint8_t*>(&v);
-        for (size_t i = 0; i < sizeof(T); i++) ov_[a + i] = p[i];
-    }
-    bool ok() const { return !bad && !frame; }
-    // the written bytes as runs of at most sixteen contiguous bytes
-    bool runs(OsOut& out) const {
-        out.nruns = 0;
-        auto it = ov_.begin();
-        while (it != ov_.end()) {
-            if (out.nruns >= kOsMaxRuns) return false;
-            OsRun& r = out.runs[out.nruns++];
-            r.addr = it->first; r.len = 0;
-            uint64_t next = it->first;
-            while (it != ov_.end() && it->first == next && r.len < 16) { r.bytes[r.len++] = it->second; ++next; ++it; }
-        }
-        return true;
-    }
-
-private:
-    bool touches_frame(uint64_t a, uint64_t n) const { return a < hi_ && a + n > lo_; }
-    const OsMem& m_;
-    uint64_t lo_, hi_;
-    std::map<uint64_t, uint8_t> ov_;
-};
+using Memory = Overlay;
 
 // a child record whose flag word has bit 9 clear gets bits 8 and 9 cleared and a reset float at +0xbc
 void reset_child(Memory& m, uint64_t child) {
@@ -72,14 +29,14 @@ void reset_child(Memory& m, uint64_t child) {
 
 int obj_state_step(const OsMem& mem, const OsArgs& a, OsOut& out) {
     out.nruns = 0; out.set_x0 = 0; out.x0val = 0; out.stage = 0;
-    Memory m(mem, a.sp);
+    Memory m(mem.read, mem.ctx, a.sp);
     const uint64_t obj = a.obj;
     const uint32_t f = a.flags & 0xffu;
     auto fin = [&](int rc) {
         if (rc != OS_ANSWERED) return rc;
         if (m.frame) return (int)OS_OVERLAP;
         if (m.bad) return (int)OS_READ;
-        return m.runs(out) ? (int)OS_ANSWERED : (int)OS_BIG;
+        return m.runs(out.runs, out.nruns, kOsMaxRuns) ? (int)OS_ANSWERED : (int)OS_BIG;
     };
     auto early = [&](int rc) { return m.frame ? (int)OS_OVERLAP : m.bad ? (int)OS_READ : rc; };
 

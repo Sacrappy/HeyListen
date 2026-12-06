@@ -13,7 +13,12 @@
                then four children are walked, each present and unmasked one being handed to a translated callee. The unit answers only the call-free path (no such child; the
                second walk's link absent) as a set of stores; every path that reaches a callee stays translated (declined before any store). Result register: x0.
 
-   HL_B2EE=push,objstep|all   the units native;  HL_B2EE_PUSH=0|1, HL_B2EE_OBJSTEP=0|1 on / off;  HL_MATH=0 turns everything off.  Off by default; the gate hashes are
+   0x80210ae0  "record"  x0 a context (unused here), x1 an owner (a table of 0x4c-byte records at [x1 + 0x10] + 0x188), x2 an entity (a signed byte at +0x96 picks the
+               record; a flag word at +0xa0). The record's float fields are recomputed (two sums rounded to a ten-thousandth, one fused multiply-subtract, divisions), the owner's progress float
+               (+0x3c) and the entity's flag word are written. The unit answers PATH A only (no callee reached: see hl/app/RecordStep.h); every other path stays translated
+               (declined before any store). No result register.
+
+   HL_B2EE=push,objstep,record|all   the units native;  HL_B2EE_PUSH / _OBJSTEP / _RECORD=0|1 on / off;  HL_MATH=0 turns everything off.  Off by default; the gate hashes are
    placeholders, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x81b409e0 / 0x80833760). Replay: HL_REPLAY=0x81b409e0 or 0x80833760 in a RX_STORE_LOG=1 build.
    Declined calls run the translated function (nothing written, no register touched). Counters every 10 s and at exit. */
 #include "hl_host.h"
@@ -28,9 +33,10 @@
 
 #define FPCR_FZ (1ull << 24)
 
-static int on_push, on_obj;
+static int on_push, on_obj, on_rec;
 static volatile LONG started;
 static volatile LONG64 calls, answered, stored, d_profiler, d_read, d_overlap, d_value, d_big, n_stores;
+static volatile LONG64 r_calls, r_answered, r_runs, r_total, r_path, r_read, r_overlap, r_value, r_big, r_stage[16];
 static volatile LONG64 o_calls, o_answered, o_runs, d_call, o_read, o_overlap, o_big, o_stage[3];
 
 static void report(int force);
@@ -96,6 +102,37 @@ static int native_objstep(Ctx *c, void *user) {
 
 HL_REPLAY_UNIT(objstep_replay, 0x80833760ULL, "objstep", native_objstep, NULL, HLR_X0, 0, 0, NULL)
 
+static int native_record(Ctx *c, void *user) {
+    (void)user;
+    static __thread HlB2EERecOut *out;
+    if (!out) {
+        out = (HlB2EERecOut *)malloc(sizeof *out);
+        if (!out) return 0;
+    }
+    if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&r_value); return 0; }
+    HlB2EEMem mem = {host_read, NULL};
+    const int r = hl_b2ee_record(&mem, c->x[1], c->x[2], c->x[31], (c->fpcr & FPCR_FZ) != 0, out);
+    switch (r) {
+    case HL_B2EE_ANSWERED: break;
+    case HL_B2EE_CALL: InterlockedIncrement64(&r_path); return 0;
+    case HL_B2EE_READ: InterlockedIncrement64(&r_read); return 0;
+    case HL_B2EE_OVERLAP: InterlockedIncrement64(&r_overlap); return 0;
+    case HL_B2EE_VALUE: InterlockedIncrement64(&r_value); return 0;
+    default: InterlockedIncrement64(&r_big); return 0;
+    }
+    for (uint32_t k = 0; k < out->nruns; k++)
+        if (!hl_game_ok(out->runs[k].addr, out->runs[k].len)) { InterlockedIncrement64(&r_read); return 0; }   /* a store the guest could not make: it runs */
+    for (uint32_t k = 0; k < out->nruns; k++) hl_replay_store(out->runs[k].addr, out->runs[k].bytes, out->runs[k].len);
+    InterlockedAdd64(&r_runs, out->nruns);
+    if (out->total) InterlockedIncrement64(&r_total);
+    if (out->stage >= 0 && out->stage < 16) InterlockedIncrement64(&r_stage[out->stage]);
+    /* the epilogue reloads d8 with ldr d: its upper half is zero, except on the early return at the entry (which never saved it) */
+    if (out->stage != 0) memset((uint8_t *)c->vreg[8] + 8, 0, 8);
+    return 1;
+}
+
+HL_REPLAY_UNIT(record_replay, 0x80210ae0ULL, "record", native_record, NULL, 0, 0, 0, NULL)
+
 HL_REPLAY_UNIT(push_replay, 0x81b409e0ULL, "push", native_push, NULL, HLR_X0, 0, 0, NULL)
 
 static void report(int force) {
@@ -111,12 +148,18 @@ static void report(int force) {
         hos_log("hl b2ee: objstep: calls %lld native %lld (%lld byte runs; returned early %lld, after the child walk %lld, after the second walk %lld) declined %lld (callee path %lld, read %lld, own frame %lld, big %lld)",
                 (long long)o_calls, (long long)o_answered, (long long)o_runs, (long long)o_stage[0], (long long)o_stage[1], (long long)o_stage[2],
                 (long long)(d_call + o_read + o_overlap + o_big), (long long)d_call, (long long)o_read, (long long)o_overlap, (long long)o_big);
+    if (r_calls)
+        hos_log("hl b2ee: record: calls %lld native %lld (%lld byte runs, total policy %lld; returned at once %lld, owner flag path %lld, full path %lld) declined %lld (other path %lld, read %lld, own frame %lld, value %lld, big %lld)",
+                (long long)r_calls, (long long)r_answered, (long long)r_runs, (long long)r_total, (long long)r_stage[0], (long long)r_stage[1],
+                (long long)(r_stage[2] + r_stage[6] + r_stage[10] + r_stage[14] + r_stage[3] + r_stage[7] + r_stage[11] + r_stage[15] + r_stage[4] + r_stage[5] + r_stage[8] + r_stage[9] + r_stage[12] + r_stage[13]),
+                (long long)(r_path + r_read + r_overlap + r_value + r_big), (long long)r_path, (long long)r_read, (long long)r_overlap, (long long)r_value, (long long)r_big);
 }
 
-extern volatile int hl_gate_on_81b409e0, hl_gate_on_80833760;
+extern volatile int hl_gate_on_81b409e0, hl_gate_on_80833760, hl_gate_on_80210ae0;
 static void raise_gate(void) {
     hl_gate_on_81b409e0 = on_push || hl_replay_wanted(&push_replay);
     hl_gate_on_80833760 = on_obj || hl_replay_wanted(&objstep_replay);
+    hl_gate_on_80210ae0 = on_rec || hl_replay_wanted(&record_replay);
 }
 
 static int listed(const char *list, const char *name) {
@@ -142,6 +185,9 @@ __attribute__((constructor)) static void hl_b2ee_switches(void) {
     if (o && o[0]) on_push = atoi(o) != 0 && mode != 0;
     o = getenv("HL_B2EE_OBJSTEP");
     if (o && o[0]) on_obj = atoi(o) != 0 && mode != 0;
+    on_rec = mode != 0 && chosen && chosen[0] && listed(chosen, "record");
+    o = getenv("HL_B2EE_RECORD");
+    if (o && o[0]) on_rec = atoi(o) != 0 && mode != 0;
     raise_gate();
 }
 
@@ -153,10 +199,10 @@ static void start(void) {
         Sleep(0);
     }
     if (!hl_supported_build()) {
-        on_push = on_obj = 0;
+        on_push = on_obj = on_rec = 0;
         hos_log("hl b2ee: off (not the build the native engine's addresses are of)");
     } else {
-        hos_log("hl b2ee: push %s, objstep %s", on_push ? "native" : "off", on_obj ? "native" : "off");
+        hos_log("hl b2ee: push %s, objstep %s, record %s", on_push ? "native" : "off", on_obj ? "native" : "off", on_rec ? "native" : "off");
     }
     raise_gate();
     atexit(report_at_exit);
@@ -183,6 +229,18 @@ HL_GATE(80833760, "00000000b2ee0002") {
     InterlockedIncrement64(&o_calls);
     const int done = native_objstep(c, NULL);
     if (done) InterlockedIncrement64(&o_answered);
+    report(0);
+    return done;
+}
+
+/* placeholder hash (a hex string starting 00000000b2ee never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 0x80210ae0 */
+HL_GATE(80210ae0, "00000000b2ee0003") {
+    if (started != 1) start();
+    if (hl_replay_wanted(&record_replay) && hl_replay_gate(&record_replay, c)) return 1;
+    if (!on_rec) return 0;
+    InterlockedIncrement64(&r_calls);
+    const int done = native_record(c, NULL);
+    if (done) InterlockedIncrement64(&r_answered);
     report(0);
     return done;
 }

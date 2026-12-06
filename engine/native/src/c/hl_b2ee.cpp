@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "hl/app/ObjStateStep.h"
+#include "hl/app/RecordStep.h"
 #include "hl/math/VertexPush.h"
 
 namespace {
@@ -48,6 +49,28 @@ extern "C" int hl_b2ee_objstep(const HlB2EEMem* mem, uint64_t obj, uint32_t flag
     std::memcpy(out->runs, o.runs, sizeof(HlB2EERun) * o.nruns);
     out->set_x0 = o.set_x0;
     out->x0val = o.x0val;
+    out->stage = o.stage;
+    return HL_B2EE_ANSWERED;
+}
+
+extern "C" int hl_b2ee_record(const HlB2EEMem* mem, uint64_t x1, uint64_t x2, uint64_t sp, int fz, HlB2EERecOut* out) {
+    static_assert(hl::app::kRsMaxRuns == HL_B2EE_MAX_RECRUNS, "the C header and the kernel agree on the run cap");
+    static_assert(sizeof(HlB2EERun) == sizeof(hl::app::RsRun), "same layout");
+    hl::app::RsMem m{mem->read, mem->ctx};
+    hl::app::RsArgs a{x1, x2, sp, fz != 0};
+    hl::app::RsOut o{};
+    const int rc = hl::app::record_step(m, a, o);
+    switch (rc) {
+    case hl::app::RS_ANSWERED: break;
+    case hl::app::RS_PATH: return HL_B2EE_CALL;
+    case hl::app::RS_READ: return HL_B2EE_READ;
+    case hl::app::RS_OVERLAP: return HL_B2EE_OVERLAP;
+    case hl::app::RS_VALUE: return HL_B2EE_VALUE;
+    default: return HL_B2EE_BIG;
+    }
+    out->nruns = o.nruns;
+    std::memcpy(out->runs, o.runs, sizeof(HlB2EERun) * o.nruns);
+    out->total = o.total;
     out->stage = o.stage;
     return HL_B2EE_ANSWERED;
 }
