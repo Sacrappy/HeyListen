@@ -155,7 +155,7 @@ bool oracle_check(uint32_t a, uint32_t n, uint32_t m, bool fz) {
     uint32_t want_flags = h.flags;
     // (x86 raises DE for a subnormal operand only without DAZ, Arm's IDC only under FZ: from the operands, not from the oracle)
     want_flags &= ~(uint32_t)kFmaIDC;
-    if (fz && (((a | n | m) & 0x7f800000u) != 0x7f800000u || true)) {
+    if (fz) {
         auto den = [](uint32_t x) { return !(x & 0x7f800000u) && (x & 0x7fffffu); };
         if (den(a) || den(n) || den(m)) want_flags |= kFmaIDC;
     }
