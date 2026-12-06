@@ -113,6 +113,7 @@ static uint64_t call_guest(A64Fn f, Ctx *c, uint64_t x0, uint64_t x1, uint64_t x
 static int native_palette(Ctx *c, void *user) {
     (void)user;
     if (started != 1) start();
+    if (!t8df0 || !t9510) return 0;   /* the translated callees are not there: the translated body runs */
     if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&st.d_fpcr); return 0; }
     const uint64_t D = c->x[0];
     const int64_t idx = (int32_t)(uint32_t)c->x[1];
@@ -137,9 +138,10 @@ static int native_palette(Ctx *c, void *user) {
     }
     if (!hazard && b->n) {
         const uint64_t on = 48u * b->n;
-        if (!hl_game_ok(out, on)) hazard = 1;
-        else if (overlaps(out, on, D, sizeof b->dv) || overlaps(out, on, b->H, sizeof b->hv) ||
-                 (b->n1 && overlaps(out, on, b->bind_ptr, 48u * b->n1)) || overlaps(out, on, b->tbl_ptr, 2u * b->n)) {
+        /* the output is not range-checked: the mapped pointer the begin-write call returns is not always accepted by hl_game_ok, and
+           the guest stores to it unconditionally (a bad one faults in the translation too) */
+        if (overlaps(out, on, D, sizeof b->dv) || overlaps(out, on, b->H, sizeof b->hv) ||
+            (b->n1 && overlaps(out, on, b->bind_ptr, 48u * b->n1)) || overlaps(out, on, b->tbl_ptr, 2u * b->n)) {
             hazard = 1;
         } else {
             for (uint32_t j = 0; j < b->n && !hazard; j++)
