@@ -571,7 +571,7 @@ struct RbPending {
     std::vector<Req> reqs;
     uint64_t bytes = 0;
 };
-/// (RECRUN9, RX_VK_LFR_LAG=<L>, off by default; docs/native-engine/readback-ring.md) the recorders' read of a 0x40 block that waits for a late
+/// (RECRUN9, RX_VK_LFR_LAG=<L>, 3 by default since 6 Dec (=0: off); docs/native-engine/readback-ring.md) the recorders' read of a 0x40 block that waits for a late
 /// page's write-back (memory_read_as_submitted) is answered from the readback ring's entry L frames old, with no wait: note (the read
 /// that would wait learns the range), stage_bind (a written binding that holds a learned range stages it too, its write-back stays),
 /// note_written (a written binding that overlaps one), serve (false: the old path, the wait), check (RX_VK_LFR_CHECK=1: the old path

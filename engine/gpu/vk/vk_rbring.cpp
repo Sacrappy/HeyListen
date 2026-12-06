@@ -80,7 +80,7 @@ struct Stats {
 std::atomic<int64_t> st_staged{0}, st_staged_bytes{0}, st_direct{0};
 std::atomic<int64_t> st_kept_wb{0}, st_retaken{0};   // (EXPO1: written bindings of a tainted range given their write-back; ranges taken over again)
 std::atomic<uint64_t> learned_lo{~0ull}, learned_hi{0};   // (the span of the learned ranges: a written binding outside it is not looked up)
-// ---- (RECRUN9) RX_VK_LFR_LAG=<L> (0, off, by default; 1..6): the recorders' read of a 0x40 block that waits for a late page's write-back ----
+// ---- (RECRUN9) RX_VK_LFR_LAG=<L> (3 by default since 6 Dec, the owner's call; 0: off; 1..6): the recorders' read of a 0x40 block that waits for a late page's write-back ----
 // (memory_read_as_submitted) A 0x80 binding a program writes each frame holds two 0x40 tables of 64-bit GPU addresses (0x108c6f5000 ...; RECRUN9
 // found it with the check's dump: it is NOT the exposure meter), which the CPU never reads (the ring does not know it: no invalidate of it);
 // the recorders read it as submitted (the small-SSBO pointer scan, vk_bank.cpp): its page is a late one, and the read waits for the GPU to
@@ -93,7 +93,7 @@ std::atomic<uint64_t> learned_lo{~0ull}, learned_hi{0};   // (the span of the le
 int lfr_lag() {
     static const int v = [] {
         const char* e = getenv("RX_VK_LFR_LAG");
-        const long l = e && *e ? atol(e) : 0;
+        const long l = e && *e ? atol(e) : 3;   // (unset: 3, on by default; =0 turns it off)
         return l <= 0 ? 0 : (int)(l > (long)rb_ring::kMaxLag ? rb_ring::kMaxLag : l);
     }();
     return v;

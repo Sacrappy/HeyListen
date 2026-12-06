@@ -168,7 +168,7 @@ bytes is for the 3050 (variants in `C:\OOTuilds\step1`, ready; the 3050's own s
 - Next: zone changes by hand; R4/R5 into the same ring; then `HL_RB_LAG=2` on by default if the 3050's numbers and the owner's play agree.
 
 
-## 7. RECRUN9: `RX_VK_LFR_LAG=<L>`, the replay's own read of a late page served from the ring (off by default; a trial)
+## 7. RECRUN9: `RX_VK_LFR_LAG=<L>`, the replay's own read of a late page served from the ring (ON by default since 6 Dec 2026 at L = 3, the owner's call; `RX_VK_LFR_LAG=0` turns it off)
 
 **What the two blocks are.** The late-fix wait of `memory_read_as_submitted` (RECRUN7/8: one a frame, ~0.8 ms, a third of piece 1's first
 segment) is always on the page `0x108c6d6000`, for two 64-byte reads, `+0x540` and `+0x580`. RECRUN8 called them "the exposure meter"; they are
@@ -182,7 +182,7 @@ ring has no entry for them, and the 0x80 binding is not exactly a 0x40 range any
 "the same values": there is nothing on the CPU side to agree with. The read is served by the same ring (same arena, entries, `rb_ring::pick`,
 `rbring_flush`), through a second small table of learned ranges (`lfr_table`) that a read which would wait fills.
 
-**The switch.** `RX_VK_LFR_LAG=<L>` (1..6; unset or 0: off). A replay read of exactly 64 bytes that is about to wait for a late page learns its
+**The switch.** `RX_VK_LFR_LAG=<L>` (1..6; unset: 3; 0: off). A replay read of exactly 64 bytes that is about to wait for a late page learns its
 range; a written binding in a mirror that holds a learned range whole stages it into the ring as well (its write-back stays: every other
 reader of the page sees what it saw); the next reads of the range are answered from the newest entry the frame count says is `L` frames old, when
 the GPU has finished it, with no wait. Everything else waits as before. A range is served only while: no written binding overlaps it in part,

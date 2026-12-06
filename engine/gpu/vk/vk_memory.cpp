@@ -2546,7 +2546,7 @@ bool memory_read_as_submitted(uint64_t gpu, void* dst, uint64_t n) {
     if (!n || !capture_on() || !captures_seen.load(std::memory_order_relaxed)) return true;
     const uint64_t guest = gpu < (1ull << 40) ? gpu : host->gpu_guest(gpu);
     if (!guest) return true;
-    // (RECRUN9, RX_VK_LFR_LAG=<L>: off) a 0x40 block the replay's reads waited for before (the 0x80 pointer table a GPU pass writes each frame, read by vk_bank's pointer scan; it is not the exposure meter): the readback ring's
+    // (RECRUN9, RX_VK_LFR_LAG=<L>: on at 3 by default, =0 off) a 0x40 block the replay's reads waited for before (the 0x80 pointer table a GPU pass writes each frame, read by vk_bank's pointer scan; it is not the exposure meter): the readback ring's
     // entry L frames old, with no wait for the GPU; with RX_VK_LFR_CHECK=1 the old path runs and the ring is compared with what it read
     static const int lfr_lag = rbring_lfr_lag();
     const bool lfr_one = lfr_lag && n == 64 && (guest & 4095) + n <= 4096;
