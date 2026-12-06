@@ -57,6 +57,7 @@ static int overlaps(uint64_t a, uint64_t an, uint64_t b, uint64_t bn) { return a
 static int native_frame(Ctx *c, void *user) {
     (void)user;
     P09Unit *u = &frame_unit;
+    if (started != 1) start();
     if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
     const uint64_t out = c->x[0] + 8, in = c->x[1];
     const uint32_t mode = (uint32_t)c->x[2];
@@ -66,13 +67,12 @@ static int native_frame(Ctx *c, void *user) {
     /* the guest stores its first corner at +0x48 and reads its input again after that: a store over the input would change its results */
     if (overlaps(out, 0xa0, in, sizeof v)) { InterlockedIncrement64(&u->d_overlap); return 0; }
     if (hl_b2p09_box_frame(v, mode, o)) { InterlockedIncrement64(&u->d_value); return 0; }
-    hl_replay_store(out, o, sizeof o);
+    hl_replay_store(out, o, (uint32_t)sizeof o);
     return 1;
 }
 
-HL_REPLAY_UNIT(frame_replay, 0x8035bf10ULL, "frame", native_frame, NULL, 0, 0, 0, NULL)
-
-static HlReplayUnit *const replays[1] = {&frame_replay};
+/* the guest restores d8..d15 from 64-bit slots (its vector registers' upper halves come back zero): compare the low 64 bits only */
+HL_REPLAY_UNIT(frame_replay, 0x8035bf10ULL, "frame", native_frame, NULL, 0, 0, HLR_D_LOW64, NULL)
 
 static void report(int force) {
     static volatile LONG64 last;

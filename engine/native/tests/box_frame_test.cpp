@@ -278,6 +278,15 @@ int main() {
             check_case(nanin, md, cnt);
             check_case(subin, md, cnt);
         }
+        // huge operands: the sums and products overflow to infinity; both decline, the kernel must not answer
+        float huge[16];
+        for (int i = 0; i < 16; i++) huge[i] = (i % 3 == 0) ? 3e38f : -2e38f;
+        for (uint32_t md : kModes) check_case(huge, md, cnt);
+        {
+            float out[40];
+            CHECK(!kernel_answer(huge, 1, out));
+            CHECK(!kernel_answer(huge, 0, out));
+        }
         // mode >= 2 with negative coordinates: the plane distances can be -0 (the zero-normal products keep their sign)
         float neg[16];
         for (int i = 0; i < 16; i++) neg[i] = -1.0f - 0.25f * (float)i;
