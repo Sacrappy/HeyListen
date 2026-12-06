@@ -61,6 +61,7 @@ static int native_powf(Ctx *c, void *user) {
     (void)user;
     R2Unit *u = &units[U_POWF];
     int why = 0;
+    if (!powf_tables.log2) return 0;   /* (tables not set: a replay reaches here before the unit's own switch is on) */
     const int done = b2r2_powf_body(c, &powf_tables, &why);
     if (!done) u->why[why >= 0 && why < WHY_MAX ? why : WHY_MAX - 1]++;
     return done;
@@ -113,7 +114,8 @@ static void start(void) {
     }
     const int supported = hl_supported_build();
     /* the two tables are read-only data of the game's image: pointers into the guest, checked once */
-    if (!supported || !hl_game_ok(0x85c7f808ULL, 0x128) || !hl_game_ok(0x85c80a10ULL, 0x148)) units[U_POWF].on = 0;
+    /* (the tables lie in the sdk module, 0x84fa0000 + 0x1080000: past hl_game_ok's main range, so the image range is checked here) */
+    if (!supported || 0x85c7f808ULL + 0x128 > 0x86020000ULL || 0x85c80a10ULL + 0x148 > 0x86020000ULL) units[U_POWF].on = 0;
     else {
         powf_tables.log2 = (const uint8_t *)A64_PTR(0x85c7f808ULL);
         powf_tables.exp2 = (const uint8_t *)A64_PTR(0x85c80a10ULL);
