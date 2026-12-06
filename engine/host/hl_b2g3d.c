@@ -202,7 +202,11 @@ static int native_bvhq(Ctx *c) {
         return 1;
     }
 
-    Run run = {c, c->x[31] - 0x190, c->x[0], c->x[3]};
+    /* the arguments, read ONCE before any translated call: gcall leaves the callee's result in c->x[0] (as the translation does), so a later read of
+       c->x[0] is the scope's or the allocator's result, not the physics system. (That was the crash of the first version: the query read its
+       system pointer from the scope-begin call's result and dereferenced a null at guest 0, inside bvh_query, as soon as x22 was set.) */
+    const uint64_t in_sys = c->x[0], in_box = c->x[2], in_filter = c->x[3], in_out = c->x[5];
+    Run run = {c, c->x[31] - 0x190, in_sys, in_filter};
     const uint64_t sz0 = run.sp + 0x20, sz1 = run.sp + 0x30;   /* the guest's size variables live in its frame: dead bytes below the entry sp */
     uint64_t last_x0 = c->x[0];
     int scoped = 0;
@@ -219,14 +223,14 @@ static int native_bvhq(Ctx *c) {
         hl_b2g3d_env env = {cb_at, cb_store, cb_node, cb_leaf, &run};
         hl_b2g3d_args a;
         memset(&a, 0, sizeof a);
-        a.sys = c->x[0];
+        a.sys = in_sys;
         a.handle = h;
-        a.box = c->x[2];
-        a.out = c->x[5];
+        a.box = in_box;
+        a.out = in_out;
         a.stack = stack;
         a.table = table;
         a.consts = G64(CONSTS_PTR);
-        a.has_filter = c->x[3] != 0;
+        a.has_filter = in_filter != 0;
         a.fz = (c->fpcr & FPCR_FZ) != 0;
         hl_b2g3d_stats st;
         hl_b2g3d_query(&env, &a, &st);

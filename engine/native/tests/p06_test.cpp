@@ -73,7 +73,7 @@ void clone_ref(const uint8_t* s, uint64_t dg, uint64_t vt, Tracked& t) {
         t.put(b + 0x10, s + b + 0x10, 12);
         const bool inl = k == 0 ? flag == 1 : (flag & 1);
         if (inl) {
-            uint32_t n; std::memcpy(&n, s + b + 0x10, 4);
+            uint32_t n; std::memcpy(&n, s + b + 0x14, 4);   // (+0x14, NOT +0x10: the integrator's replay found the first version wrong)
             const uint32_t len = ((n + 7) >> 3) + 1;
             t.put(b + 0x21, s + b + 0x21, len);
             const uint64_t p = dg + b + 0x21;
@@ -114,7 +114,7 @@ void test_clone() {
             const uint32_t b = 0x48 * k;
             const uint32_t pick = rnd() % 5;
             const uint32_t nbits = pick == 0 ? 0 : pick == 1 ? rnd() % 9 : pick == 2 ? rnd() % 0x100 : pick == 3 ? 0xfffffff9u + rnd() % 7 : (rnd() % 8 == 0 ? 0x1000 + rnd() % 0x1000 : rnd() % 0x20);
-            std::memcpy(src + b + 0x10, &nbits, 4);
+            std::memcpy(src + b + 0x14, &nbits, 4);   // the length word; +0x10 stays random garbage
             src[b + 0x20] = (uint8_t)(rnd() % 4);
         }
         int32_t m = (int32_t)(rnd() % 14) - 3;
@@ -129,7 +129,7 @@ void test_clone() {
         for (int k = 0; k < 8; k++) {
             const uint32_t b = 0x48 * k;
             const bool inl = k == 0 ? src[b + 0x20] == 1 : (src[b + 0x20] & 1);
-            uint32_t n; std::memcpy(&n, src + b + 0x10, 4);
+            uint32_t n; std::memcpy(&n, src + b + 0x14, 4);
             if (inl && ((n + 7) >> 3) + 1 > 0x28) too_long = true;
         }
         if (too_long) { CHECK(why == 2); declined_len++; continue; }
@@ -149,6 +149,23 @@ void test_clone() {
     CHECK(clone_build(src, 0x80010000, 0x80010000 + 0x300, 0, img) == 1);   // overlap
     CHECK(clone_build(src, 0x80010000, 0x80010000 - 0x404, 0, img) == 1);
     CHECK(clone_build(src, 0x80010000, 0x80010000 + 0x414, 0, img) == 0);
+    {   // regression (integrator's replay, 2451 calls): the copied length comes from the bit count at +0x14, never +0x10
+        uint8_t r[0x420] = {}, im[0x404];
+        for (uint32_t i = 0; i < sizeof r; i++) r[i] = (uint8_t)(0x40 + i);
+        const uint32_t base = 5 * 0x48, c10 = 0, c14 = 0x30;   // slot 5: inline flag set; length (0x30+7)/8+1 = 7 bytes
+        r[base + 0x20] = 1;
+        std::memcpy(r + base + 0x10, &c10, 4); std::memcpy(r + base + 0x14, &c14, 4);
+        const int32_t m1 = -1; std::memcpy(r + 0x400, &m1, 4);
+        CHECK(clone_build(r, 0x80010000, 0x80020000, 0, im) == 0);
+        CHECK(std::memcmp(im + base + 0x21, r + base + 0x21, 7) == 0);
+        std::memset(r + base + 0x10, 0, 4);
+        const uint32_t big = 0xffffffffu; std::memcpy(r + base + 0x10, &big, 4);   // +0x10 huge must not decline or lengthen
+        CHECK(clone_build(r, 0x80010000, 0x80020000, 0, im) == 0);
+        std::memcpy(r + base + 0x14, &big, 4);   // +0x14 near 2^32: wraps to one byte
+        CHECK(clone_build(r, 0x80010000, 0x80020000, 0, im) == 0 && im[base + 0x21] == r[base + 0x21]);
+        const uint32_t huge = 0x1000; std::memcpy(r + base + 0x14, &huge, 4);   // +0x14 long: declined before any store
+        CHECK(clone_build(r, 0x80010000, 0x80020000, 0, im) == 2);
+    }
     std::printf("clone: %d answered, %d declined for length\n", answered, declined_len);
 }
 
