@@ -193,7 +193,7 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* 0x8031c540 likewise (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 8031c540) */
-HL_GATE(8031c540, "00000000b2180002") {
+HL_GATE(8031c540, "c76c18ea2e628d1f/c494530d32c53a6e") {
     if (hl_replay_wanted(&angle_replay) && hl_replay_gate(&angle_replay, c)) return 1;
     return gate(&units[ANGLE], native_angle, c);
 }

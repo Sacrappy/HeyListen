@@ -253,7 +253,7 @@ static int native_bvhq(Ctx *c) {
     return 1;
 }
 
-HL_GATE(81e69500, "00000000b2e30d01") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
+HL_GATE(81e69500, "bdbc167f820dcd6b/b6b6ba723f4ceae8") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
     if (started != 1) start();
     if (hl_replay_wanted(&bvhq_unit) && hl_replay_gate(&bvhq_unit, c)) return 1;   /* the check (HL_REPLAY names it): c holds the translation's results */
     if (!unit_on) return 0;

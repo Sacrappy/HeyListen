@@ -166,4 +166,4 @@ static int gate(int which, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hash (a hex string starting 00000000b220 never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 81a2bba0 */
-HL_GATE(81a2bba0, "00000000b2200001") { return gate(U_SPLIT, native_split, c); }
+HL_GATE(81a2bba0, "18dc0dbaf56a67af") { return gate(U_SPLIT, native_split, c); }

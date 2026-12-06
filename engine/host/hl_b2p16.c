@@ -141,4 +141,4 @@ static int gate(P16Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hash (a hex string starting 00000000b216 never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash <addr> */
-HL_GATE(82e61f80, "00000000b2160001") { return gate(&unit_timers, native_timers, c); }
+HL_GATE(82e61f80, "c47fb3bd9dcfc074/c91aa62498602791") { return gate(&unit_timers, native_timers, c); }

@@ -122,7 +122,7 @@ __attribute__((constructor)) static void hl_nodetick_switches(void) {
 }
 
 /* TO RETAKE: the integrator takes the hash of f_800e98c0's lifted text from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 800e98c0) */
-HL_GATE(800e98c0, "0000000000000000") {
+HL_GATE(800e98c0, "a09891d6ee9b7df7/8c0f7ec746025e09") {
     if (bypass || !(on || hl_replay_wanted(&replay_unit))) return 0;
     if (hl_replay_wanted(&replay_unit)) {
         if (started != 1) start();

@@ -5305,11 +5305,11 @@ HL_GATE(81c1a240, "dab1235b0bb71989") { return cl_timer(16, c); }
 HL_GATE(81b574bc, "67ce9007e33f5a2e") { return cl_timer(17, c); }
 int hl_b2g4b_skin_pair_gate(Ctx *c);   /* (hl_b2g4b.c: NATIVE batch 2, group g4b) */
 int hl_b2g4b_on(void);
-HL_GATE(81cdefa0, "9d6b409a64d3ea63") { return hl_b2g4b_skin_pair_gate(c) || cl_timer(18, c); }
+HL_GATE(81cdefa0, "d33166cc05173b9c") { return hl_b2g4b_skin_pair_gate(c) || cl_timer(18, c); }
 int hl_b2g4c_gate(Ctx *c);   /* (hl_b2g4c.c: NATIVE batch 2, group g4c; the hash is this gate's own, TO RETAKE) */
 int hl_b2g4c_on(void);
-HL_GATE(81b56000, "dfcd61aa21a2630d") { return hl_b2g4c_gate(c) || cl_timer(19, c); }
-HL_GATE(80ab8e00, "69a6f264021f0e4c") { return cl_timer(20, c); }
+HL_GATE(81b56000, "605feb738f9ebe29") { return hl_b2g4c_gate(c) || cl_timer(19, c); }
+HL_GATE(80ab8e00, "b22a3e74e7567c5b") { return cl_timer(20, c); }
 /* (the probe's and the collide unit's gates: 0x81b5a3c0 also for HL_MATH_PROBE_CLOTH, 0x81b8c000 for the probe, the
    collide check's capture and HL_MATH_TIME) */
 static void gates_extra(void) {

@@ -242,19 +242,19 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* none of the four addresses has a gate elsewhere; the hashes are placeholders (TO RETAKE) */
-HL_GATE(81a043b0, "00000000b2010001") {
+HL_GATE(81a043b0, "62b32994284785d1/cc60414cae08b0ca") {
     if (hl_replay_wanted(&octant_replay) && hl_replay_gate(&octant_replay, c)) return 1;
     return gate(&units[OCTANT], native_octant, c);
 }
-HL_GATE(8170a4e0, "00000000b2010002") {
+HL_GATE(8170a4e0, "c73d3e58b04f0e4d/05f2381f3c05d4c6") {
     if (hl_replay_wanted(&box_replay) && hl_replay_gate(&box_replay, c)) return 1;
     return gate(&units[BOX], native_box, c);
 }
-HL_GATE(81977e78, "00000000b2010003") {
+HL_GATE(81977e78, "da203b0b177e12df/a883fc4a767973f6") {
     if (hl_replay_wanted(&pair_replay) && hl_replay_gate(&pair_replay, c)) return 1;
     return gate(&units[PAIR], native_pair, c);
 }
-HL_GATE(817269e8, "00000000b2010004") {
+HL_GATE(817269e8, "7d92478ded4e7e00/dff376f7e0ab9784") {
     if (hl_replay_wanted(&pop_replay) && hl_replay_gate(&pop_replay, c)) return 1;
     return gate(&units[POP], native_pop, c);
 }

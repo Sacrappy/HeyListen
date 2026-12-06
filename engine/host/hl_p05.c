@@ -154,7 +154,7 @@ static void start(void) {
 }
 
 /* placeholder hash: TO RETAKE (see the header) */
-HL_GATE(81855ca0, "00000000b2050001") {
+HL_GATE(81855ca0, "03002e0a4dfa74ae/457f6259e9f14ca3") {
     if (probing) return 0;
     if (hl_replay_wanted(&walk_replay) && hl_replay_gate(&walk_replay, c)) return 1;
     P05Unit *u = &units[WALK];

@@ -329,15 +329,15 @@ static int run(int ui, int (*fn)(Ctx *, Tally *), Ctx *c) {
 }
 
 /* the gates (placeholder hashes, TO RETAKE: python -I nx2/hl_gates.py <gen> --hash <addr>; the placeholders are hex so that they parse and never match) */
-HL_GATE(814f6c60, "00000000b2120001") {
+HL_GATE(814f6c60, "97ef6d72b3b1d3f5/fb61b7491ef6c84f") {
     if (hl_replay_wanted(&rot_replay) && hl_replay_gate(&rot_replay, c)) return 1;
     return run(ROT, native_rot, c);
 }
-HL_GATE(814efe40, "00000000b2120002") {
+HL_GATE(814efe40, "02e11b2ead39bc94/1e3453475daa140d") {
     if (hl_replay_wanted(&wrap_replay) && hl_replay_gate(&wrap_replay, c)) return 1;
     return run(WRAP, native_wrap, c);
 }
-HL_GATE(814efd20, "00000000b2120003") {
+HL_GATE(814efd20, "7c5558615d5f7a45/da7e961392a30c44") {
     if (hl_replay_wanted(&eval_replay) && hl_replay_gate(&eval_replay, c)) return 1;
     return run(EVAL, native_eval, c);
 }

@@ -89,7 +89,7 @@ static void start(void) {
     started = 1;
 }
 
-HL_GATE(81779980, "00000000b2e10019") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
+HL_GATE(81779980, "c2f4faafa6dc1e84/71b603da7bd66c30") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
     if (started != 1) start();
     if (hl_replay_wanted(&jac_unit) && hl_replay_gate(&jac_unit, c)) return 1;
     if (!on) return 0;

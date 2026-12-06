@@ -213,4 +213,4 @@ static int gate(Ctx *c) {
 }
 
 /* placeholder hash (hex string starting 00000000b233 never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 81500200 */
-HL_GATE(81500200, "00000000b2330001") { return gate(c); }
+HL_GATE(81500200, "1f121267c50e007d") { return gate(c); }

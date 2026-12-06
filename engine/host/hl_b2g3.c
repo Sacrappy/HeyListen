@@ -146,7 +146,7 @@ static int native_bounds(Ctx *c) {
     return 1;
 }
 
-HL_GATE(80ba37a0, "00000000b2e30001") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
+HL_GATE(80ba37a0, "ecee1673f43423eb/40a14957a9e4d830") { /* hash TO RETAKE from the integrator's check-build lift (placeholder) */
     if (started != 1) b2_start();
     B2Unit *u = &units[U_BOUNDS];
     if (hl_replay_wanted(&bounds_unit) && hl_replay_gate(&bounds_unit, c)) return 1;   /* the check (HL_REPLAY names it): c holds the translation's results */

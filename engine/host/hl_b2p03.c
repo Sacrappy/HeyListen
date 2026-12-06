@@ -413,12 +413,12 @@ static int gate(P3Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hash, TO RETAKE (nx2/hl_gates.py <gen> --hash 81281850): until then the lift leaves the function alone */
-HL_GATE(81281850, "00000000b2030001") {
+HL_GATE(81281850, "194ad7493abed0e9/4306efc866649d20") {
     if (hl_replay_wanted(&anchor_replay) && hl_replay_gate(&anchor_replay, c)) return 1;
     return gate(&units[ANCHOR], native_anchor, c);
 }
 
-HL_GATE(81260600, "00000000b2030002") {
+HL_GATE(81260600, "524546cf5ac1691e/455273ea56a52f5e") {
     if (hl_replay_wanted(&record_replay) && hl_replay_gate(&record_replay, c)) return 1;
     return gate(&units[RECORD], native_record, c);
 }

@@ -194,11 +194,11 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 
 /* neither function has a gate in hl_math.c: their own (placeholder hashes, TO RETAKE: python -I nx2/hl_gates.py <gen> --hash 820e2520 /
    820e1ae0; until then the lift leaves the functions alone) */
-HL_GATE(820e2520, "00000000b2c10001") {
+HL_GATE(820e2520, "f5791823e3e5e53c/e770abccaa70df3b") {
     if (hl_replay_wanted(&probe_replay) && hl_replay_gate(&probe_replay, c)) return 1;
     return gate(&units[PROBE], native_probe, c);
 }
-HL_GATE(820e1ae0, "00000000b2c10002") {
+HL_GATE(820e1ae0, "05358c502a37454f/3937879c07918a83") {
     if (hl_replay_wanted(&seg_replay) && hl_replay_gate(&seg_replay, c)) return 1;
     return gate(&units[SEG], native_seg, c);
 }

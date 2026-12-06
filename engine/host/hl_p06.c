@@ -222,6 +222,6 @@ static int gate(int i, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hashes: TO RETAKE (see the header comment) */
-HL_GATE(80561a20, "00000000b2060001") { return gate(CLONE, native_clone, c); }
-HL_GATE(80364ee0, "00000000b2060002") { return gate(UNIFORM, native_uniform, c); }
-HL_GATE(803a70c0, "00000000b2060003") { return gate(EXTENT, native_extent, c); }
+HL_GATE(80561a20, "0ec5599cc09a7364/68cd5bca0d8a99c6") { return gate(CLONE, native_clone, c); }
+HL_GATE(80364ee0, "ad304509f2ef49f8/d4259f79115df70b") { return gate(UNIFORM, native_uniform, c); }
+HL_GATE(803a70c0, "eb35309d441a437b/0dd57f9404638dcc") { return gate(EXTENT, native_extent, c); }

@@ -53,7 +53,7 @@ static int native_81920000(Ctx *c, void *user) {
 }
 HL_REPLAY_UNIT(proof_unit, 0x81920000ULL, "counted slot", native_81920000, NULL, HLR_X0, 0, 0, NULL)
 
-HL_CHECK_GATE(81920000, "84bc05e6c6769b5b") {
+HL_CHECK_GATE(81920000, "ec682bb15f492e4c") {
     return hl_replay_gate(&proof_unit, c);   /* 1: replayed (the game has the translation's results); 0: the translation runs */
 }
 __attribute__((constructor)) static void proof_unit_on(void) {   /* (after hl_replay_reg_proof_unit: the same file, in order) */

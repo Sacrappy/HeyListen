@@ -103,7 +103,7 @@ static void start(void) {
 }
 
 /* placeholder hash (hex, parses, never matches): TO RETAKE: python -I nx2/hl_gates.py <gen> --hash 801d7040 */
-HL_GATE(801d7040, "00000000b2070001") {
+HL_GATE(801d7040, "22ba6105ec04ccdf/82a9654b277c3b1f") {
     if (hl_replay_wanted(&bind_replay) && hl_replay_gate(&bind_replay, c)) return 1;
     if (!bind_u.on) return 0;
     if (started != 1) start();

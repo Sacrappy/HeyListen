@@ -297,5 +297,5 @@ static int gate(int which, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hashes (hex strings starting 00000000b212 never match): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash <addr> */
-HL_GATE(814ee4a0, "00000000b2120101") { return gate(U_SPAN, native_span, c); }
-HL_GATE(814f7080, "00000000b2120102") { return gate(U_ROT, native_rotq, c); }
+HL_GATE(814ee4a0, "fd8e40c3c91c208f") { return gate(U_SPAN, native_span, c); }
+HL_GATE(814f7080, "161f92c2b13e0e1f") { return gate(U_ROT, native_rotq, c); }

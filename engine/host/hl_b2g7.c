@@ -166,7 +166,7 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* 0x8031ef80: no gate of its own in any other file (a placeholder hash, TO RETAKE: the lift leaves the function alone until it is the lift's) */
-HL_GATE(8031ef80, "00000000b2070001") {
+HL_GATE(8031ef80, "ada90a05f95867a0/0041f251a2148e36") {
     if (hl_replay_wanted(&model_replay) && hl_replay_gate(&model_replay, c)) return 1;
     return gate(&units[MODEL], native_model, c);
 }

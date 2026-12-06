@@ -227,7 +227,7 @@ int hl_b2g4_rate_gate(Ctx *c) {
 
 /* 0x801c0d7c has no gate in hl_math.c: its own (placeholder hash, TO RETAKE: nx2/hl_gates.py --hash 801c0d7c; until then the lift leaves
    the function alone) */
-HL_GATE(801c0d7c, "00000000b2040002") {
+HL_GATE(801c0d7c, "a872ae33aa9582ea/ba0de6f9f814133d") {
     if (hl_replay_wanted(&quat_replay) && hl_replay_gate(&quat_replay, c)) return 1;
     return gate(&units[QUAT], native_quat, c);
 }

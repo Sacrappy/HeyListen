@@ -191,7 +191,7 @@ static int gate(Ctx *c) {
 }
 
 /* placeholder hash, TO RETAKE: python -I nx2/hl_gates.py <gen> --hash 820e2350 (until then the lift leaves the function alone) */
-HL_GATE(820e2350, "00000000b2180001") {
+HL_GATE(820e2350, "d1b1c5e204f23fbe/df4420c8e6cf2af4") {
     if (hl_replay_wanted(&frame_replay) && hl_replay_gate(&frame_replay, c)) return 1;
     return gate(c);
 }

@@ -179,7 +179,7 @@ static int gate(B2Unit *u, int (*fn)(Ctx *, void *), Ctx *c) {
 
 /* 0x83b873c0 has no gate elsewhere (placeholder hash, TO RETAKE: python -I nx2/hl_gates.py <gen> --hash 83b873c0; until then the lift
    leaves the function alone) */
-HL_GATE(83b873c0, "00000000b2130001") {
+HL_GATE(83b873c0, "40c4c688bbe9fffc/6de1bb4551ba8cbf") {
     if (hl_replay_wanted(&rebuild_replay) && hl_replay_gate(&rebuild_replay, c)) return 1;
     return gate(&units[REBUILD], native_rebuild, c);
 }
