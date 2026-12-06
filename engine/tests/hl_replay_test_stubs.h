@@ -9,8 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef A64_H   /* (the oracle tests, tests/hl_oracle_env.h, include the real a64.h first: its Ctx and A64Fn) */
 typedef struct Ctx { uint64_t x[32]; uint64_t vreg[32][2]; uint64_t fpcr, fpsr; uint8_t n, z, c, v; } Ctx;
 typedef void (*A64Fn)(Ctx *);
+#endif
 extern uint8_t *rt_mem;
 #define GP(a) ((void *)(rt_mem + (uint64_t)(a)))
 #define HOS_WRITTEN(p, n) ((void)(p), (void)(n))
