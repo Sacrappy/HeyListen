@@ -256,7 +256,7 @@ void tl_at_present(int64_t presents) {
         std::vector<uint32_t> ord(n);
         for (uint32_t i = 0; i < n; i++) ord[i] = i;
         std::sort(ord.begin(), ord.end(), [](uint32_t a, uint32_t b) { return tl_ring[a].t < tl_ring[b].t; });
-        logf("vk: tl begin (%u events from present %lld)", n, (long long)tl_from);
+        logf("vk: tl begin (%u events from present %lld, base %lld ns)", n, (long long)tl_from, (long long)tl_t0);   // (RECRUN7: base = steady_clock ns = hos_now_ns, to cut HOS_SAMPLE_NS samples to the window)
         for (uint32_t i : ord) {
             const TlEv& e = tl_ring[i];
             logf("vk: tl %9.3f %-22s %-14s %#llx %#llx %#llx", (e.t - tl_t0) / 1e6, e.thread, e.what, (unsigned long long)e.a,
