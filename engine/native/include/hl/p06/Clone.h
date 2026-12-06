@@ -61,7 +61,9 @@ inline int clone_build(const uint8_t* src, uint64_t src_guest, uint64_t dst_gues
         const bool inl = k == 0 ? flag == 1 : (flag & 1) != 0;
         len[k] = 0;
         if (!inl) continue;
-        len[k] = ((rd<uint32_t>(src + b + 0x10) + 7u) >> 3) + 1u;   // 32-bit arithmetic: a count near 2^32 wraps to a small length
+        // the guest loads the +0x10, +0x14 and +0x18 words in that order into one register and uses the LAST one it loaded into it:
+        // the bit count at +0x14 (not +0x10) sets the copied length. 32-bit arithmetic: a count near 2^32 wraps to a small length.
+        len[k] = ((rd<uint32_t>(src + b + 0x14) + 7u) >> 3) + 1u;
         if (len[k] > L::inline_max_slot) return 2;
     }
     std::memset(img, 0, L::size);
