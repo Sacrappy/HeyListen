@@ -42,6 +42,220 @@ static volatile int atexit_set;
 
 void hl_replay_nested_note(void) { __atomic_fetch_add(&n_nested, 1, __ATOMIC_RELAXED); }
 
+void a64_slog_rec2(uint64_t a, uint32_t n, uint64_t old, uint64_t nw);   /* (host/hl_storelog.c: a store whose old value is given) */
+
+#define ADD(f) __atomic_fetch_add(&(f), 1, __ATOMIC_RELAXED)
+#define ADDN(f, k) __atomic_fetch_add(&(f), (int64_t)(k), __ATOMIC_RELAXED)
+
+/* ---- (REPLAY2) callee records and the atomic log of one replayed call ---- */
+typedef struct { const HlBoundary *b; uint64_t x[8], rx[8], rv[2][2]; uint32_t s0, s1; } BRec;
+typedef struct { uint8_t kind; uint32_t size, seq; uint64_t a, old, nw; } AEv;   /* kind 0: load-exclusive alone, 1: read-modify-write, 2: one inside a boundary callee (not answered to the native) */
+static _Thread_local struct {
+    int phase;      /* 0: no replay, 1: the translation runs (recording), 2: the native runs (answering) */
+    HlReplayUnit *u;
+    int depth;      /* > 0 while a boundary callee runs for real in phase 1 */
+    BRec *br; size_t nbr, capbr, bcur;
+    sl_ent *rs; size_t nrs, caprs;
+    AEv *ae; size_t nae, capae, acur;
+    int pend, wait, racy, unsup, over, unlisted, bmis, bargs, amis;
+} R;
+
+static void *grow(void *p, size_t *cap, size_t need, size_t esz) {
+    if (need <= *cap) return p;
+    size_t nc = *cap ? *cap * 2 : 64;
+    while (nc < need) nc *= 2;
+    void *q = realloc(p, nc * esz);
+    if (!q) return NULL;
+    *cap = nc;
+    return q;
+}
+static int listed(const HlBoundary *b) {
+    if (!R.u) return 0;
+    for (const HlBoundary *const *l = R.u->bounds; l && *l; l++) if (*l == b) return 1;
+    return 0;
+}
+
+static int bd_core(const HlBoundary *b, Ctx *c, A64Fn fn) {
+    if (R.phase == 1) {
+        if (R.depth || !fn) return 0;   /* inside a recorded callee: it runs as part of that record */
+        uint32_t n0 = 0, o0 = 0, n1 = 0, o1 = 0;
+        hl_slog_stores(&n0, &o0);
+        BRec r;
+        memset(&r, 0, sizeof r);
+        memcpy(r.x, c->x, sizeof r.x);
+        R.depth = 1;
+        fn(c);
+        R.depth = 0;
+        const sl_ent *log = (const sl_ent *)hl_slog_stores(&n1, &o1);
+        if (o1 || !log) { R.over = 1; return 1; }
+        r.b = b;
+        for (int i = 0; i < 8; i++) if (b->ret_x >> i & 1) r.rx[i] = c->x[i];
+        for (int i = 0; i < 2; i++) if (b->ret_v >> i & 1) memcpy(r.rv[i], c->vreg[i], 16);
+        BRec *nb = (BRec *)grow(R.br, &R.capbr, R.nbr + 1, sizeof(BRec));
+        sl_ent *ns = (sl_ent *)grow(R.rs, &R.caprs, R.nrs + (n1 - n0) + 1, sizeof(sl_ent));
+        if (!nb || !ns) { R.over = 1; return 1; }
+        R.br = nb; R.rs = ns;
+        r.s0 = (uint32_t)R.nrs;
+        for (uint32_t k = n0; k < n1; k++) R.rs[R.nrs++] = log[k];
+        r.s1 = (uint32_t)R.nrs;
+        R.br[R.nbr++] = r;
+        if (b->kind == HLB_WAIT) R.wait = 1;
+        ADD(R.u->n.bd_calls);
+        return 1;
+    }
+    /* phase 2: answered from the record, the callee does not run */
+    if (R.bcur >= R.nbr || R.br[R.bcur].b != b) {
+        R.bmis++;   /* a call the translation did not make here (or in another order): not consumed; the results are zero */
+        for (int i = 0; i < 8; i++) if (b->ret_x >> i & 1) c->x[i] = 0;
+        return 1;
+    }
+    const BRec *r = &R.br[R.bcur++];
+    for (uint32_t i = 0; i < b->nargs && i < 8; i++) if (c->x[i] != r->x[i]) { R.bargs++; break; }
+    for (uint32_t k = r->s0; k < r->s1; k++) {
+        const sl_ent *e = &R.rs[k];
+        a64_slog_rec(e->a, e->n, e->nw);
+        memcpy(GP(e->a), &e->nw, e->n);
+        HOS_WRITTEN(GP(e->a), e->n);
+    }
+    for (int i = 0; i < 8; i++) if (b->ret_x >> i & 1) c->x[i] = r->rx[i];
+    for (int i = 0; i < 2; i++) if (b->ret_v >> i & 1) memcpy(c->vreg[i], r->rv[i], 16);
+    return 1;
+}
+
+int hl_replay_boundary_gate(const HlBoundary *b, Ctx *c) {
+    if (!R.phase || !listed(b) || !hl_supported_build()) return 0;
+    return bd_core(b, c, R.phase == 1 ? hl_translated(b->guest) : NULL);
+}
+
+/* the HL_GATE macro (hl_host.h) asks first, while a replay runs: a gate whose function the unit lists as a boundary is recorded or answered instead of declining */
+int hl_replay_nested_gate(uint64_t guest, Ctx *c) {
+    if (!R.phase || !R.u) return 0;
+    for (const HlBoundary *const *l = R.u->bounds; l && *l; l++)
+        if ((*l)->guest == guest && !(*l)->vslot) return hl_replay_boundary_gate(*l, c);
+    return 0;
+}
+
+/* the lifted indirect calls (nx2/rtgen.py A64_ICALL, a check build): a virtual boundary, or a boundary reached through a pointer */
+int a64_slog_icall(Ctx *c, uint64_t t) {
+    if (!R.phase || !R.u) return 0;
+    for (const HlBoundary *const *l = R.u->bounds; l && *l; l++) {
+        const HlBoundary *b = *l;
+        uint64_t g = b->guest;
+        if (b->vslot) {
+            uint64_t tab = 0;
+            memcpy(&tab, GP(b->vslot), 8);
+            if (!tab || (tab >> 32)) continue;
+            memcpy(&g, GP(tab + b->voff), 8);
+        }
+        if (g == t && hl_supported_build()) return bd_core(b, c, R.phase == 1 ? hl_translated(t) : NULL);
+    }
+    return 0;
+}
+
+/* the lifted exclusives (nx2/rtgen.py A64_ALOG): kind 0 load-exclusive, 1 store-exclusive that succeeded, 2 failed, 3 pair form, 4 clrex */
+void a64_slog_atomic(uint32_t kind, uint64_t a, uint32_t n, uint64_t old, uint64_t nw) {
+    if (!R.phase) return;
+    uint32_t cnt = 0, ov = 0;
+    if (kind == 4) { R.pend = -1; return; }
+    if (R.phase == 2) {   /* a translated callee the unit did not list takes an atomic a second time */
+        if (kind == 1) { a64_slog_rec2(a, n, old, nw); R.unlisted++; }
+        else if (kind == 3) R.unlisted++;
+        return;
+    }
+    if (kind == 3) { if (!R.depth) R.unsup = 1; return; }
+    if (kind == 2) { if (!R.depth) R.racy = 1; R.pend = -1; return; }
+    hl_slog_stores(&cnt, &ov);
+    if (kind == 0) {
+        if (R.depth) return;
+        AEv *e = (AEv *)grow(R.ae, &R.capae, R.nae + 1, sizeof(AEv));
+        if (!e) { R.over = 1; return; }
+        R.ae = e;
+        R.ae[R.nae] = (AEv){0, n, cnt, a, old, 0};
+        R.pend = (int)R.nae++;
+        return;
+    }
+    /* kind 1: a store in the store log (so that the rewind, the byte compare and the aftermath cover it), and an event */
+    AEv *e = (AEv *)grow(R.ae, &R.capae, R.nae + 1, sizeof(AEv));
+    if (!e) { R.over = 1; return; }
+    R.ae = e;
+    a64_slog_rec2(a, n, old, nw);
+    if (!R.depth && R.pend >= 0 && R.ae[R.pend].a == a && R.ae[R.pend].size == n && R.ae[R.pend].kind == 0) {
+        R.ae[R.pend].kind = 1; R.ae[R.pend].nw = nw; R.ae[R.pend].seq = cnt;
+    } else {
+        R.ae[R.nae++] = (AEv){(uint8_t)(R.depth ? 2 : 1), n, cnt, a, old, nw};
+    }
+    R.pend = -1;
+}
+
+static uint64_t real_load(uint64_t a, uint32_t size) {
+    switch (size) {
+    case 1: return __atomic_load_n((uint8_t *)GP(a), __ATOMIC_SEQ_CST);
+    case 2: return __atomic_load_n((uint16_t *)GP(a), __ATOMIC_SEQ_CST);
+    case 4: return __atomic_load_n((uint32_t *)GP(a), __ATOMIC_SEQ_CST);
+    default: return __atomic_load_n((uint64_t *)GP(a), __ATOMIC_SEQ_CST);
+    }
+}
+static int real_cas(uint64_t a, uint32_t size, uint64_t expected, uint64_t desired) {
+    int ok;
+#define RCAS(T) { T e = (T)expected; ok = __atomic_compare_exchange_n((T *)GP(a), &e, (T)desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+    switch (size) { case 1: RCAS(uint8_t) break; case 2: RCAS(uint16_t) break; case 4: RCAS(uint32_t) break; default: RCAS(uint64_t) break; }
+#undef RCAS
+    if (ok) HOS_WRITTEN(GP(a), size);
+    return ok;
+}
+static uint64_t apply_op(uint64_t o, int op, uint64_t v, uint32_t size) {
+    const uint64_t r = op == HLA_ADD ? o + v : op == HLA_SUB ? o - v : op == HLA_AND ? o & v : op == HLA_OR ? o | v : op == HLA_XOR ? o ^ v : v;
+    return size >= 8 ? r : r & ((1ull << (8 * size)) - 1);
+}
+static const AEv *next_ev(void) {
+    while (R.acur < R.nae) {
+        const AEv *e = &R.ae[R.acur++];
+        if (e->kind != 2) return e;
+    }
+    return NULL;
+}
+uint64_t hl_replay_atomic_load(uint64_t a, uint32_t size) {
+    const uint64_t v = real_load(a, size);
+    if (R.phase != 2) return v;
+    const AEv *e = next_ev();
+    if (!e || e->kind != 0 || e->a != a || e->size != size || e->old != v) R.amis++;
+    return v;
+}
+int hl_replay_atomic_cas(uint64_t a, uint32_t size, uint64_t expected, uint64_t desired, uint64_t *old) {
+    if (R.phase != 2) {
+        for (;;) {
+            const uint64_t o = real_load(a, size);
+            if (o != (size >= 8 ? expected : expected & ((1ull << (8 * size)) - 1))) { if (old) *old = o; return 0; }
+            if (real_cas(a, size, o, desired)) { if (old) *old = o; return 1; }
+        }
+    }
+    const AEv *e = next_ev();
+    const uint64_t o = real_load(a, size);
+    const int ok = o == (size >= 8 ? expected : expected & ((1ull << (8 * size)) - 1));
+    if (!e || e->a != a || e->size != size || e->old != o) R.amis++;
+    else if (ok ? (e->kind != 1 || e->nw != (size >= 8 ? desired : desired & ((1ull << (8 * size)) - 1))) : e->kind != 0) R.amis++;
+    if (ok) {
+        if (real_cas(a, size, o, desired)) a64_slog_rec2(a, size, o, size >= 8 ? desired : desired & ((1ull << (8 * size)) - 1));
+        else R.amis++;
+    }
+    if (old) *old = o;
+    return ok;
+}
+uint64_t hl_replay_atomic_rmw(uint64_t a, uint32_t size, int op, uint64_t v) {
+    if (R.phase != 2) {
+        for (;;) {
+            const uint64_t o = real_load(a, size);
+            if (real_cas(a, size, o, apply_op(o, op, v, size))) return o;
+        }
+    }
+    const AEv *e = next_ev();
+    const uint64_t o = real_load(a, size), nw = apply_op(o, op, v, size);
+    if (!e || e->kind != 1 || e->a != a || e->size != size || e->old != o || e->nw != nw) R.amis++;
+    if (real_cas(a, size, o, nw)) a64_slog_rec2(a, size, o, nw);
+    else R.amis++;
+    return o;
+}
+
 #define ADD(f) __atomic_fetch_add(&(f), 1, __ATOMIC_RELAXED)
 #define ADDN(f, k) __atomic_fetch_add(&(f), (int64_t)(k), __ATOMIC_RELAXED)
 
@@ -74,12 +288,16 @@ static void parse_env(void) {
 
 static void at_exit(void) { hl_replay_report(1); }
 
+static void arm_bounds(const HlReplayUnit *u) {
+    for (const HlBoundary *const *l = u->bounds; l && *l; l++) if ((*l)->gate_on) *(*l)->gate_on = 1;   /* (the lifted gates of the boundaries it lists) */
+}
+
 void hl_replay_register(HlReplayUnit *u) {
     parse_env();
     if (nunits < MAX_UNITS) units[nunits++] = u;   /* (constructors: one thread) */
     int w = want_all;
     for (int i = 0; i < want_n; i++) w |= want[i] == u->guest;
-    if (w) { u->wanted = 1; u->control |= control_all; }
+    if (w) { u->wanted = 1; u->control |= control_all; arm_bounds(u); }
     if (u->wanted && !atexit_set) { atexit_set = 1; atexit(at_exit); }
 }
 
@@ -87,6 +305,7 @@ void hl_replay_enable(HlReplayUnit *u, int control) {
     parse_env();
     u->wanted = 1;
     u->control |= control != 0;
+    arm_bounds(u);
     if (!atexit_set) { atexit_set = 1; atexit(at_exit); }
 }
 
@@ -161,6 +380,43 @@ static void log_first(HlReplayUnit *u, const Ctx *c0, const Ctx *tr, const Ctx *
             (unsigned long long)na->fpsr, in, desc[0] ? " | " : "", desc, bytes);
 }
 
+/* a word (an atomic's address and size) as the table has it: first old value and the value after the translation */
+typedef struct { uint64_t a, old, fin; uint32_t size; } AWord;
+static int in_aword(const AWord *w, uint32_t nw, uint64_t a) {
+    for (uint32_t i = 0; i < nw; i++) if (a >= w[i].a && a < w[i].a + w[i].size) return 1;
+    return 0;
+}
+/* (compare-exchange on a word of guest memory, whatever its size) */
+static int cas_word(uint64_t a, uint32_t size, uint64_t expected, uint64_t desired) {
+    int ok;
+#define WCAS(T) { T e = (T)expected; ok = __atomic_compare_exchange_n((T *)GP(a), &e, (T)desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
+    switch (size) { case 1: WCAS(uint8_t) break; case 2: WCAS(uint16_t) break; case 4: WCAS(uint32_t) break; default: WCAS(uint64_t) break; }
+#undef WCAS
+    if (ok) HOS_WRITTEN(GP(a), size);
+    return ok;
+}
+/* the translation's atomics on one address must chain: an event's old value is the previous one's new value, unless a plain store of the call lies between;
+   otherwise another thread wrote the word during the call */
+static int chain_broken(const sl_ent *log, uint32_t ns) {
+    if (R.nae > 4096) return 1;
+    for (size_t i = 1; i < R.nae; i++) {
+        const AEv *e = &R.ae[i];
+        for (size_t j = i; j-- > 0;) {
+            const AEv *p = &R.ae[j];
+            if (p->a != e->a || p->size != e->size) continue;
+            const uint64_t exp = p->kind == 0 ? p->old : p->nw;
+            if (e->old != exp) {
+                int stored = 0;
+                for (uint32_t k = p->kind == 0 ? p->seq : p->seq + 1; k < e->seq && k < ns; k++)
+                    if (log[k].a < e->a + e->size && e->a < log[k].a + log[k].n) stored = 1;
+                if (!stored) return 1;
+            }
+            break;
+        }
+    }
+    return 0;
+}
+
 /* one call, replayed. Returns 1 (c and memory hold the translation's results). */
 static int run(HlReplayUnit *u, Ctx *c) {
     A64Fn tr = (A64Fn)u->translated;
@@ -168,16 +424,27 @@ static int run(HlReplayUnit *u, Ctx *c) {
     const uint64_t sp0 = c0.x[31];
     hl_replay_nest++;
     hl_slog_reset();
+    R.nbr = R.nrs = R.nae = 0;
+    R.bcur = R.acur = 0;
+    R.depth = 0; R.pend = -1;
+    R.wait = R.racy = R.unsup = R.over = R.unlisted = R.bmis = R.bargs = R.amis = 0;
+    R.u = u;
+    R.phase = 1;
     a64_slog_on = 1;
     tr(c);
     a64_slog_on = 0;
+    R.phase = 0;
     const Ctx c1 = *c;
     uint32_t ns = 0, over = 0;
     const sl_ent *log = (const sl_ent *)hl_slog_stores(&ns, &over);
     uint64_t total = 0;
     for (uint32_t i = 0; log && i < ns; i++) total += log[i].n;
-    if (over || (!log && ns)) { ADD(u->n.overflow); hl_replay_nest--; return 1; }
+    if (over || R.over || (!log && ns)) { ADD(u->n.overflow); hl_replay_nest--; return 1; }
     if (total > MAX_BYTES) { ADD(u->n.too_big); hl_replay_nest--; return 1; }
+    if (R.wait) { ADD(u->n.waited); hl_replay_nest--; return 1; }          /* an event wait ran for real: not replayed (the translation's results stand) */
+    if (R.unsup) { ADD(u->n.unsupported); hl_replay_nest--; return 1; }     /* a pair exclusive */
+    if (R.racy || chain_broken(log, ns)) { ADD(u->n.racy); hl_replay_nest--; return 1; }   /* another thread worked on a word the call used atomically */
+    ADDN(u->n.atomic_events, R.nae);
     if (tb_cap < total + 1) {
         free(tb);
         tb_cap = (size_t)(total + 1) * 2;
@@ -207,9 +474,39 @@ static int run(HlReplayUnit *u, Ctx *c) {
     }
     ADDN(u->n.stores, ns);
     ADDN(u->n.bytes, nd);
-    for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].oldb;   /* the rewind */
+    /* the atomic words first, by compare-exchange: a word another thread changed since the translation left it is a race, and nothing is rewound */
+    AWord aw[64];
+    uint32_t naw = 0;
+    int word_bad = 0;
+    for (size_t i = 0; i < R.nae && !word_bad; i++) {
+        if (R.ae[i].kind == 0) continue;
+        int have = 0;
+        for (uint32_t k = 0; k < naw; k++) have |= aw[k].a == R.ae[i].a && aw[k].size == R.ae[i].size;
+        if (have) continue;
+        if (naw >= 64 || R.ae[i].size > 8) { word_bad = 1; break; }
+        AWord w = {R.ae[i].a, 0, 0, R.ae[i].size};
+        for (uint32_t j = 0; j < w.size; j++) {
+            const int ix = find_addr(t, nd, w.a + j);
+            if (ix < 0) { word_bad = 1; break; }
+            w.old |= (uint64_t)t[ix].oldb << (8 * j);
+            w.fin |= (uint64_t)t[ix].fin << (8 * j);
+        }
+        aw[naw++] = w;
+    }
+    if (word_bad) { ADD(u->n.unsupported); hl_replay_nest--; return 1; }
+    uint32_t done = 0;
+    for (; done < naw; done++)
+        if (!cas_word(aw[done].a, aw[done].size, aw[done].fin, aw[done].old)) break;
+    if (done < naw) {
+        while (done-- > 0) cas_word(aw[done].a, aw[done].size, aw[done].old, aw[done].fin);
+        ADD(u->n.racy);
+        hl_replay_nest--;
+        return 1;
+    }
+    for (uint32_t i = 0; i < nd; i++) if (!in_aword(aw, naw, t[i].a)) *(uint8_t *)GP(t[i].a) = t[i].oldb;   /* the rewind */
     *c = c0;
     hl_slog_reset();
+    R.phase = 2;
     a64_slog_on = 1;
     int answered;
     if (u->control) {
@@ -221,8 +518,16 @@ static int run(HlReplayUnit *u, Ctx *c) {
         recording = 0;
     }
     a64_slog_on = 0;
+    R.phase = 0;
     uint32_t ns2 = 0, over2 = 0;
     const sl_ent *log2 = (const sl_ent *)hl_slog_stores(&ns2, &over2);
+#define AFTERMATH() do { \
+        for (uint32_t i_ = ns2; log2 && i_-- > 0;) memcpy(GP(log2[i_].a), &log2[i_].old, log2[i_].n); \
+        for (uint32_t i_ = 0; i_ < nd; i_++) if (!in_aword(aw, naw, t[i_].a)) *(uint8_t *)GP(t[i_].a) = t[i_].fin; \
+        for (uint32_t i_ = 0; i_ < naw; i_++) { \
+            if (!cas_word(aw[i_].a, aw[i_].size, aw[i_].old, aw[i_].fin)) { \
+                ADD(u->n.racy); \
+                memcpy(GP(aw[i_].a), &aw[i_].fin, aw[i_].size); HOS_WRITTEN(GP(aw[i_].a), aw[i_].size); } } } while (0)
     if (!answered) {
         /* a decline must leave no trace: nothing stored (the log is empty) and the registers as they were */
         ADD(u->n.declined);
@@ -235,8 +540,7 @@ static int run(HlReplayUnit *u, Ctx *c) {
                         memcmp(c->x, c0.x, sizeof c->x) || memcmp(c->vreg, c0.vreg, sizeof c->vreg) ? "changed" : "as at entry",
                         (unsigned long long)c0.x[0], (unsigned long long)c0.x[1], (unsigned long long)c0.x[2], (unsigned long long)c0.x[3], (unsigned long long)c0.x[31]);
         }
-        for (uint32_t i = ns2; log2 && i-- > 0;) memcpy(GP(log2[i].a), &log2[i].old, log2[i].n);
-        for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].fin;
+        AFTERMATH();
         *c = c1;
         hl_replay_nest--;
         return 1;
@@ -260,15 +564,28 @@ static int run(HlReplayUnit *u, Ctx *c) {
     char regs[96];
     const int regbad = reg_diff(u, c, &c1, regs, sizeof regs);
     const int fpsrbad = (c->fpsr | FPSR_IXC) != (c1.fpsr | FPSR_IXC);
+    /* what the native left of the records: callee calls not made, atomics not asked */
+    if (!u->control) {
+        if (R.bcur < R.nbr) R.bmis += (int)(R.nbr - R.bcur);
+        for (const AEv *e; (e = next_ev()) != NULL;) R.amis++;
+    }
     if (bad) { ADD(u->n.mismatch_calls); ADDN(u->n.mismatch_bytes, bad); }
     if (out) { ADD(u->n.outside_calls); ADDN(u->n.outside_bytes, out); }
     if (regbad) ADD(u->n.reg_calls);
     if (fpsrbad) ADD(u->n.fpsr_calls);
-    if ((bad || out || regbad || fpsrbad) && (int)(__atomic_add_fetch(&u->n.logged, 1, __ATOMIC_RELAXED)) <= max_log)
+    if (R.bmis || R.bargs) ADD(u->n.bd_mismatch_calls);
+    if (R.amis) ADD(u->n.atomic_mismatch_calls);
+    if (R.unlisted) ADD(u->n.unlisted_atomic_calls);
+    const int extra = R.bmis || R.bargs || R.amis || R.unlisted;
+    if ((bad || out || regbad || fpsrbad || extra) && (int)(__atomic_add_fetch(&u->n.logged, 1, __ATOMIC_RELAXED)) <= max_log) {
         log_first(u, &c0, &c1, c, regs, fpsrbad, bad, out, first_out, t, nd, badidx, bad < 6 ? bad : 6);
+        if (extra)
+            hos_log("hl replay %s %#llx: callee records: %d calls out of order or not made, %d with other arguments; atomics: %d not as logged; "
+                    "%d taken a second time by a translated callee (list it as a boundary)",
+                    u->name, (unsigned long long)u->guest, R.bmis, R.bargs, R.amis, R.unlisted);
+    }
     /* the aftermath: undo what the second run stored (newest first), then put the translation's final bytes back */
-    for (uint32_t i = ns2; log2 && i-- > 0;) memcpy(GP(log2[i].a), &log2[i].old, log2[i].n);
-    for (uint32_t i = 0; i < nd; i++) *(uint8_t *)GP(t[i].a) = t[i].fin;
+    AFTERMATH();
     *c = c1;
     hl_replay_nest--;
     return 1;
@@ -286,13 +603,17 @@ void hl_replay_report(int final) {
         const HlReplayCounters *n = &u->n;
         if (!u->wanted || !n->calls) continue;
         any = 1;
-        const int clean = n->compared && !n->declined_dirty && !n->mismatch_calls && !n->outside_calls && !n->reg_calls && !n->fpsr_calls;
+        const int clean = n->compared && !n->declined_dirty && !n->mismatch_calls && !n->outside_calls && !n->reg_calls && !n->fpsr_calls &&
+                           !n->bd_mismatch_calls && !n->atomic_mismatch_calls && !n->unlisted_atomic_calls;
         hos_log("hl replay %s %#llx (%s): calls %lld compared %lld declined %lld (with a trace %lld) skipped %lld; mismatching calls %lld (%lld bytes), outside-store calls %lld (%lld bytes), "
-                "register differences %lld, fpsr differences %lld, log overflows %lld, too big %lld; %lld stores, %lld distinct bytes: %s",
+                "register differences %lld, fpsr differences %lld, log overflows %lld, too big %lld; %lld stores, %lld distinct bytes; "
+                "callee records: %lld recorded, %lld calls mismatching; atomics: %lld logged, %lld calls mismatching, %lld taken twice by an unlisted callee; "
+                "not replayed: %lld racy (another thread), %lld waited (an event wait), %lld unsupported (pair exclusive, too many atomic words): %s",
                 u->name, (unsigned long long)u->guest, u->control ? "control: translation twice" : "native against the translation", (long long)n->calls,
                 (long long)n->compared, (long long)n->declined, (long long)n->declined_dirty, (long long)n->skipped, (long long)n->mismatch_calls, (long long)n->mismatch_bytes,
                 (long long)n->outside_calls, (long long)n->outside_bytes, (long long)n->reg_calls, (long long)n->fpsr_calls, (long long)n->overflow,
-                (long long)n->too_big, (long long)n->stores, (long long)n->bytes, clean ? "CLEAN" : n->compared ? "DIFFERS" : "nothing compared");
+                (long long)n->too_big, (long long)n->stores, (long long)n->bytes, (long long)n->bd_calls, (long long)n->bd_mismatch_calls, (long long)n->atomic_events,
+                (long long)n->atomic_mismatch_calls, (long long)n->unlisted_atomic_calls, (long long)n->racy, (long long)n->waited, (long long)n->unsupported, clean ? "CLEAN" : n->compared ? "DIFFERS" : "nothing compared");
     }
     if (any && n_nested) hos_log("hl replay: %lld gate calls answered 0 because a replay was running on the thread (inner units run translated)", (long long)n_nested);
 }

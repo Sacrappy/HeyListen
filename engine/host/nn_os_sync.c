@@ -9,6 +9,12 @@
    would be a game bug on hardware anyway. */
 #include "hos.h"
 #include "hos_slack.h"
+#if defined(A64_STORE_LOG)
+#include "hl_replay.h"   /* (REPLAY2: a CHECK build records these calls for the write-log replay: docs/native-engine/replay.md) */
+#define HLR_BD(b) do { if (hl_replay_boundary_gate(&(b), c)) return; } while (0)
+#else
+#define HLR_BD(b) ((void)0)
+#endif
 #include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
@@ -666,13 +672,13 @@ HLE(_ZN2nn2os13FinalizeMutexEPNS0_9MutexTypeE) {
     if (watched(ARG(0))) watch_log("finalize", ARG(0), 0, c, NULL);
     drop(ARG(0));
 }
-HLE(_ZN2nn2os9LockMutexEPNS0_9MutexTypeE) {
+HLE(_ZN2nn2os9LockMutexEPNS0_9MutexTypeE) { HLR_BD(hlb_mutex_lock);
     Obj *m = obj(ARG(0), K_MUTEX);
     if (watched(ARG(0))) watch_log("lock", ARG(0), 0, c, m);
     mutex_lock(m, ARG(0), c);
     if (watched(ARG(0))) watch_log("locked", ARG(0), 0, c, m);
 }
-HLE(_ZN2nn2os11UnlockMutexEPNS0_9MutexTypeE) {
+HLE(_ZN2nn2os11UnlockMutexEPNS0_9MutexTypeE) { HLR_BD(hlb_mutex_unlock);
     Obj *m = obj(ARG(0), K_MUTEX);
     if (watched(ARG(0))) watch_log("unlock", ARG(0), 0, c, m);
     mutex_unlock(m);
@@ -912,8 +918,8 @@ void hos_event_signal(uint64_t guest_event) { event_signal(obj(guest_event, K_EV
 
 HLE(_ZN2nn2os15InitializeEventEPNS0_9EventTypeEbNS0_14EventClearModeE) { event_init(ARG(0), (int)(ARG(1) & 1), (int)ARG(2)); }
 HLE(_ZN2nn2os13FinalizeEventEPNS0_9EventTypeE) { drop(ARG(0)); }
-HLE(_ZN2nn2os11SignalEventEPNS0_9EventTypeE) { event_signal(obj(ARG(0), K_EVENT)); }
-HLE(_ZN2nn2os10ClearEventEPNS0_9EventTypeE) { event_clear(obj(ARG(0), K_EVENT)); }
+HLE(_ZN2nn2os11SignalEventEPNS0_9EventTypeE) { HLR_BD(hlb_event_set); event_signal(obj(ARG(0), K_EVENT)); }
+HLE(_ZN2nn2os10ClearEventEPNS0_9EventTypeE) { HLR_BD(hlb_event_clear); event_clear(obj(ARG(0), K_EVENT)); }
 
 /* HOS_WAIT_LOG=1 (diagnostic): event waits by guest caller and thread every 5 s (count, total, longest), the
    longest first: what a thread blocks on */
@@ -1453,7 +1459,7 @@ HLE(_ZN2nn2os11SystemEventC2ENS0_14EventClearModeEb) { event_init(ARG(0), 0, (in
 HLE(_ZN2nn2os11SystemEventD2Ev) { drop(ARG(0)); }
 
 /* ---- the remaining waits on the HLE's objects ----------------------------------------------------------------- */
-HLE(_ZN2nn2os9WaitEventEPNS0_9EventTypeE) { event_wait(obj(ARG(0), K_EVENT), 0, 0); }
+HLE(_ZN2nn2os9WaitEventEPNS0_9EventTypeE) { HLR_BD(hlb_event_wait); event_wait(obj(ARG(0), K_EVENT), 0, 0); }
 HLE(_ZN2nn2os12TryWaitEventEPNS0_9EventTypeE) { RET(event_wait(obj(ARG(0), K_EVENT), 0, 1)); }
 HLE(_ZN2nn2os14TimedWaitEventEPNS0_9EventTypeENS_8TimeSpanE) {
     RET(event_wait(obj(ARG(0), K_EVENT), (int64_t)ARG(1) > 0 ? (int64_t)ARG(1) : 1, (int64_t)ARG(1) <= 0));

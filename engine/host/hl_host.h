@@ -29,10 +29,11 @@ void hl_answer(uint64_t guest, A64Fn fn, HlOn on, const char *what);
    function and of its callees runs and every store is in the log: the inner units of a replayed unit run translated. */
 extern _Thread_local int hl_replay_nest;
 void hl_replay_nested_note(void);
+int hl_replay_nested_gate(uint64_t guest, Ctx *c);   /* (REPLAY2) 1: the gate's function is a boundary callee of the unit being replayed, and was recorded or answered */
 #define HL_GATE(addr, hash) \
     __attribute__((constructor)) static void hl_gate_decl_##addr(void) { hl_gate_declared(0x##addr##ULL); } \
     volatile int hl_gate_on_##addr; static int hl_gate_body_##addr(Ctx *c); \
-    int hl_gate_##addr(Ctx *c) { if (__builtin_expect(hl_replay_nest, 0)) { hl_replay_nested_note(); return 0; } return hl_gate_body_##addr(c); } \
+    int hl_gate_##addr(Ctx *c) { if (__builtin_expect(hl_replay_nest, 0)) { if (hl_replay_nested_gate(0x##addr##ULL, c)) return 1; hl_replay_nested_note(); return 0; } return hl_gate_body_##addr(c); } \
     static int hl_gate_body_##addr(Ctx *c)
 #else
 #define HL_GATE(addr, hash) \

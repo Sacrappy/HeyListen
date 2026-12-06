@@ -93,8 +93,14 @@ SLOG_DECL = """#if defined(A64_STORE_LOG)
 extern _Thread_local uint32_t a64_slog_on;   /* (host/hl_storelog.c) non-zero: this thread's stores are logged */
 void a64_slog_rec(uint64_t a, uint32_t n, uint64_t v);
 #define A64_SLOG(a, n, v) do { if (__builtin_expect(a64_slog_on, 0)) a64_slog_rec((a), (n), (v)); } while (0)
+/* (REPLAY2) the exclusives, for the write-log replay's atomic log (host/hl_replay.c a64_slog_atomic): kind 0 load-exclusive (value in old),
+   1 store-exclusive that succeeded (old = what the load-exclusive read, nw = the value stored), 2 store-exclusive that failed, 3 a pair
+   form (ldxp/stxp: not supported by the replay), 4 clrex */
+void a64_slog_atomic(uint32_t kind, uint64_t a, uint32_t n, uint64_t old, uint64_t nw);
+#define A64_ALOG(kind, a, n, old, nw) do { if (__builtin_expect(a64_slog_on, 0)) a64_slog_atomic((kind), (a), (n), (old), (nw)); } while (0)
 #else
 #define A64_SLOG(a, n, v) ((void)0)
+#define A64_ALOG(kind, a, n, old, nw) ((void)0)
 #endif
 A64_INLINE uint64_t recomp_load8("""
 STORES = [
@@ -127,6 +133,15 @@ SUBST = {
         ("A64_INLINE uint64_t recomp_load8(", SLOG_DECL),
     ] + STORES,
     "a64_rt.c": [
+        ("    uint64_t v = load_n(addr, size);\n    c->excl_addr = addr; c->excl_size = size; c->excl_lo = v; c->excl_valid = 1;\n    return v;",
+         "    uint64_t v = load_n(addr, size);\n    c->excl_addr = addr; c->excl_size = size; c->excl_lo = v; c->excl_valid = 1;\n    A64_ALOG(0, addr, size, v, 0);\n    return v;"),
+        ("    int ok = c->excl_valid && c->excl_addr == addr && c->excl_size == size && cas_n(addr, size, c->excl_lo, value);\n    c->excl_valid = 0;\n    return ok ? 0 : 1;",
+         "    int ok = c->excl_valid && c->excl_addr == addr && c->excl_size == size && cas_n(addr, size, c->excl_lo, value);\n    A64_ALOG(ok ? 1 : 2, addr, size, c->excl_lo, value);\n    c->excl_valid = 0;\n    return ok ? 0 : 1;"),
+        ("void recomp_ldxp(GuestContext *c, uint64_t addr, uint32_t size, uint64_t *lo, uint64_t *hi) {\n",
+         "void recomp_ldxp(GuestContext *c, uint64_t addr, uint32_t size, uint64_t *lo, uint64_t *hi) {\n    A64_ALOG(3, addr, size, 0, 0);\n"),
+        ("uint32_t recomp_stxp(GuestContext *c, uint64_t addr, uint32_t size, uint64_t lo, uint64_t hi) {\n",
+         "uint32_t recomp_stxp(GuestContext *c, uint64_t addr, uint32_t size, uint64_t lo, uint64_t hi) {\n    A64_ALOG(3, addr, size, 0, 0);\n"),
+        ("void recomp_clrex(GuestContext *c) { c->excl_valid = 0; }", "void recomp_clrex(GuestContext *c) { A64_ALOG(4, 0, 0, 0, 0); c->excl_valid = 0; }"),
         (LOOKUP, "#if A64_ADDR64\n    if (addr >> 32) return NULL;   /* (code lies below 4 GB: never a truncated match) */\n"
                  "#endif\n" + LOOKUP),
         ("uint8_t a64_dirty[1u << 20];", "uint8_t a64_dirty[A64_DIRTY_PAGES];\n#if defined(A64_GRAN)\n"
@@ -140,12 +155,12 @@ SUBST = {
 if os.environ.get("RX_STORE_LOG", "").strip().lower() in ("1", "on", "true", "yes"):
     SUBST["a64.h"] += [
         ("#define A64_ICALL(c, t) A64_SITE_CALL(c, t, a64_icall_site)",
-         "extern _Thread_local uint32_t a64_slog_on;\nvoid a64_slog_call(uint64_t t);\n"
-         "#define A64_ICALL(c, t) do { if (__builtin_expect(a64_slog_on, 0)) a64_slog_call(t); "
-         "A64_SITE_CALL(c, t, a64_icall_site); } while (0)"),
+         "extern _Thread_local uint32_t a64_slog_on;\nvoid a64_slog_call(uint64_t t);\nint a64_slog_icall(GuestContext *c, uint64_t t);\n"
+         "#define A64_ICALL(c, t) do { const uint64_t a64_ict_ = (t); if (__builtin_expect(a64_slog_on, 0)) { a64_slog_call(a64_ict_); "
+         "if (a64_slog_icall(c, a64_ict_)) break; } A64_SITE_CALL(c, a64_ict_, a64_icall_site); } while (0)"),
         ("#define A64_IJUMP(c, t) A64_SITE_CALL(c, t, a64_ijump_site)",
-         "#define A64_IJUMP(c, t) do { if (__builtin_expect(a64_slog_on, 0)) a64_slog_call(t); "
-         "A64_SITE_CALL(c, t, a64_ijump_site); } while (0)"),
+         "#define A64_IJUMP(c, t) do { const uint64_t a64_ict_ = (t); if (__builtin_expect(a64_slog_on, 0)) { a64_slog_call(a64_ict_); "
+         "if (a64_slog_icall(c, a64_ict_)) break; } A64_SITE_CALL(c, a64_ict_, a64_ijump_site); } while (0)"),
     ]
 
 

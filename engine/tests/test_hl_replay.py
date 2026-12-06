@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--cc", default="gcc")
     args = parser.parse_args()
     host = (ROOT / "host/hl_host.h").read_text(encoding="utf-8")
-    for part in ("if (__builtin_expect(hl_replay_nest, 0)) { hl_replay_nested_note(); return 0; }", "defined(A64_STORE_LOG)"):
+    for part in ("if (hl_replay_nested_gate(0x##addr##ULL, c)) return 1; hl_replay_nested_note(); return 0; }", "defined(A64_STORE_LOG)"):
         if part not in host:
             raise SystemExit("FAIL: hl_host.h lacks: " + part)
     integ = (ROOT / "host/hl_integrate.c").read_text(encoding="utf-8")
@@ -55,9 +55,11 @@ def main():
         src = Path(temp) / "n.c"
         src.write_text('#include "hl_replay.h"\nuint8_t *rt_mem;\nvoid hos_log(const char *f, ...) { (void)f; }\nint64_t hos_now_ns(void) { return 0; }\n'
                        'A64Fn hl_translated(uint64_t g) { (void)g; return 0; }\nint hl_supported_build(void) { return 1; }\n'
-                       'static int nat(Ctx *c, void *u) { (void)c; (void)u; return 1; }\nHL_REPLAY_UNIT(u, 1, "u", nat, 0, 0, 0, 0, 0)\n'
+                       'static int nat(Ctx *c, void *u) { (void)c; (void)u; return 1; }\nHL_REPLAY_UNIT(u, 1, "u", nat, 0, 0, 0, 0, 0)\nHL_REPLAY_BOUNDS(bb, 0);\nHL_REPLAY_UNIT_B(u2, 2, "u2", nat, 0, 0, 0, 0, 0, bb)\n'
                        'int main(void) { static uint8_t m[16]; rt_mem = m; Ctx c; uint32_t v = 5; hl_replay_store(4, &v, 4);\n'
-                       'return !(m[4] == 5 && !hl_replay_wanted(&u) && !hl_replay_gate(&u, &c) && !HL_REPLAY_NESTED()); }\n', encoding="utf-8")
+                       'uint32_t w = 10; memcpy(m + 8, &w, 4); uint64_t old = 0;\n'
+                       'int atom = hl_replay_atomic_rmw(8, 4, HLA_ADD, 5) == 10 && hl_replay_atomic_cas(8, 4, 15, 20, &old) == 1 && old == 15 && hl_replay_atomic_load(8, 4) == 20;\n'
+                       'return !(atom && m[4] == 5 && !hl_replay_wanted(&u) && !hl_replay_gate(&u, &c) && !HL_REPLAY_NESTED()); }\n', encoding="utf-8")
         exe = Path(temp) / ("n.exe" if os.name == "nt" else "n")
         subprocess.run([args.cc, "-std=gnu11", "-O1", "-Wall", "-DHL_REPLAY_TEST", "-I" + str(ROOT / "tests"), "-I" + str(ROOT / "host"), str(src),
                         str(ROOT / "host/hl_replay.c"), "-o", str(exe)], check=True)
