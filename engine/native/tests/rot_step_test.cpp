@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Sacrappy
 // Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
-// HeyListen native engine: the angular-step kernel (hl/math/RotStep.h) with no game. The reference is the guest's listing written with
-// plain scalar float operations (std::fmaf for the fused ones), instruction for instruction; the table is random, the powf callback a
+// HeyListen native engine: the angular-step kernel (hl/math/RotStep.h) with no game. The reference is written from the function's meaning with
+// plain scalar float operations (std::fmaf for the fused ones); the table is random, the powf callback a
 // stand-in (the same function on both sides). A call the kernel answers must give the reference's bytes; one it declines must be a call
 // whose values the exactness rules exclude. The proof against the guest is the replay check (host/hl_b2g12.c under host/hl_replay.c).
 #include <cmath>
@@ -46,67 +46,40 @@ float chk(float v) { if (!ordinary(v)) ok_flag = false; return v; }
 
 struct Ref { float v[16]; uint32_t w40; float s44; };
 
-// the listing of 0x814f6c60, lane by lane
+// the step, written from its meaning: three angles to table positions, interpolated (x, y) pairs, the rotation increment, the additions
 bool ref(const uint8_t* rec, const uint8_t* p, const uint8_t* tbl, const uint8_t* ident, bool damped, float dt, Ref& r) {
     ok_flag = true;
     chk(dt);
-    float s1 = chk(chk(ld(p + 0x20)) * f32(0x4e22f983u)), s2 = chk(chk(ld(p + 0x24)) * f32(0x4e22f983u));
-    float s16 = chk(chk(ld(p + 0x28)) * f32(0x4e22f983u));
-    auto cv = [&](float s, uint32_t& idx, float& fr) {
-        if (!(s >= -9223372036854775808.0f && s < 9223372036854775808.0f)) { ok_flag = false; idx = 0; fr = 0; return; }
-        const int64_t x = (int64_t)s;
-        idx = (uint32_t)((uint64_t)x >> 24) & 0xff;
-        fr = (float)((uint32_t)x & 0xffffff) / 16777216.0f;
-    };
-    uint32_t i1 = 0, i2 = 0, i3 = 0;
-    float f1, f2, f3;
-    cv(s1, i1, f1); cv(s2, i2, f2); cv(s16, i3, f3);
-    if (!ok_flag) return false;
-    const float* e1 = (const float*)(tbl + i1 * 16);
-    const float* e2 = (const float*)(tbl + i2 * 16);
-    const float* e3 = (const float*)(tbl + i3 * 16);
-    float s4 = chk(e1[0]), s3 = chk(e1[1]), s6 = chk(e1[2]), s5 = chk(e1[3]);
-    s3 = chk(std::fmaf(s5, f1, s3));
-    s1 = chk(std::fmaf(s6, f1, s4));
-    float s7 = chk(e2[0]); s5 = chk(e2[1]);
-    float s17 = chk(e2[2]); s16 = chk(e2[3]);
-    s5 = chk(std::fmaf(s16, f2, s5));
-    s2 = chk(std::fmaf(s17, f2, s7));
-    s6 = chk(s3 * s5);
-    float s18 = chk(e3[0]); s16 = chk(e3[1]);
-    float s20 = chk(e3[2]), s19 = chk(e3[3]);
-    s16 = chk(std::fmaf(s19, f3, s16));
-    float s0 = chk(std::fmaf(s20, f3, s18));
-    s7 = chk(s2 * s0);
-    s4 = chk(s1 * s0);
-    s1 = chk(s1 * s16);
-    s2 = chk(s2 * s16);
-    s18 = chk(s3 * s16);
-    s17 = chk(std::fmaf(s6, s0, -s1));    // FNMSUB: s6 s0 - s1
-    s18 = chk(std::fmaf(s4, s5, s18));
-    s4 = chk(std::fmaf(s6, s16, s4));
-    s0 = -chk(s0 * s3);
-    s0 = chk(std::fmaf(s1, s5, s0));
-    const float v20[4] = {s7, s17, s18, 0.0f}, v19[4] = {s2, s4, s0, 0.0f};
-    for (int l = 0; l < 4; l++) {
-        r.v[8 + l] = chk(ld(rec + 0x20 + 4 * l) + chk(v20[l] * dt));
-        r.v[12 + l] = chk(ld(rec + 0x30 + 4 * l) + chk(v19[l] * dt));
+    const float turn = f32(0x4e22f983u);
+    float xs[3], ys[3];
+    for (int k = 0; k < 3; k++) {
+        const float u = chk(chk(ld(p + 0x20 + 4 * k)) * turn);
+        if (!(u >= -9223372036854775808.0f && u < 9223372036854775808.0f)) { ok_flag = false; return false; }
+        const uint64_t fixed = (uint64_t)(int64_t)u;
+        const float* e = (const float*)(tbl + (((fixed >> 24) & 0xff) * 16));
+        const float frac = (float)(uint32_t)(fixed & 0xffffff) / 16777216.0f;
+        xs[k] = chk(std::fmaf(chk(e[2]), frac, chk(e[0])));
+        ys[k] = chk(std::fmaf(chk(e[3]), frac, chk(e[1])));
     }
-    const uint32_t w9 = ldw(rec + 0x40);
+    const float ax = xs[0], ay = ys[0], bx = xs[1], by = ys[1], cx = xs[2], cy = ys[2];
+    const float t1 = chk(ay * by);
+    const float inc[8] = {chk(bx * cx), chk(std::fmaf(t1, cx, -chk(ax * cy))), chk(std::fmaf(chk(ax * cx), by, chk(ay * cy))), 0.0f,
+                          chk(bx * cy), chk(std::fmaf(t1, cy, chk(ax * cx))), chk(std::fmaf(chk(ax * cy), by, -chk(cx * ay))), 0.0f};
+    for (int l = 0; l < 8; l++) r.v[8 + l] = chk(ld(rec + 0x20 + 4 * l) + chk(inc[l] * dt));
+    const uint32_t w40 = ldw(rec + 0x40);
     const float old44 = chk(ld(rec + 0x44));
-    const float t456[4] = {ld(p + 0x10), ld(p + 0x14), ld(p + 0x18), 0.0f};
+    const float lin[4] = {ld(p + 0x10), ld(p + 0x14), ld(p + 0x18), 0.0f};
     if (!damped) {
         const float t123[4] = {ld(p + 4), ld(p + 8), ld(p + 0xc), 0.0f};
         for (int l = 0; l < 4; l++) r.v[l] = chk(ld(rec + 4 * l) + chk(t123[l] * dt));
     } else {
         float w[3];
         for (int k = 0; k < 3; k++) w[k] = powf_fn(nullptr, ld(p + 4 + 4 * k), dt);
-        const bool small = std::fabs(old44) < f32(0x3727c5acu);
-        const uint8_t* base = small ? ident : rec;
+        const uint8_t* base = std::fabs(old44) < f32(0x3727c5acu) ? ident : rec;
         for (int l = 0; l < 4; l++) r.v[l] = chk((l < 3 ? w[l] : 0.0f) * chk(ld(base + 4 * l)));
     }
-    for (int l = 0; l < 4; l++) r.v[4 + l] = chk(ld(rec + 0x10 + 4 * l) + chk(t456[l] * dt));
-    r.w40 = w9 | ~ldw(p);
+    for (int l = 0; l < 4; l++) r.v[4 + l] = chk(ld(rec + 0x10 + 4 * l) + chk(lin[l] * dt));
+    r.w40 = w40 | ~ldw(p);
     r.s44 = chk(dt + old44);
     return ok_flag;
 }
@@ -135,7 +108,7 @@ void random_rig(Rig& g) {
     for (int l = 0; l < 4; l++) st(g.ident + 4 * l, l < 3 ? 1.0f : 0.0f);
 }
 
-void matches_the_listing() {
+void matches_the_reference() {
     int answered = 0, declined = 0, damped_n = 0;
     for (int it = 0; it < 300000; it++) {
         Rig g;
@@ -198,7 +171,7 @@ void abnormal_values_are_declined() {
 }   // namespace
 
 int main() {
-    matches_the_listing();
+    matches_the_reference();
     abnormal_values_are_declined();
     std::printf("rot_step_test: ok\n");
     return 0;

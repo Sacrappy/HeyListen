@@ -2,8 +2,8 @@
 // Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
 // HeyListen native engine: the animation-curve kernels (hl/math/AnimCurve.h) and Arm's scalar add (hl/math/ArmScalar.h) with no game.
-// The references are written label for label from the guest's listing (the control flow as the guest's, with plain float operations and
-// std::fmaf for FMSUB) and share nothing with the kernels but the layout. A call a kernel answers must give the reference's bytes
+// The references are written from the functions' meaning with plain float operations (std::fmaf for the fused remainder) and share nothing
+// with the kernels but the layout. A call a kernel answers must give the reference's bytes
 // exactly; a call it declines must be one whose values the Guard rules exclude (checked by the reference's own plain-value test).
 // The proof against the guest is the replay check of the translated functions (host/hl_b2g12.c under host/hl_replay.c).
 #include <cmath>
@@ -35,7 +35,7 @@ float frnd(float lo, float hi) { return lo + (hi - lo) * ((float)(rnd() & 0xffff
 float ld(const uint8_t* p) { float f; std::memcpy(&f, p, 4); return f; }
 void st(uint8_t* p, float f) { std::memcpy(p, &f, 4); }
 
-// ---- the reference of 0x814efe40, label for label ----
+// ---- the reference of 0x814efe40 ----
 struct RefOut {
     float s;
     bool s_written, store_acc, called;
@@ -48,109 +48,51 @@ struct RefOut {
 // false when some value the reference computed is not an ordinary float (the kernel may then decline)
 bool ordin(float f) { return ordinary(f); }
 
+// the wrap, written from its meaning: which side of the range the time is on, how many whole ranges away, the remainder, the mode
 bool wrap_ref(const uint8_t* obj, const uint8_t* state, float acc_in, float t, RefOut& r) {
     std::memset(&r, 0, sizeof r);
     bool ok = true;
     auto chk = [&](float v) { if (!ordin(v)) ok = false; return v; };
     const uint16_t flags = (uint16_t)(obj[0x10] | (obj[0x11] << 8));
     const float lo = chk(ld(obj + 0x18)), hi = chk(ld(obj + 0x1c));
-    float s0 = chk(t), s1, s2, s3, s4, s5;
-    uint32_t w8, w9;
-    int32_t n;
-    s2 = lo; s1 = hi;
-    if (!(s0 > s1)) goto L90;
-    s3 = chk(s1 - s2);
-    s5 = chk(s0 - s2);
-    w8 = (flags >> 12) & 3;
-    s0 = chk(s5 / s3);
-    r.s_written = true;
-    if (!(std::fabs(s0) < 2147483648.0f)) return false;
-    n = (int32_t)s0;
-    s4 = (float)n;
-    s3 = chk(std::fmaf(-s3, s4, s5));
-    if (w8 > 1) {
-        if (w8 != 2) {
-            s1 = ld(obj + 0x2c);
-            chk(s1);
-            s0 = chk(s2 + s3);
-            s1 = chk(s1 * s4);
-            goto L48;
+    float time = chk(t);
+    const bool above = time > hi, below = !above && !(time >= lo);
+    if (above || below) {
+        const float span = chk(hi - lo), dist = chk(above ? time - lo : lo - time);
+        const float loops_f = chk(dist / span);
+        r.s_written = true;
+        if (!(std::fabs(loops_f) < 2147483648.0f)) return false;
+        const int32_t loops = (int32_t)loops_f;
+        const float rem = chk(std::fmaf(-span, (float)loops, dist));   // the distance left after the whole ranges, fused
+        const unsigned mode = above ? (flags >> 12) & 3 : (flags >> 8) & 3;
+        const float from_lo = chk(lo + rem), from_hi = chk(hi - rem);
+        if (mode == 0) time = above ? hi : lo;
+        else if (mode == 1) time = above ? from_lo : from_hi;
+        else if (mode == 2) time = (loops & 1) == 0 ? from_lo : from_hi;
+        else {
+            time = above ? from_lo : from_hi;
+            const float count = above ? (float)loops : (float)(int32_t)~(uint32_t)loops;
+            r.store_acc = true;
+            r.acc = chk(chk(chk(ld(obj + 0x2c)) * count) + chk(acc_in));
         }
-        w8 = (uint32_t)n;
-        goto Lf8;
     }
-    s0 = s1;
-    if (w8 == 0) goto L08;
-    s0 = chk(s2 + s3);
-    goto L08;
-L90:
-    if (s0 >= s2) goto L08;   // (the guest's FCMP / B.PL: a NaN would take it too: excluded by chk)
-    s3 = chk(s1 - s2);
-    s4 = chk(s2 - s0);
-    w8 = obj[0x11];
-    s0 = chk(s4 / s3);
-    w9 = w8 & 3;
-    r.s_written = true;
-    if (!(std::fabs(s0) < 2147483648.0f)) return false;
-    n = (int32_t)s0;
-    s5 = (float)n;
-    s3 = chk(std::fmaf(-s3, s5, s4));
-    if (w9 > 1) {
-        w8 = (uint32_t)n;
-        if (w9 != 2) {
-            s0 = chk(s1 - s3);
-            w8 = ~w8;
-            s1 = chk(ld(obj + 0x2c));
-            s2 = (float)(int32_t)w8;
-            s1 = chk(s1 * s2);
-            goto L48;
-        }
-        goto Lf8;
-    }
-    s0 = s2;
-    if (w9 == 0) goto L08;
-    s0 = chk(s1 - s3);
-    goto L08;
-Lf8:
-    s0 = chk(s2 + s3);
-    s1 = chk(s1 - s3);
-    s0 = (w8 & 1) == 0 ? s0 : s1;
-    goto L08;
-L48:
-    s2 = chk(acc_in);
-    s1 = chk(s1 + s2);
-    r.store_acc = true;
-    r.acc = s1;
-    s1 = chk(ld(state + 4));
-    if (s1 > s0) goto L14;
-    goto L60;
-L08:
-    s1 = chk(ld(state + 4));
-    if (!(s1 > s0)) goto L60;
-L14:
-    s1 = chk(ld(state));
-    if (s0 < s1) goto L60;
-    r.s = s0;
-    return ok;
-L60:
-    r.s = s0;
-    w8 = flags;
-    if ((w8 & 0xf0) == 0x20) {
-        s1 = chk(s0 - ld(obj + 0x18));
-        if (!(std::fabs(s1) < 2147483648.0f)) return false;
+    const float seg_hi = chk(ld(state + 4));
+    bool inside = false;
+    if (seg_hi > time) inside = !(time < chk(ld(state)));
+    r.s = time;
+    if (inside) return ok;
+    if ((flags & 0xf0) == 0x20) {
+        const float d = chk(time - lo);
+        if (!(std::fabs(d) < 2147483648.0f)) return false;
         r.seg = true;
-        r.seg_idx = (int32_t)s1;
-        s1 = (float)r.seg_idx;
-        s2 = ld(obj + 0x18);
-        s1 = chk(s2 + s1);
-        s2 = chk(s1 + 1.0f);
-        r.seg_lo = s1;
-        r.seg_hi = s2;
+        r.seg_idx = (int32_t)d;
+        r.seg_lo = chk(lo + (float)r.seg_idx);
+        r.seg_hi = chk(r.seg_lo + 1.0f);
         return ok;
     }
     r.called = true;
     r.s_written = true;
-    r.tbl_off = ((w8 >> 10) & 1) * 0x30 + (w8 & 3) * 16;
+    r.tbl_off = ((flags >> 10) & 1) * 0x30 + (flags & 3) * 16;
     return ok;
 }
 
@@ -192,7 +134,7 @@ float time_for(const Rig& g) {
     }
 }
 
-void wrap_matches_the_listing() {
+void wrap_match_the_reference() {
     int answered = 0, declined = 0, actions[3] = {0, 0, 0}, accs = 0, nwritten = 0;
     for (int it = 0; it < 400000; it++) {
         Rig g;
@@ -232,13 +174,13 @@ void wrap_matches_the_listing() {
     CHECK(actions[0] > 1000 && actions[1] > 1000 && actions[2] > 1000 && accs > 1000);
 }
 
-// ---- the reference of 0x814efd20's type 2 (the inline stage), label for label ----
+// ---- the reference of 0x814efd20's type 2 (the inline stage) ----
 struct EvalRef { float res; bool d3, d4, d1c; float st3, st4; uint8_t b1c; };
 bool inline_ref(const uint8_t* obj, const uint8_t* state0, const float* arr, const RefOut& w, float acc, EvalRef& e) {
     std::memset(&e, 0, sizeof e);
     uint8_t state[0x20];
     std::memcpy(state, state0, sizeof state);
-    if (w.seg) {   // the wrap's stores, as the guest has them in memory when this stage reads
+    if (w.seg) {   // the wrap's stores, as memory holds them when this stage reads
         std::memcpy(state + 8, &w.seg_idx, 4);
         st(state, w.seg_lo);
         st(state + 4, w.seg_hi);
@@ -246,39 +188,35 @@ bool inline_ref(const uint8_t* obj, const uint8_t* state0, const float* arr, con
     }
     bool ok = true;
     auto chk = [&](float v) { if (!ordin(v)) ok = false; return v; };
-    float s0 = w.s, s1, s2 = 0, s3, s4;
-    if (state[0x1c] == 0) goto L_d0;
-    s1 = chk(ld(state + 0xc));
-    s2 = chk(ld(state + 0x10));
-    goto L_08;
-L_d0: {
-    int32_t idx;
-    std::memcpy(&idx, state + 8, 4);
-    uint16_t cnt;
-    std::memcpy(&cnt, obj + 0x12, 2);
-    s1 = chk(arr[idx]);
-    if ((uint32_t)idx == (uint32_t)cnt - 1u) goto L_20;
-    e.d3 = true; e.st3 = s1;
-    s2 = chk(arr[idx + 1]);
-    e.d1c = true; e.b1c = 1;
-    s2 = chk(s2 - s1);
-    e.d4 = true; e.st4 = s2;
-}
-L_08:
-    s3 = chk(ld(state)); s4 = chk(ld(state + 4));
-    s0 = chk(s0 - s3);
-    s0 = chk(s2 * s0);
-    s2 = chk(s4 - s3);
-    s0 = chk(s0 / s2);
-    s1 = chk(s1 + s0);
-L_20:
-    s0 = chk(acc);
-    s0 = chk(s1 + s0);
-    e.res = s0;
+    float base, slope = 0.0f;
+    bool lerp = true;
+    if (state[0x1c] != 0) {   // the cached pair
+        base = chk(ld(state + 0xc));
+        slope = chk(ld(state + 0x10));
+    } else {
+        int32_t idx;
+        std::memcpy(&idx, state + 8, 4);
+        uint16_t cnt;
+        std::memcpy(&cnt, obj + 0x12, 2);
+        base = chk(arr[idx]);
+        if ((uint32_t)idx == (uint32_t)cnt - 1u) lerp = false;   // the last point
+        else {
+            e.d3 = true; e.st3 = base;
+            slope = chk(chk(arr[idx + 1]) - base);
+            e.d1c = true; e.b1c = 1;
+            e.d4 = true; e.st4 = slope;
+        }
+    }
+    if (lerp) {
+        const float seg_lo = chk(ld(state)), seg_hi = chk(ld(state + 4));
+        const float frac_num = chk(slope * chk(w.s - seg_lo));
+        base = chk(base + chk(frac_num / chk(seg_hi - seg_lo)));
+    }
+    e.res = chk(base + chk(acc));
     return ok;
 }
 
-void inline_matches_the_listing() {
+void inline_match_the_reference() {
     int answered = 0, declined = 0, slope = 0, last = 0, cached = 0;
     for (int it = 0; it < 300000; it++) {
         Rig g;
@@ -384,8 +322,8 @@ void arm_fadd_cases() {
 }   // namespace
 
 int main() {
-    wrap_matches_the_listing();
-    inline_matches_the_listing();
+    wrap_match_the_reference();
+    inline_match_the_reference();
     abnormal_values_are_declined();
     arm_fadd_cases();
     std::printf("anim_curve_test: ok\n");
