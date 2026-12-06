@@ -23,10 +23,9 @@ inline double rd(const uint8_t* p, uint32_t off) {
     std::memcpy(&d, p + off, 8);
     return d;
 }
-// the hardware's fused multiply-add: a * b + c with one rounding, as the guest's FMADD
-inline double fused(double a, double b, double c) {
-    return _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd(a), _mm_set_sd(b), _mm_set_sd(c)));
-}
+// a * b + c with one rounding, as the guest's FMADD: std::fma is the hardware's FMA under the build's -march (x86-64-v3) and the C
+// library's exact one on a CPU without it (the build's level follows the CPU, nx2/host_cpu.py): exact either way, never a missing instruction
+inline double fused(double a, double b, double c) { return std::fma(a, b, c); }
 
 }   // namespace
 

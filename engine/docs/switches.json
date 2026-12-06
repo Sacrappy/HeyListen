@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1806,
+ "count": 1841,
  "switches": [
   {
    "name": "A64_",
@@ -39,6 +39,94 @@
    "default": "unset",
    "values": "text",
    "explanation": "undocumented: third_party/a64-kit/lift/a64_lift.py:1381 reads it as a path: `path = os.environ.get(\"A64_DEVIRT\")`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_DMB_TSO",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/insn.py",
+     "line": 226
+    },
+    {
+     "path": "nx2/insn.py",
+     "line": 231
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/insn.py:226 reads it as a number: `v = os.environ.get(\"A64_DMB_TSO\", \"1\").strip().lower()`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_FENCE_AFTER_LOCKED",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/fences.py",
+     "line": 101
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/fences.py:101 reads it as a number: `return _value(\"A64_FENCE_AFTER_LOCKED\", os.environ.get(\"A64_FENCE_AFTER_LOCKED\", \"1\"))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_FENCE_BEFORE_LOCKED",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/fences.py",
+     "line": 106
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/fences.py:106 reads it as a number: `return _value(\"A64_FENCE_BEFORE_LOCKED\", os.environ.get(\"A64_FENCE_BEFORE_LOCKED\", \"1\"))`. No comment in the source says what it changes.",
+   "comment": null,
+   "documented_in": null,
+   "source": "undocumented",
+   "documented": false,
+   "set_via": "In the build's environment (the builder or the command line), before the build runs.",
+   "use": null
+  },
+  {
+   "name": "A64_FENCE_IDLE",
+   "area": "build",
+   "group": "Lift (A64_*)",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "nx2/fences.py",
+     "line": 96
+    }
+   ],
+   "default": "1",
+   "values": "a whole number",
+   "explanation": "undocumented: nx2/fences.py:96 reads it as a number: `return _value(\"A64_FENCE_IDLE\", os.environ.get(\"A64_FENCE_IDLE\", \"1\"))`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -1311,6 +1399,69 @@
    "use": null
   },
   {
+   "name": "HL_B2E5",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2e5.c",
+     "line": 104
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The eight corners of the box through both inverses, six face planes (and six edge planes with a reference) merged into the list. HL_B2E5=planes|all the unit native; HL_B2E5_PLANES=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80731c40).",
+   "comment": "The eight corners of the box through both inverses, six face planes (and six edge planes with a reference) merged into the list. HL_B2E5=planes|all the unit native; HL_B2E5_PLANES=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80731c40).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2e5.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2E5_PLANES",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2e5.c",
+     "line": 106
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The eight corners of the box through both inverses, six face planes (and six edge planes with a reference) merged into the list. HL_B2E5=planes|all the unit native; HL_B2E5_PLANES=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80731c40).",
+   "comment": "The eight corners of the box through both inverses, six face planes (and six edge planes with a reference) merged into the list. HL_B2E5=planes|all the unit native; HL_B2E5_PLANES=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x80731c40).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2e5.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G12",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g12.c",
+     "line": 354
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: rot 0x814f6c60 the angular-step integrator (hl/math/RotStep.h): one 0x50-byte entry advanced by a step; a damped call runs the game's powf three times (kept translated, called back) wrap 0x814efe40 the animation curve's time wrap (hl/math/AnimCurve.h); the segment locator the game keeps in a table stays translated eval 0x814efd20 the curve's evaluation: wrap, then by type a table function (kept translated) or the inline linear interpolation HL_B2G12=rot,wrap the units named (a list, or \"all\") native; HL_B2G12_ROT / _WRAP / _EVAL = 0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the hashes are placeholders, TO RETAKE from the integrator's one check build).",
+   "comment": "Units: rot 0x814f6c60 the angular-step integrator (hl/math/RotStep.h): one 0x50-byte entry advanced by a step; a damped call runs the game's powf three times (kept translated, called back) wrap 0x814efe40 the animation curve's time wrap (hl/math/AnimCurve.h); the segment locator the game keeps in a table stays translated eval 0x814efd20 the curve's evaluation: wrap, then by type a table function (kept translated) or the inline linear interpolation HL_B2G12=rot,wrap the units named (a list, or \"all\") native; HL_B2G12_ROT / _WRAP / _EVAL = 0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the hashes are placeholders, TO RETAKE from the integrator's one check build).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g12.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G13",
    "area": "native",
    "group": "Native engine",
@@ -1348,6 +1499,27 @@
    "comment": "Units: angle 0x8031c540 the relative angle of two quaternions and, with an output, the rotation axis (hl/math/QuatAngle.h); the arc cosine (the game's libm, reached through the import stub 0x83c61d90 -> the table entry at 0x84cdf090) stays translated pose 0x8031ef80 the lazy world-transform lookup of a pose: x0 pose, w1 bone index; answers x0 = the address of the bone's 28-byte world transform, bringing the dirty chain of ancestors up to date first (hl/math/PoseWorld.h) HL_B2G18=pose,angle the units named (a list, or \"all\") native; HL_B2G18_POSE=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the gate's hash is a placeholder, TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80).",
    "documented_in": null,
    "source": "comment at host/hl_b2g18.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2G1C",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2g1c.c",
+     "line": 150
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: probe 0x820e2520 (rank 12, NavMeshCAStepDepWorker) a point against a capsule: fills a table of 32 four-float records, may add to a 16-byte accumulator, returns 0 or 1 in w0 (hl/math/CrowdProbe.h). No callee is left translated: the guest's callee 0x820e1ae0 is run natively inside it seg 0x820e1ae0 its callee, a gate of its own (the other callers, if any) HL_B2G1C=probe,seg the units named (a list, or \"all\") native; HL_B2G1C_PROBE=0|1 / HL_B2G1C_SEG=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (both gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x820e2520 or 0x820e1ae0 (or all) in a check build; every store goes through hl_replay_store.",
+   "comment": "Units: probe 0x820e2520 (rank 12, NavMeshCAStepDepWorker) a point against a capsule: fills a table of 32 four-float records, may add to a 16-byte accumulator, returns 0 or 1 in w0 (hl/math/CrowdProbe.h). No callee is left translated: the guest's callee 0x820e1ae0 is run natively inside it seg 0x820e1ae0 its callee, a gate of its own (the other callers, if any) HL_B2G1C=probe,seg the units named (a list, or \"all\") native; HL_B2G1C_PROBE=0|1 / HL_B2G1C_SEG=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (both gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x820e2520 or 0x820e1ae0 (or all) in a check build; every store goes through hl_replay_store.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2g1c.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -1600,6 +1772,468 @@
    "comment": "Notes, the ledger of every span of the function and the reasons for what stays translated: docs/native-engine/b2-g7.md. Units: model 0x8031ef80 the lazy \"model transform of bone i\" accessor of a pose record (hl/math/PoseSync.h), 43 of the evaluator's call sites; a leaf: no callee to keep translated HL_B2G7=model the units named (a list, or \"all\") native; HL_B2G7_MODEL=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate's hash is a placeholder (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 8031ef80; until then the lift leaves the function alone).",
    "documented_in": null,
    "source": "comment at host/hl_b2g7.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P01",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p01.c",
+     "line": 200
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Kernels: hl/math/B2P01.h. Units: octant 0x81a043b0 the octant (sign pattern) of a vector in a local frame, with a 12-byte table entry as the answer box 0x8170a4e0 the box of a point set under an affine map, rounded outward in binary64 then narrowed pair 0x81977e78 the set-up of a contact pair record pop 0x817269e8 a block popped from a size-class pool (the fast path; an empty class or a big size stays translated) HL_B2P01=octant,box the units named (a list, or \"all\") native; HL_B2P01_<UNIT>=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash below is a placeholder (hex, starts 00000000b201, never matches): TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash <addr>).",
+   "comment": "Kernels: hl/math/B2P01.h. Units: octant 0x81a043b0 the octant (sign pattern) of a vector in a local frame, with a 12-byte table entry as the answer box 0x8170a4e0 the box of a point set under an affine map, rounded outward in binary64 then narrowed pair 0x81977e78 the set-up of a contact pair record pop 0x817269e8 a block popped from a size-class pool (the fast path; an empty class or a big size stays translated) HL_B2P01=octant,box the units named (a list, or \"all\") native; HL_B2P01_<UNIT>=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash below is a placeholder (hex, starts 00000000b201, never matches): TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash <addr>).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p01.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P02",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p02.c",
+     "line": 225
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: close 0x803be11c two 3-row boxes agree within a tolerance (hl/math/SmallKernels.h box_within); result w0 cols 0x803a1360 a 4x4 matrix of a record's table written as three columns, with an optional translation added to the last row size 0x8036d9b0 a vector's extent or length folded with a scale under a mode word; result x0 (high half) and v0 (the float) table 0x800452b0 one float of a table picked by row and column, with a replacement on some rows; result v0 (the float) HL_B2P02=close,cols the units named (a list, or \"all\") native; HL_B2P02_<NAME>=0|1 the one unit off / on (CLOSE, COLS, SIZE, TABLE) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.",
+   "comment": "Units: close 0x803be11c two 3-row boxes agree within a tolerance (hl/math/SmallKernels.h box_within); result w0 cols 0x803a1360 a 4x4 matrix of a record's table written as three columns, with an optional translation added to the last row size 0x8036d9b0 a vector's extent or length folded with a scale under a mode word; result x0 (high half) and v0 (the float) table 0x800452b0 one float of a table picked by row and column, with a replacement on some rows; result v0 (the float) HL_B2P02=close,cols the units named (a list, or \"all\") native; HL_B2P02_<NAME>=0|1 the one unit off / on (CLOSE, COLS, SIZE, TABLE) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p02.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P03",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p03.c",
+     "line": 369
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: anchor 0x81281850 the offset of an attachment point through two basis inverses (hl/math/AnimRows.h); the power function it calls (the import stub 0x83c61d10) stays translated and is called back into on the guest's stack record 0x81260600 the per-object update: buffer copies, the visible-range bookkeeping, the 0x1d0-byte draw record (the same kernels), then four lists of virtual calls, which stay translated (a64_icall, the lifted BLR) HL_B2P03=anchor the units named (a list, or \"all\") native; HL_B2P03_ANCHOR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate's hash is a placeholder (TO RETAKE from the integrator's one check build: nx2/hl_gates.py <gen> --hash <addr>).",
+   "comment": "Units: anchor 0x81281850 the offset of an attachment point through two basis inverses (hl/math/AnimRows.h); the power function it calls (the import stub 0x83c61d10) stays translated and is called back into on the guest's stack record 0x81260600 the per-object update: buffer copies, the visible-range bookkeeping, the 0x1d0-byte draw record (the same kernels), then four lists of virtual calls, which stay translated (a64_icall, the lifted BLR) HL_B2P03=anchor the units named (a list, or \"all\") native; HL_B2P03_ANCHOR=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate's hash is a placeholder (TO RETAKE from the integrator's one check build: nx2/hl_gates.py <gen> --hash <addr>).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p03.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P07",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p07.c",
+     "line": 83
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-p07.md. Units: bind 0x801d7040 the bind-pose builder (hl/math/PoseBind.h): one 28-byte record and a mark byte per bone HL_B2P07=bind the units named (a list, or \"all\") native; HL_B2P07_BIND=0|1 the one unit off / on; HL_MATH=0 nothing native. Off by default; the gate's hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 801d7040).",
+   "comment": "Notes: docs/native-engine/b2-p07.md. Units: bind 0x801d7040 the bind-pose builder (hl/math/PoseBind.h): one 28-byte record and a mark byte per bone HL_B2P07=bind the units named (a list, or \"all\") native; HL_B2P07_BIND=0|1 the one unit off / on; HL_MATH=0 nothing native. Off by default; the gate's hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 801d7040).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p07.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P07_BIND",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p07.c",
+     "line": 86
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-p07.md. Units: bind 0x801d7040 the bind-pose builder (hl/math/PoseBind.h): one 28-byte record and a mark byte per bone HL_B2P07=bind the units named (a list, or \"all\") native; HL_B2P07_BIND=0|1 the one unit off / on; HL_MATH=0 nothing native. Off by default; the gate's hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 801d7040).",
+   "comment": "Notes: docs/native-engine/b2-p07.md. Units: bind 0x801d7040 the bind-pose builder (hl/math/PoseBind.h): one 28-byte record and a mark byte per bone HL_B2P07=bind the units named (a list, or \"all\") native; HL_B2P07_BIND=0|1 the one unit off / on; HL_MATH=0 nothing native. Off by default; the gate's hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 801d7040).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p07.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P09",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p09.c",
+     "line": 96
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The kernel: engine/native/src/math/BoxFrame.cpp (over hl/math/Exact.h). Unit: frame 0x8035bf10 eight projected corners and four face planes from 16 floats (result: none; 40 words stored at +8 .. +0xa8) HL_B2P09=frame the unit named (a list, or \"all\") native; HL_B2P09_FRAME=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x8035bf10 (or all) in a check build.",
+   "comment": "The kernel: engine/native/src/math/BoxFrame.cpp (over hl/math/Exact.h). Unit: frame 0x8035bf10 eight projected corners and four face planes from 16 floats (result: none; 40 words stored at +8 .. +0xa8) HL_B2P09=frame the unit named (a list, or \"all\") native; HL_B2P09_FRAME=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x8035bf10 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p09.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P09_FRAME",
+   "area": "native",
+   "group": "Timing and frame rate",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p09.c",
+     "line": 99
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The kernel: engine/native/src/math/BoxFrame.cpp (over hl/math/Exact.h). Unit: frame 0x8035bf10 eight projected corners and four face planes from 16 floats (result: none; 40 words stored at +8 .. +0xa8) HL_B2P09=frame the unit named (a list, or \"all\") native; HL_B2P09_FRAME=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x8035bf10 (or all) in a check build.",
+   "comment": "The kernel: engine/native/src/math/BoxFrame.cpp (over hl/math/Exact.h). Unit: frame 0x8035bf10 eight projected corners and four face planes from 16 floats (result: none; 40 words stored at +8 .. +0xa8) HL_B2P09=frame the unit named (a list, or \"all\") native; HL_B2P09_FRAME=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x8035bf10 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p09.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P10",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p10.c",
+     "line": 176
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "A decline restores the Ctx; an answer restores x30 and d8..d11 as the guest's epilogue does. HL_B2P10=scan|all the unit native (a list, or \"all\") HL_B2P10_SCAN=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash 8027ce80).",
+   "comment": "A decline restores the Ctx; an answer restores x30 and d8..d11 as the guest's epilogue does. HL_B2P10=scan|all the unit native (a list, or \"all\") HL_B2P10_SCAN=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash 8027ce80).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p10.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P10_SCAN",
+   "area": "native",
+   "group": "Hooks and tracing",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p10.c",
+     "line": 179
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "A decline restores the Ctx; an answer restores x30 and d8..d11 as the guest's epilogue does. HL_B2P10=scan|all the unit native (a list, or \"all\") HL_B2P10_SCAN=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash 8027ce80).",
+   "comment": "A decline restores the Ctx; an answer restores x30 and d8..d11 as the guest's epilogue does. HL_B2P10=scan|all the unit native (a list, or \"all\") HL_B2P10_SCAN=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. The gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash 8027ce80).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p10.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P12",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p12.c",
+     "line": 253
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Flags bit 14: the game's eval (0x814efd20) is called back in the tail position, translated. rotq 0x814f7080 the rotation step of an entry (two rows from a quaternion or three table angles, the step added, then plain or damped vectors and the flag words); the damped path calls the game's powf three times (translated). HL_B2P12=span,rotq|all the units named native; HL_B2P12_SPAN=0|1, HL_B2P12_ROT=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x814ee4a0,0x814f7080 (or all) in a RX_STORE_LOG=1 build.",
+   "comment": "Flags bit 14: the game's eval (0x814efd20) is called back in the tail position, translated. rotq 0x814f7080 the rotation step of an entry (two rows from a quaternion or three table angles, the step added, then plain or damped vectors and the flag words); the damped path calls the game's powf three times (translated). HL_B2P12=span,rotq|all the units named native; HL_B2P12_SPAN=0|1, HL_B2P12_ROT=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x814ee4a0,0x814f7080 (or all) in a RX_STORE_LOG=1 build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p12.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P14",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p14.c",
+     "line": 213
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-p14.md. Units: cursor 0x814ef380 a key's interval in a byte table, with the caller's cursor kept in the record (result: none, the cursor is written) range 0x8168d7c0 the matching records of a two-level item table under a parameter block, written as 0x2a-byte records; result x0 HL_B2P14=cursor,range the units named (a list, or \"all\") native; HL_B2P14_<NAME>=0|1 the one unit off / on (CURSOR, RANGE) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x814ef380,0x8168d7c0 (or all) in a check build.",
+   "comment": "Notes: docs/native-engine/b2-p14.md. Units: cursor 0x814ef380 a key's interval in a byte table, with the caller's cursor kept in the record (result: none, the cursor is written) range 0x8168d7c0 the matching records of a two-level item table under a parameter block, written as 0x2a-byte records; result x0 HL_B2P14=cursor,range the units named (a list, or \"all\") native; HL_B2P14_<NAME>=0|1 the one unit off / on (CURSOR, RANGE) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x814ef380,0x8168d7c0 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p14.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P16",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p16.c",
+     "line": 105
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-p16.md. Units: timers 0x82e61f80 twelve float timers counted down by a step, the flag bits choosing which are frozen (result: whether the byte at +0x48 changed) HL_B2P16=timers the unit named (a list, or \"all\") native; HL_B2P16_TIMERS=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x82e61f80 (or all) in a check build.",
+   "comment": "Notes: docs/native-engine/b2-p16.md. Units: timers 0x82e61f80 twelve float timers counted down by a step, the flag bits choosing which are frozen (result: whether the byte at +0x48 changed) HL_B2P16=timers the unit named (a list, or \"all\") native; HL_B2P16_TIMERS=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x82e61f80 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p16.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P16_TIMERS",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p16.c",
+     "line": 108
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-p16.md. Units: timers 0x82e61f80 twelve float timers counted down by a step, the flag bits choosing which are frozen (result: whether the byte at +0x48 changed) HL_B2P16=timers the unit named (a list, or \"all\") native; HL_B2P16_TIMERS=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x82e61f80 (or all) in a check build.",
+   "comment": "Notes: docs/native-engine/b2-p16.md. Units: timers 0x82e61f80 twelve float timers counted down by a step, the flag bits choosing which are frozen (result: whether the byte at +0x48 changed) HL_B2P16=timers the unit named (a list, or \"all\") native; HL_B2P16_TIMERS=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x82e61f80 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p16.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P18",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p18.c",
+     "line": 156
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "comment": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p18.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P18_FRAME",
+   "area": "native",
+   "group": "Timing and frame rate",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p18.c",
+     "line": 159
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "comment": "Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a capsule's two ends, the decision of which kernel runs (or 0 at once); returns the kernel's w0 & 1, or 0. HL_B2P18=frame|all the unit named (a list, or \"all\") native; HL_B2P18_FRAME=0|1 the unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too). Off by default (the gate hash is a placeholder, TO RETAKE by the integrator from the check build's lift).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p18.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P19",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p19.c",
+     "line": 173
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or \"all\") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.",
+   "comment": "Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or \"all\") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p19.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P20",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p20.c",
+     "line": 122
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Notes: docs/native-engine/b2-p20.md. Unit: split 0x81a2bba0 the BVH split of a range of 16-byte items: axis by the key extents, sort along it, the split with the least cost (x0 = axis | split value bits << 32; x5 and x6 = the two children (first, count)) HL_B2P20=split (or \"all\") native; HL_B2P20_SPLIT=0|1 the unit off / on; HL_MATH=0 turns everything off. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x81a2bba0 in a RX_STORE_LOG=1 check build (HL_REPLAY_CONTROL=1 once).",
+   "comment": "Notes: docs/native-engine/b2-p20.md. Unit: split 0x81a2bba0 the BVH split of a range of 16-byte items: axis by the key extents, sort along it, the split with the least cost (x0 = axis | split value bits << 32; x5 and x6 = the two children (first, count)) HL_B2P20=split (or \"all\") native; HL_B2P20_SPLIT=0|1 the unit off / on; HL_MATH=0 turns everything off. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x81a2bba0 in a RX_STORE_LOG=1 check build (HL_REPLAY_CONTROL=1 once).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p20.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P21",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p21.c",
+     "line": 110
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Notes: docs/native-engine/b2-p21.md. Unit: mask 0x835c1d10 the record's index bit (and bit 3) of its mask word, from the object's planes and boxes (no result register) HL_B2P21=mask the unit named native (a list, or \"all\"); HL_B2P21_MASK=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x835c1d10 (or all) in a RX_STORE_LOG=1 build (HL_REPLAY_CONTROL=1 once).",
+   "comment": "Notes: docs/native-engine/b2-p21.md. Unit: mask 0x835c1d10 the record's index bit (and bit 3) of its mask word, from the object's planes and boxes (no result register) HL_B2P21=mask the unit named native (a list, or \"all\"); HL_B2P21_MASK=0|1 the unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x835c1d10 (or all) in a RX_STORE_LOG=1 build (HL_REPLAY_CONTROL=1 once).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p21.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P33",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p33.c",
+     "line": 178
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Then the two calls the guest makes stay translated and in order: 0x800a8df0 (its result is the output base), the stores of the records, 0x800a9510 (count and record re-read after the stores). 0x80021a00 is a bare return and is not called. HL_B2P33=palette the unit named (or \"all\") native; HL_B2P33_PALETTE=0|1 the unit off / on; HL_MATH=0 nothing native. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.",
+   "comment": "Then the two calls the guest makes stay translated and in order: 0x800a8df0 (its result is the output base), the stores of the records, 0x800a9510 (count and record re-read after the stores). 0x80021a00 is a bare return and is not called. HL_B2P33=palette the unit named (or \"all\") native; HL_B2P33_PALETTE=0|1 the unit off / on; HL_MATH=0 nothing native. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p33.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P33_PALETTE",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p33.c",
+     "line": 181
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Then the two calls the guest makes stay translated and in order: 0x800a8df0 (its result is the output base), the stores of the records, 0x800a9510 (count and record re-read after the stores). 0x80021a00 is a bare return and is not called. HL_B2P33=palette the unit named (or \"all\") native; HL_B2P33_PALETTE=0|1 the unit off / on; HL_MATH=0 nothing native. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.",
+   "comment": "Then the two calls the guest makes stay translated and in order: 0x800a8df0 (its result is the output base), the stores of the records, 0x800a9510 (count and record re-read after the stores). 0x80021a00 is a bare return and is not called. HL_B2P33=palette the unit named (or \"all\") native; HL_B2P33_PALETTE=0|1 the unit off / on; HL_MATH=0 nothing native. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p33.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R2",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2r2.c",
+     "line": 96
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.",
+   "comment": "Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r2.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R3",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_r3.h",
+     "line": 46
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units named are native (their own name, as in each file's header) HL_B2R3_<NAME>=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash is a placeholder (hex strings starting 00000000b2e7), TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash <addr>).",
+   "comment": "Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units named are native (their own name, as in each file's header) HL_B2R3_<NAME>=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash is a placeholder (hex strings starting 00000000b2e7), TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash <addr>).",
+   "documented_in": null,
+   "source": "comment at host/hl_r3.h",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -3486,12 +4120,24 @@
      "line": 81
     },
     {
+     "path": "host/hl_b2e5.c",
+     "line": 102
+    },
+    {
+     "path": "host/hl_b2g12.c",
+     "line": 352
+    },
+    {
      "path": "host/hl_b2g13.c",
      "line": 130
     },
     {
      "path": "host/hl_b2g18.c",
      "line": 144
+    },
+    {
+     "path": "host/hl_b2g1c.c",
+     "line": 148
     },
     {
      "path": "host/hl_b2g2.c",
@@ -3526,6 +4172,66 @@
      "line": 121
     },
     {
+     "path": "host/hl_b2p01.c",
+     "line": 198
+    },
+    {
+     "path": "host/hl_b2p02.c",
+     "line": 223
+    },
+    {
+     "path": "host/hl_b2p03.c",
+     "line": 367
+    },
+    {
+     "path": "host/hl_b2p07.c",
+     "line": 81
+    },
+    {
+     "path": "host/hl_b2p09.c",
+     "line": 94
+    },
+    {
+     "path": "host/hl_b2p10.c",
+     "line": 174
+    },
+    {
+     "path": "host/hl_b2p12.c",
+     "line": 251
+    },
+    {
+     "path": "host/hl_b2p14.c",
+     "line": 211
+    },
+    {
+     "path": "host/hl_b2p16.c",
+     "line": 103
+    },
+    {
+     "path": "host/hl_b2p18.c",
+     "line": 154
+    },
+    {
+     "path": "host/hl_b2p19.c",
+     "line": 171
+    },
+    {
+     "path": "host/hl_b2p20.c",
+     "line": 120
+    },
+    {
+     "path": "host/hl_b2p21.c",
+     "line": 108
+    },
+    {
+     "path": "host/hl_b2p33.c",
+     "line": 176
+    },
+    {
+     "path": "host/hl_b2r2.c",
+     "line": 94
+    },
+    {
      "path": "host/hl_dac0.c",
      "line": 153
     },
@@ -3544,14 +4250,26 @@
     {
      "path": "host/hl_math.c",
      "line": 369
+    },
+    {
+     "path": "host/hl_p05.c",
+     "line": 118
+    },
+    {
+     "path": "host/hl_p06.c",
+     "line": 175
+    },
+    {
+     "path": "host/hl_r3.h",
+     "line": 44
     }
    ],
    "default": "unset",
-   "values": "text (`0`, `1` named)",
-   "explanation": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
-   "comment": "HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 the unit off / on (default OFF until the replay check has passed on the four scenes) (the replay check itself needs no switch of the unit: HL_REPLAY=80ba37a0) HL_B2G3_LOG=1 counters every 10 s and at exit (also on whenever a unit is on) Replay (check builds, RX_STORE_LOG=1): HL_REPLAY=80ba37a0 (host/hl_replay.c, docs/native-engine/replay.md) runs each call translated, rewinds its stores, runs native_bounds() and compares; the native's stores go through hl_replay_store(). Inner gates answer 0 meanwhile, so the translated 0x80ba6d80 runs for every box (the affine unit is not in the check's way).",
+   "values": "text (`0` named)",
+   "explanation": "Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units named are native (their own name, as in each file's header) HL_B2R3_<NAME>=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash is a placeholder (hex strings starting 00000000b2e7), TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash <addr>).",
+   "comment": "Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units named are native (their own name, as in each file's header) HL_B2R3_<NAME>=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash is a placeholder (hex strings starting 00000000b2e7), TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash <addr>).",
    "documented_in": null,
-   "source": "comment at host/hl_b2g3.c",
+   "source": "comment at host/hl_r3.h",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -3720,14 +4438,18 @@
     {
      "path": "host/hl_math.c",
      "line": 378
+    },
+    {
+     "path": "host/hl_p05.c",
+     "line": 120
     }
    ],
    "default": "unset",
-   "values": "text (`1`, `0` named)",
-   "explanation": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
-   "comment": "The game gets the translated results only. Counts and the first mismatches, with their inputs and both outputs, go to the log HL_MATH_LOG=1 the counters every 10 s (always with the check) HL_MATH_PROBE_CLOTH=1 count what Havok Cloth's collide and solve 0x81b5a3c0 is called with (a measurement) HL_MATH_PROBE_SOLVER=1 count what the contact solver's solveJacobians 0x8177b2a0 is given and which of its loops run (a measurement) HL_MATH_TIME=1 every unit's gate up and each call timed whole, native or translated (a measurement: timed()) HL_MATH_OCC=1 the occlusion rasterizer 0x808226e0 native (unit \"occ\", native by default; =0 off; checked under HL_MATH_CHECK=1) The counters also say which FPCR values the calls came with (the open question of physics-loops.md 4.1).",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Everything it calls stays translated: the walker's refresh routine 0x81855f40 and the virtual callbacks (node class table, key source) through the runtime. HL_P05=walk the units named (a list, or \"all\") native; HL_P05_WALK=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_PROBE_SOLVER=1 the unit stays off: the contact solver's probe counts hits inside 0x81855ca0 (a HL_PROBED_HOOK of hl_math.c), which a native body would not reach. Off by default; the gate's hash is a placeholder (hex, never matches), TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 81855ca0).",
+   "comment": "Everything it calls stays translated: the walker's refresh routine 0x81855f40 and the virtual callbacks (node class table, key source) through the runtime. HL_P05=walk the units named (a list, or \"all\") native; HL_P05_WALK=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_PROBE_SOLVER=1 the unit stays off: the contact solver's probe counts hits inside 0x81855ca0 (a HL_PROBED_HOOK of hl_math.c), which a native body would not reach. Off by default; the gate's hash is a placeholder (hex, never matches), TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 81855ca0).",
    "documented_in": null,
-   "source": "comment at host/hl_math.c",
+   "source": "comment at host/hl_p05.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -4310,7 +5032,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 415
+     "line": 608
     }
    ],
    "default": "0",
@@ -4331,7 +5053,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 416
+     "line": 609
     }
    ],
    "default": "10",
@@ -4508,6 +5230,48 @@
    "comment": "It was off by default from 26 Nov 2026 (one-frame brightness flashes while the camera moved; docs/research/measures-2026-11-26.md); their cause is fixed (RX_VK_RB_C0_KEEP, docs/research/measures-2026-11-27.md section 4.5). ON BY DEFAULT AGAIN since 27 Nov 2026 (the owner's decision after the test build v0.4.4-test2 and the PC 3050's pairs: the Market at a 60 limit 57.0 -> 59.5 fps, frames of 20-33 ms 12 % -> 5 %): the rule above decides unless HL_ORDER_THREAD_AUTO=0 says not to; RX_VK_ORDER_THREAD=0 / =1 still win.",
    "documented_in": null,
    "source": "comment at host/hos_main.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_P05",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_p05.c",
+     "line": 122
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "Everything it calls stays translated: the walker's refresh routine 0x81855f40 and the virtual callbacks (node class table, key source) through the runtime. HL_P05=walk the units named (a list, or \"all\") native; HL_P05_WALK=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_PROBE_SOLVER=1 the unit stays off: the contact solver's probe counts hits inside 0x81855ca0 (a HL_PROBED_HOOK of hl_math.c), which a native body would not reach. Off by default; the gate's hash is a placeholder (hex, never matches), TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 81855ca0).",
+   "comment": "Everything it calls stays translated: the walker's refresh routine 0x81855f40 and the virtual callbacks (node class table, key source) through the runtime. HL_P05=walk the units named (a list, or \"all\") native; HL_P05_WALK=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_MATH_PROBE_SOLVER=1 the unit stays off: the contact solver's probe counts hits inside 0x81855ca0 (a HL_PROBED_HOOK of hl_math.c), which a native body would not reach. Off by default; the gate's hash is a placeholder (hex, never matches), TO RETAKE by the integrator from the one check build's lift (python -I nx2/hl_gates.py <gen> --hash 81855ca0).",
+   "documented_in": null,
+   "source": "comment at host/hl_p05.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_P06",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_p06.c",
+     "line": 177
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "Units: clone 0x80561a20 the copy of a bit-set record (hl/p06/Clone.h): the destination image is built natively, stored by byte runs uniform 0x80364ee0 the reset of a uniform-block collection (hl/p06/Uniform.h); its memset callee stays translated extent 0x803a70c0 the support-distance query of a collision shape (hl/p06/Extent.h); the shape's methods, the child bounds function 0x803a7b50, the prepare check 0x803a6c80 and the recursion into itself stay translated HL_P06=clone,uniform the units named (a list, or \"all\") native; HL_P06_<UNIT>=0|1 (CLONE, UNIFORM, EXTENT) the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every hash below is a placeholder (TO RETAKE by the integrator from the one check build's lift: python -I nx2/hl_gates.py <gen> --hash <addr>; the placeholders are hex strings starting 00000000b206 so that they never match).",
+   "comment": "Units: clone 0x80561a20 the copy of a bit-set record (hl/p06/Clone.h): the destination image is built natively, stored by byte runs uniform 0x80364ee0 the reset of a uniform-block collection (hl/p06/Uniform.h); its memset callee stays translated extent 0x803a70c0 the support-distance query of a collision shape (hl/p06/Extent.h); the shape's methods, the child bounds function 0x803a7b50, the prepare check 0x803a6c80 and the recursion into itself stay translated HL_P06=clone,uniform the units named (a list, or \"all\") native; HL_P06_<UNIT>=0|1 (CLONE, UNIFORM, EXTENT) the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every hash below is a placeholder (TO RETAKE by the integrator from the one check build's lift: python -I nx2/hl_gates.py <gen> --hash <addr>; the placeholders are hex strings starting 00000000b206 so that they never match).",
+   "documented_in": null,
+   "source": "comment at host/hl_p06.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -5002,12 +5766,12 @@
    "files": [
     {
      "path": "nx2/hl_gates.py",
-     "line": 226
+     "line": 229
     }
    ],
    "default": "",
    "values": "text (`1` named)",
-   "explanation": "undocumented: nx2/hl_gates.py:226 reads it as a text value: `return os.environ.get(\"HL_PROBES\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/hl_gates.py:229 reads it as a text value: `return os.environ.get(\"HL_PROBES\", \"\").strip().lower() in (\"1\", \"on\", \"true\", \"yes\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -5128,7 +5892,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 162
+     "line": 193
     }
    ],
    "default": "the engine's own value",
@@ -5199,7 +5963,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 225
+     "line": 264
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -5224,7 +5988,7 @@
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 172
+     "line": 203
     }
    ],
    "default": "off (unset)",
@@ -5266,7 +6030,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 439
+     "line": 632
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -5287,7 +6051,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7317
+     "line": 7465
     }
    ],
    "default": "unset",
@@ -5308,7 +6072,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7332
+     "line": 7480
     }
    ],
    "default": "off (unset)",
@@ -5329,7 +6093,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7323
+     "line": 7471
     }
    ],
    "default": "unset",
@@ -5350,7 +6114,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7333
+     "line": 7481
     }
    ],
    "default": "off (unset)",
@@ -5371,11 +6135,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 565
+     "line": 758
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 567
+     "line": 760
     }
    ],
    "default": "0",
@@ -5547,7 +6311,7 @@
     },
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5568,7 +6332,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5589,7 +6353,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5610,7 +6374,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 55
+     "line": 270
     }
    ],
    "default": "unset",
@@ -5631,7 +6395,7 @@
    "files": [
     {
      "path": "host/hl_replay.c",
-     "line": 56
+     "line": 271
     }
    ],
    "default": "unset",
@@ -6055,7 +6819,7 @@
    "files": [
     {
      "path": "host/hl_storelog.c",
-     "line": 266
+     "line": 274
     }
    ],
    "default": "unset",
@@ -6076,7 +6840,7 @@
    "files": [
     {
      "path": "host/hl_storelog.c",
-     "line": 268
+     "line": 276
     }
    ],
    "default": "unset",
@@ -6476,7 +7240,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9917
+     "line": 10067
     },
     {
      "path": "host/hl_trace.c",
@@ -7060,12 +7824,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1058
+     "line": 1059
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: nx2/build.py:1058 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1059 reads it as an on/off switch: `GATE = None if os.environ.get(\"HOOKSHOT_MEM_GATE\") == \"0\" else MemoryGate()`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7422,12 +8186,12 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1137
+     "line": 1138
     }
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1137 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1138 reads it as a text value: `sdl = os.environ.get(\"HOOKSHOT_SDL2\", \"\") # (libSDL2-2.0.so.0 beside it, when the AppImage brings one)`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7572,7 +8336,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 1060
+     "line": 1061
     },
     {
      "path": "nx2/make_game.py",
@@ -7581,7 +8345,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:1060 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:1061 reads it as a text value: `counted, expected, pending = os.environ.get(\"HOOKSHOT_TIMES\"), {}, []`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -7696,7 +8460,7 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 929
+     "line": 930
     },
     {
      "path": "nx2/make_game.py",
@@ -7709,7 +8473,7 @@
    ],
    "default": "",
    "values": "text",
-   "explanation": "undocumented: nx2/build.py:929 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
+   "explanation": "undocumented: nx2/build.py:930 reads it as a text value: `vk_prebuilt = os.environ.get(\"HOOKSHOT_VK_PREBUILT\", \"\")`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -8367,7 +9131,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 710
+     "line": 716
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -8539,7 +9303,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 761
+     "line": 767
     }
    ],
    "default": "unset",
@@ -10007,12 +10771,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 122
+     "line": 128
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/nn_os_sync.c:122 (in `bury_locked()`) reads it as an on/off switch: `if (keep < 0) keep = getenv(\"HOS_KEEP_DEAD_OBJECTS\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:128 (in `bury_locked()`) reads it as an on/off switch: `if (keep < 0) keep = getenv(\"HOS_KEEP_DEAD_OBJECTS\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10116,7 +10880,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6293
+     "line": 6441
     },
     {
      "path": "host/hos_main.c",
@@ -10141,7 +10905,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6292
+     "line": 6440
     },
     {
      "path": "host/mkw_glue.c",
@@ -10150,7 +10914,7 @@
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6292 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:6440 (in `noaccess_ram_on()`) reads it as a text value: `const char* lazy = getenv(\"HOS_LAZY_COMMIT\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -10229,7 +10993,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 925
+     "line": 931
     }
    ],
    "default": "off (unset)",
@@ -10681,7 +11445,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 593
+     "line": 599
     }
    ],
    "default": "0",
@@ -10702,7 +11466,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 644
+     "line": 650
     }
    ],
    "default": "0",
@@ -10723,7 +11487,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 436
+     "line": 442
     }
    ],
    "default": "off (unset)",
@@ -10744,7 +11508,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 435
+     "line": 441
     }
    ],
    "default": "off (unset)",
@@ -10794,7 +11558,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6291
+     "line": 6439
     },
     {
      "path": "host/hos_memsplit.c",
@@ -10819,7 +11583,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 559
+     "line": 565
     }
    ],
    "default": "1",
@@ -10861,7 +11625,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 252
+     "line": 258
     }
    ],
    "default": "off (unset)",
@@ -10882,7 +11646,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 300
+     "line": 306
     }
    ],
    "default": "off (unset)",
@@ -11499,7 +12263,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 170
+     "line": 176
     }
    ],
    "default": "1",
@@ -12023,7 +12787,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1061
+     "line": 1067
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -12182,7 +12946,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1044
+     "line": 1050
     }
    ],
    "default": "the engine's own value",
@@ -12203,7 +12967,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1163
+     "line": 1169
     }
    ],
    "default": "off (unset)",
@@ -12915,12 +13679,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 459
+     "line": 465
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:459 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:465 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -12961,7 +13725,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 451
+     "line": 457
     }
    ],
    "default": "unset",
@@ -13003,7 +13767,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 168
+     "line": 174
     }
    ],
    "default": "off (unset)",
@@ -13024,12 +13788,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 316
+     "line": 322
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/nn_os_sync.c:316 (in `obj_lookup()`) reads it as an on/off switch: `if (locked_reads < 0) locked_reads = getenv(\"HOS_SYNC_TABLE_LOCK\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:322 (in `obj_lookup()`) reads it as an on/off switch: `if (locked_reads < 0) locked_reads = getenv(\"HOS_SYNC_TABLE_LOCK\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -13708,7 +14472,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 922
+     "line": 928
     }
    ],
    "default": "off (unset)",
@@ -13729,7 +14493,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 985
+     "line": 991
     }
    ],
    "default": "unset",
@@ -13750,12 +14514,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 987
+     "line": 993
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:987 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:993 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -13771,7 +14535,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 819
+     "line": 825
     }
    ],
    "default": "off (unset)",
@@ -18618,11 +19382,11 @@
    "files": [
     {
      "path": "nx2/build.py",
-     "line": 956
+     "line": 957
     },
     {
      "path": "nx2/build.py",
-     "line": 1149
+     "line": 1150
     }
    ],
    "default": "off (unset)",
@@ -19121,11 +19885,11 @@
     },
     {
      "path": "nx2/hl_gates.py",
-     "line": 623
+     "line": 626
     },
     {
      "path": "nx2/rtgen.py",
-     "line": 140
+     "line": 175
     }
    ],
    "default": "off (unset)",
@@ -19645,7 +20409,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9032
+     "line": 9182
     }
    ],
    "default": "off (unset)",
@@ -19666,7 +20430,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9054
+     "line": 9204
     }
    ],
    "default": "1200",
@@ -19687,7 +20451,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9024
+     "line": 9174
     }
    ],
    "default": "unset",
@@ -19813,7 +20577,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6520
+     "line": 6668
     }
    ],
    "default": "off (unset)",
@@ -20128,7 +20892,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6807
+     "line": 6955
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -20153,7 +20917,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8096
+     "line": 8245
     }
    ],
    "default": "0 (unset)",
@@ -20963,7 +21727,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7782
+     "line": 7930
     }
    ],
    "default": "off (unset)",
@@ -21005,12 +21769,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7982
+     "line": 8131
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7982 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8131 (in `probe_prefix()`) reads it as a text value: `static const char* v = getenv(\"RX_VK_BIND_PROBE\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -21239,11 +22003,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3109
+     "line": 3125
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3118
+     "line": 3134
     },
     {
      "path": "host/hos_main.c",
@@ -21268,11 +22032,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3379
+     "line": 3395
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3768
+     "line": 3784
     }
    ],
    "default": "off (unset)",
@@ -21293,7 +22057,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3914
+     "line": 3930
     }
    ],
    "default": "off (unset)",
@@ -21335,7 +22099,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6805
+     "line": 6953
     }
    ],
    "default": "unset",
@@ -21356,7 +22120,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3000
+     "line": 3016
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -21398,7 +22162,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3376
+     "line": 3392
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -21419,7 +22183,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3163
+     "line": 3179
     }
    ],
    "default": "off (unset)",
@@ -21440,7 +22204,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3314
+     "line": 3330
     }
    ],
    "default": "off (unset)",
@@ -21461,7 +22225,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3783
+     "line": 3799
     }
    ],
    "default": "2",
@@ -21482,7 +22246,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2949
+     "line": 2965
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -21503,11 +22267,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3187
+     "line": 3203
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3188
+     "line": 3204
     }
    ],
    "default": "2",
@@ -21528,7 +22292,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3767
+     "line": 3783
     }
    ],
    "default": "2",
@@ -21549,7 +22313,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4518
+     "line": 4665
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -21570,7 +22334,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4520
+     "line": 4667
     }
    ],
    "default": "4",
@@ -21591,11 +22355,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4517
+     "line": 4664
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4519
+     "line": 4666
     }
    ],
    "default": "20",
@@ -21616,7 +22380,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3816
+     "line": 3832
     }
    ],
    "default": "off (unset)",
@@ -21679,7 +22443,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6213
+     "line": 6361
     }
    ],
    "default": "off (unset)",
@@ -21721,7 +22485,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7975
+     "line": 8124
     }
    ],
    "default": "off (unset)",
@@ -21893,7 +22657,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6117
+     "line": 6265
     }
    ],
    "default": "unset",
@@ -21914,7 +22678,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6125
+     "line": 6273
     }
    ],
    "default": "20000",
@@ -22265,7 +23029,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3100
+     "line": 3116
     }
    ],
    "default": "unset",
@@ -22630,7 +23394,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6342
+     "line": 6490
     }
    ],
    "default": "off (unset)",
@@ -25128,7 +25892,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2729
+     "line": 2744
     }
    ],
    "default": "unset",
@@ -25526,7 +26290,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7610
+     "line": 7758
     }
    ],
    "default": "off (unset)",
@@ -26377,7 +27141,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3791
+     "line": 3807
     }
    ],
    "default": "off (unset)",
@@ -26892,7 +27656,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5051
+     "line": 5199
     }
    ],
    "default": "16",
@@ -26934,7 +27698,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8431
+     "line": 8581
     }
    ],
    "default": "unset",
@@ -26955,7 +27719,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8791
+     "line": 8941
     }
    ],
    "default": "unset",
@@ -26976,11 +27740,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8798
+     "line": 8948
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8801
+     "line": 8951
     }
    ],
    "default": "75",
@@ -27001,7 +27765,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5142
+     "line": 5290
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -27043,7 +27807,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5059
+     "line": 5207
     }
    ],
    "default": "64",
@@ -27085,7 +27849,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9444
+     "line": 9594
     }
    ],
    "default": "off (unset)",
@@ -27240,7 +28004,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8726
+     "line": 8876
     }
    ],
    "default": "off (unset)",
@@ -27282,19 +28046,19 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8401
+     "line": 8551
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8432
+     "line": 8582
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8480
+     "line": 8630
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8483
+     "line": 8633
     }
    ],
    "default": "unset",
@@ -27407,7 +28171,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4249
+     "line": 4265
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -27428,7 +28192,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4472
+     "line": 4619
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -27470,7 +28234,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4144
+     "line": 4160
     }
    ],
    "default": "off (unset)",
@@ -27491,7 +28255,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4478
+     "line": 4625
     }
    ],
    "default": "off (unset)",
@@ -27512,7 +28276,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2557
+     "line": 2565
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -27635,6 +28399,69 @@
    "use": null
   },
   {
+   "name": "RX_VK_LFR_CHECK",
+   "area": "logging",
+   "group": "Checks and validation",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "gpu/vk/vk_rbring.cpp",
+     "line": 102
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "A behaviour change when the table moves: the recorder scans its pointers L frames late. RX_VK_LFR_CHECK=1: the old path runs, the ring's candidate is compared with the value it read (L = 1 must give no difference).",
+   "comment": "A behaviour change when the table moves: the recorder scans its pointers L frames late. RX_VK_LFR_CHECK=1: the old path runs, the ring's candidate is compared with the value it read (L = 1 must give no difference).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_rbring.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_LFR_DIAG",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_memory.cpp",
+     "line": 4333
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "(RECRUN8) RX_VK_LFR_DIAG=1 (off by default): what the late-fix wait of a replay read is for ---- At each wait in memory_read_as_submitted: the read's offset and length in the page, the page's write-back ranges (wb_pages_note's: 'w'; the readback ring's staged ranges at a submission's end: 'r'), the slot's granule mask, the page's generation at the take, the read and the fix. At the fix, the slot's bytes before and after the copy over each waited read's range (those the read takes from the slot: the granules in the mask) are compared and the differing ones counted: \"mism\" is what a read with no wait would have got wrong. Lines \"lfr wait\", \"lfr fix\", \"lfr sum\" in the log.",
+   "comment": "(RECRUN8) RX_VK_LFR_DIAG=1 (off by default): what the late-fix wait of a replay read is for ---- At each wait in memory_read_as_submitted: the read's offset and length in the page, the page's write-back ranges (wb_pages_note's: 'w'; the readback ring's staged ranges at a submission's end: 'r'), the slot's granule mask, the page's generation at the take, the read and the fix. At the fix, the slot's bytes before and after the copy over each waited read's range (those the read takes from the slot: the granules in the mask) are compared and the differing ones counted: \"mism\" is what a read with no wait would have got wrong. Lines \"lfr wait\", \"lfr fix\", \"lfr sum\" in the log.",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_memory.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_LFR_LAG",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_rbring.cpp",
+     "line": 95
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "(EXPO1: written bindings of a tainted range given their write-back; ranges taken over again) (the span of the learned ranges: a written binding outside it is not looked up) ---- (RECRUN9) RX_VK_LFR_LAG=<L> (3 by default since 6 Dec, the owner's call; 0: off; 1..6): the recorders' read of a 0x40 block that waits for a late page's write-back ---- (memory_read_as_submitted) A 0x80 binding a program writes each frame holds two 0x40 tables of 64-bit GPU addresses (0x108c6f5000 ...; RECRUN9 found it with the check's dump: it is NOT the exposure meter), which the CPU never reads (the ring does not know it: no invalidate of it); the recorders read it as submitted (the small-SSBO pointer scan, vk_bank.cpp): its page is a late one, and the read waits for the GPU to finish the frame before (RECRUN7/8: one wait a frame, 0.8 ms, a third of piece 1's first segment).",
+   "comment": "(EXPO1: written bindings of a tainted range given their write-back; ranges taken over again) (the span of the learned ranges: a written binding outside it is not looked up) ---- (RECRUN9) RX_VK_LFR_LAG=<L> (3 by default since 6 Dec, the owner's call; 0: off; 1..6): the recorders' read of a 0x40 block that waits for a late page's write-back ---- (memory_read_as_submitted) A 0x80 binding a program writes each frame holds two 0x40 tables of 64-bit GPU addresses (0x108c6f5000 ...; RECRUN9 found it with the check's dump: it is NOT the exposure meter), which the CPU never reads (the ring does not know it: no invalidate of it); the recorders read it as submitted (the small-SSBO pointer scan, vk_bank.cpp): its page is a late one, and the read waits for the GPU to finish the frame before (RECRUN7/8: one wait a frame, 0.8 ms, a third of piece 1's first segment).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_rbring.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "RX_VK_LINK_PROBE",
    "area": "logging",
    "group": "Profiling and timing",
@@ -27734,11 +28561,11 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8241
+     "line": 8391
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9380
+     "line": 9530
     }
    ],
    "default": "off (unset)",
@@ -28040,7 +28867,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9470
+     "line": 9620
     }
    ],
    "default": "off (unset)",
@@ -28082,7 +28909,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7119
+     "line": 7267
     }
    ],
    "default": "unset",
@@ -28258,7 +29085,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5528
+     "line": 5676
     }
    ],
    "default": "off (unset)",
@@ -28640,7 +29467,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10704
+     "line": 10854
     }
    ],
    "default": "off (unset)",
@@ -28682,7 +29509,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3189
+     "line": 3205
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
@@ -29332,7 +30159,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5271
+     "line": 5419
     }
    ],
    "default": "unset",
@@ -29353,7 +30180,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8129
+     "line": 8278
     }
    ],
    "default": "off (unset)",
@@ -29374,7 +30201,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9165
+     "line": 9315
     }
    ],
    "default": "0 (unset)",
@@ -29416,7 +30243,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9152
+     "line": 9302
     }
    ],
    "default": "64",
@@ -29437,7 +30264,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8678
+     "line": 8828
     }
    ],
    "default": "off (unset)",
@@ -29458,11 +30285,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5348
+     "line": 5496
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5358
+     "line": 5506
     }
    ],
    "default": "0 (unset)",
@@ -29483,7 +30310,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9157
+     "line": 9307
     }
    ],
    "default": "unset",
@@ -29504,7 +30331,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8214
+     "line": 8364
     }
    ],
    "default": "unset",
@@ -29525,7 +30352,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9337
+     "line": 9487
     }
    ],
    "default": "off (unset)",
@@ -29546,7 +30373,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8694
+     "line": 8844
     }
    ],
    "default": "unset",
@@ -29739,7 +30566,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6783
+     "line": 6931
     }
    ],
    "default": "unset",
@@ -29760,7 +30587,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6815
+     "line": 6963
     }
    ],
    "default": "1",
@@ -29781,7 +30608,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6880
+     "line": 7028
     },
     {
      "path": "host/hos_main.c",
@@ -29806,7 +30633,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6590
+     "line": 6738
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -29827,7 +30654,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6819
+     "line": 6967
     }
    ],
    "default": "off (unset)",
@@ -30442,7 +31269,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8573
+     "line": 8723
     }
    ],
    "default": "unset",
@@ -30484,7 +31311,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6540
+     "line": 6688
     }
    ],
    "default": "off (unset)",
@@ -30719,7 +31546,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9271
+     "line": 9421
     }
    ],
    "default": "off (unset)",
@@ -30811,7 +31638,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7279
+     "line": 7427
     }
    ],
    "default": "off (unset)",
@@ -30832,7 +31659,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2885
+     "line": 2900
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -31045,7 +31872,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10584
+     "line": 10734
     }
    ],
    "default": "off (unset)",
@@ -31334,7 +32161,7 @@
     },
     {
      "path": "nx2/build.py",
-     "line": 1044
+     "line": 1045
     }
    ],
    "default": "off (unset)",
@@ -31464,7 +32291,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 383
+     "line": 576
     }
    ],
    "default": "0",
@@ -31695,7 +32522,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2710
+     "line": 2725
     },
     {
      "path": "gpu/vk/vk_rbring.cpp",
@@ -32646,20 +33473,20 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7871
+     "line": 8019
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7889
+     "line": 8037
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7902
+     "line": 8050
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:7871 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8019 (in `guest_span_cached()`) reads it as an on/off switch: `static const bool imported_only = getenv(\"RX_VK_POOL_END_IMPORTED\") != nullptr;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -32675,7 +33502,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8909
+     "line": 9059
     }
    ],
    "default": "unset",
@@ -32717,7 +33544,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8277
+     "line": 8427
     }
    ],
    "default": "unset",
@@ -32738,7 +33565,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11499
+     "line": 11649
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -32994,11 +33821,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3461
+     "line": 3477
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3473
+     "line": 3489
     }
    ],
    "default": "2 (set at the start by host/hos_main.c)",
@@ -33019,7 +33846,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 3388
+     "line": 3404
     }
    ],
    "default": "250",
@@ -33191,7 +34018,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5014
+     "line": 5162
     }
    ],
    "default": "0",
@@ -33384,7 +34211,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6869
+     "line": 7017
     }
    ],
    "default": "off (unset)",
@@ -33539,7 +34366,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 830
+     "line": 845
     }
    ],
    "default": "unset",
@@ -33560,7 +34387,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 869
+     "line": 884
     }
    ],
    "default": "unset",
@@ -33874,7 +34701,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 368
+     "line": 561
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -34025,7 +34852,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_rbring.cpp",
-     "line": 143
+     "line": 174
     }
    ],
    "default": "off (unset)",
@@ -34046,7 +34873,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7257
+     "line": 7405
     }
    ],
    "default": "off (unset)",
@@ -34067,7 +34894,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7609
+     "line": 7757
     }
    ],
    "default": "off (unset)",
@@ -34088,7 +34915,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7405
+     "line": 7553
     }
    ],
    "default": "off (unset)",
@@ -34218,7 +35045,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2617
+     "line": 2631
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -34612,12 +35439,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8413
+     "line": 8563
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8413 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:8563 (in `retired_bound_settings()`) reads it as a text value: `r.cfg.age = env_u64(\"RX_VK_RETIRED_BOUND_AGE\", 600);`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -34633,7 +35460,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8414
+     "line": 8564
     }
    ],
    "default": "unset",
@@ -34654,7 +35481,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8403
+     "line": 8553
     }
    ],
    "default": "unset",
@@ -34675,7 +35502,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8410
+     "line": 8560
     }
    ],
    "default": "unset",
@@ -34696,7 +35523,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8412
+     "line": 8562
     }
    ],
    "default": "unset",
@@ -34717,7 +35544,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6484
+     "line": 6632
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -34738,7 +35565,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9121
+     "line": 9271
     }
    ],
    "default": "0",
@@ -34759,7 +35586,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9122
+     "line": 9272
     }
    ],
    "default": "2",
@@ -34805,7 +35632,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2751
+     "line": 2766
     }
    ],
    "default": "unset",
@@ -35144,7 +35971,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4622
+     "line": 4769
     }
    ],
    "default": "off (unset)",
@@ -35592,7 +36419,7 @@
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5684
+     "line": 5832
     }
    ],
    "default": "the engine's own value",
@@ -35613,7 +36440,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 830
+     "line": 845
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -36058,7 +36885,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4385
+     "line": 4532
     },
     {
      "path": "host/hos_main.c",
@@ -37048,7 +37875,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5326
+     "line": 5474
     }
    ],
    "default": "0",
@@ -37111,7 +37938,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 2686
+     "line": 2701
     }
    ],
    "default": "unset",
@@ -37404,7 +38231,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 4907
+     "line": 5055
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -38596,7 +39423,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6069
+     "line": 6217
     }
    ],
    "default": "unset",
@@ -38617,7 +39444,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9578
+     "line": 9728
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -38638,7 +39465,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5455
+     "line": 5603
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -38659,7 +39486,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5730
+     "line": 5878
     }
    ],
    "default": "off (unset)",
@@ -38680,7 +39507,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 7949
+     "line": 8098
     }
    ],
    "default": "unset",
@@ -38701,7 +39528,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9845
+     "line": 9995
     }
    ],
    "default": "unset",
@@ -38722,7 +39549,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5683
+     "line": 5831
     }
    ],
    "default": "unset",
@@ -38743,7 +39570,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5707
+     "line": 5855
     }
    ],
    "default": "off (unset)",
@@ -38764,12 +39591,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10019
+     "line": 10169
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10019 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10169 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint32_t hot_need = wb_defer::hot_frames(getenv(\"RX_VK_WB_LAZY_HOT\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -38785,12 +39612,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10016
+     "line": 10166
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10016 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:10166 (in `wbl_put_off()`) reads it as an on/off switch: `static const uint64_t min_run = wb_defer::min_run_bytes(getenv(\"RX_VK_WB_LAZY_MIN_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -38806,12 +39633,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5716
+     "line": 5864
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `0`",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5716 (in `wbl_flush_own()`) reads it as an on/off switch: `static const bool on = getenv(\"RX_VK_WB_LAZY_OWN\") && atoi(getenv(\"RX_VK_WB_LAZY_OWN\")) != 0;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5864 (in `wbl_flush_own()`) reads it as an on/off switch: `static const bool on = getenv(\"RX_VK_WB_LAZY_OWN\") && atoi(getenv(\"RX_VK_WB_LAZY_OWN\")) != 0;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -38827,7 +39654,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5735
+     "line": 5883
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -38848,7 +39675,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5712
+     "line": 5860
     }
    ],
    "default": "off (unset)",
@@ -38869,16 +39696,16 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5798
+     "line": 5946
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5961
+     "line": 6109
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5798 (in `wbl_guard_handler()`) reads it as an on/off switch: `static const uint64_t region = wb_defer::region_bytes(getenv(\"RX_VK_WB_LAZY_REGION_KB\"));`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_memory.cpp:5946 (in `wbl_guard_handler()`) reads it as an on/off switch: `static const uint64_t region = wb_defer::region_bytes(getenv(\"RX_VK_WB_LAZY_REGION_KB\"));`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -38894,11 +39721,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5795
+     "line": 5943
     },
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 11264
+     "line": 11414
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -38919,7 +39746,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 8177
+     "line": 8326
     }
    ],
    "default": "unset",
@@ -38940,7 +39767,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5476
+     "line": 5624
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -38961,7 +39788,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 6356
+     "line": 6504
     }
    ],
    "default": "off (unset)",
@@ -38982,7 +39809,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9597
+     "line": 9747
     }
    ],
    "default": "0 (unset)",
@@ -39003,7 +39830,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 9733
+     "line": 9883
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -39024,7 +39851,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 5470
+     "line": 5618
     }
    ],
    "default": "unset",
@@ -39112,7 +39939,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_memory.cpp",
-     "line": 10234
+     "line": 10384
     }
    ],
    "default": "unset",
