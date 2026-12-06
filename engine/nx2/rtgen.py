@@ -123,8 +123,28 @@ STORES = [
 ]
 
 
+# (REPLAY2) RX_STORE_LOG=1 and a lifted chunk (build.py gives code_*.c -DA64_LIFT_ATOMIC_LOG): the game's LSE atomics are lifted as C builtins
+# (nx2/insn.py: __atomic_fetch_add/and/or/xor, __atomic_exchange_n, __atomic_compare_exchange_n on A64_PTR(...)). This header text redefines those names as
+# macros that also tell the write-log replay what happened (host/hl_replay.c a64_slog_atomic: kind 1 = the read-modify-write with its old and new value,
+# kind 5 = a compare-exchange that failed (a load event that is not paired with a store), kind 3 = wider than 8 bytes: not supported), while the thread's store-log flag is set, for pointers inside the
+# guest window only. The lifted text is not changed (its gate hashes and the text patches stay), and a normal build has none of this.
+ALOG_OVERRIDE = """
+#if defined(A64_STORE_LOG) && defined(A64_LIFT_ATOMIC_LOG)
+#define A64_AIN(p) ((uintptr_t)(p) - (uintptr_t)A64_MEM < 0x8000000000ull)
+#define A64_AGA(p) ((uint64_t)((const uint8_t *)(p) - A64_MEM))
+#define A64_ARMW(p, o, nw) do { if (__builtin_expect(a64_slog_on, 0) && A64_AIN(p)) { if (sizeof(*(p)) > 8) a64_slog_atomic(3, A64_AGA(p), (uint32_t)sizeof(*(p)), 0, 0); else a64_slog_atomic(1, A64_AGA(p), (uint32_t)sizeof(*(p)), (uint64_t)(o), (uint64_t)(nw)); } } while (0)
+#define __atomic_fetch_add(p, v, m) ({ __typeof__(*(p)) a64_o_ = __atomic_fetch_add((p), (v), (m)); A64_ARMW((p), a64_o_, (__typeof__(*(p)))(a64_o_ + (v))); a64_o_; })
+#define __atomic_fetch_and(p, v, m) ({ __typeof__(*(p)) a64_o_ = __atomic_fetch_and((p), (v), (m)); A64_ARMW((p), a64_o_, (__typeof__(*(p)))(a64_o_ & (v))); a64_o_; })
+#define __atomic_fetch_or(p, v, m) ({ __typeof__(*(p)) a64_o_ = __atomic_fetch_or((p), (v), (m)); A64_ARMW((p), a64_o_, (__typeof__(*(p)))(a64_o_ | (v))); a64_o_; })
+#define __atomic_fetch_xor(p, v, m) ({ __typeof__(*(p)) a64_o_ = __atomic_fetch_xor((p), (v), (m)); A64_ARMW((p), a64_o_, (__typeof__(*(p)))(a64_o_ ^ (v))); a64_o_; })
+#define __atomic_exchange_n(p, v, m) ({ __typeof__(*(p)) a64_o_ = __atomic_exchange_n((p), (v), (m)); A64_ARMW((p), a64_o_, (__typeof__(*(p)))(v)); a64_o_; })
+#define __atomic_compare_exchange_n(p, e, d, w, s, f) ({ __typeof__(*(p)) a64_x_ = *(e); _Bool a64_k_ = __atomic_compare_exchange_n((p), (e), (d), (w), (s), (f)); if (__builtin_expect(a64_slog_on, 0) && A64_AIN(p)) { if (sizeof(*(p)) > 8) a64_slog_atomic(3, A64_AGA(p), (uint32_t)sizeof(*(p)), 0, 0); else if (a64_k_) a64_slog_atomic(1, A64_AGA(p), (uint32_t)sizeof(*(p)), (uint64_t)a64_x_, (uint64_t)(__typeof__(*(p)))(d)); else a64_slog_atomic(5, A64_AGA(p), (uint32_t)sizeof(*(p)), (uint64_t)*(e), 0); } a64_k_; })
+#endif
+"""
+
 SUBST = {
     "a64.h": [
+        ('#include "a64_fpx.h"', '#include "a64_fpx.h"\n' + ALOG_OVERRIDE),
         (THREAD, THREAD.replace("\n} GuestContext;", "\n    uint32_t poll;              "
                                 "/* (nx2/rtgen.py) interrupt request: A64_POLL calls a64_poll when set */\n} GuestContext;")),
         (RET_MISMATCH, RET_MISMATCH + POLL_DECL),
