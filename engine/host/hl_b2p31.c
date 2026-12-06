@@ -7,12 +7,13 @@
      curve16  0x814ef920  a key's time on a segment of 16-bit (time, value) entries (the cursor kept in the caller's record)
      curve8   0x814efa00  the same on 8-bit entries
      rows     0x81501180  the bone-row loop: 64-byte matrices per index from records, keys and matrices (hl/math/BoneRows.h)
+     runs     0x800a8120  the box run iterator (hl/math/BoxRuns.h): w0 and the cursor's three words
    The curves answer the float in s0 and write the cursor's coefficients when they compute a segment (the guest's own stores).
 
-   HL_B2P31=curve16,curve8,rows the units named (a list, or "all") native; HL_B2P31_<NAME>=0|1 the one unit off / on (CURVE16, CURVE8, ROWS)
+   HL_B2P31=curve16,curve8,rows,runs the units named (a list, or "all") native; HL_B2P31_<NAME>=0|1 the one unit off / on (CURVE16, CURVE8, ROWS, RUNS)
    HL_MATH=0               nothing native (hl_math.c's switch, read here too)
    Off by default; the gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift. The replay check of
-   the generic module (hl_replay.c): HL_REPLAY=0x814ef920,0x814efa00,0x81501180 (or all) in a check build.
+   the generic module (hl_replay.c): HL_REPLAY=0x814ef920,0x814efa00,0x81501180,0x800a8120 (or all) in a check build.
    A call is declined (the translated function runs; nothing written) for an FPCR with a bit but FZ set, a guest read that fails, an
    index outside the table, or any value outside the kernel's exact rules. Counters every 10 s and at exit. */
 #include "hl_host.h"
@@ -27,7 +28,7 @@
 
 #define FPCR_FZ (1ull << 24)
 
-enum { U_CURVE16, U_CURVE8, U_ROWS, P31_UNITS };
+enum { U_CURVE16, U_CURVE8, U_ROWS, U_RUNS, P31_UNITS };
 
 typedef struct {
     const char *name, *env;
@@ -39,6 +40,7 @@ static P31Unit units[P31_UNITS] = {
     [U_CURVE16] = {.name = "curve16", .env = "HL_B2P31_CURVE16", .wide = 1},
     [U_CURVE8] = {.name = "curve8", .env = "HL_B2P31_CURVE8", .wide = 0},
     [U_ROWS] = {.name = "rows", .env = "HL_B2P31_ROWS"},
+    [U_RUNS] = {.name = "runs", .env = "HL_B2P31_RUNS"},
 };
 static volatile LONG started;
 
@@ -160,7 +162,29 @@ static int native_rows(Ctx *c, void *user) {
 
 HL_REPLAY_UNIT(rows_replay, 0x81501180ULL, "rows", native_rows, NULL, 0, 0, 0, NULL)
 
-static HlReplayUnit *const replays[P31_UNITS] = {&curve16_replay, &curve8_replay, &rows_replay};
+/* ---- runs: 0x800a8120(x0 context, x1 cursor, x2 query block, w3 list index) -> w0; the cursor's three words (idx +0, res +8, cnt +0xc) ---- */
+static int native_run(Ctx *c, void *user) {
+    (void)user;
+    P31Unit *u = &units[U_RUNS];
+    if (started != 1) start();
+    if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
+    const uint64_t ctx = c->x[0], cur = c->x[1], qb = c->x[2];
+    const int32_t w3 = (int32_t)(uint32_t)c->x[3];
+    HlB2P31Mem mem = {rows_read, NULL};
+    HlB2P31Run r;
+    if (!hl_b2p31_run(&mem, ctx, cur, qb, w3, &r)) { InterlockedIncrement64(&u->d_value); return 0; }
+    c->x[0] = (uint64_t)(uint32_t)r.w0;
+    if (r.store) {
+        gstore(cur, &r.idx, 4);        /* +0 */
+        gstore(cur + 8, &r.res, 4);    /* +8 */
+        gstore(cur + 0xc, &r.cnt, 4);  /* +0xc */
+    }
+    return 1;
+}
+
+HL_REPLAY_UNIT(runs_replay, 0x800a8120ULL, "runs", native_run, NULL, HLR_X0, 0, 0, NULL)
+
+static HlReplayUnit *const replays[P31_UNITS] = {&curve16_replay, &curve8_replay, &rows_replay, &runs_replay};
 
 static int gate(int which, Ctx *c) {
     P31Unit *u = &units[which];
@@ -169,7 +193,7 @@ static int gate(int which, Ctx *c) {
     if (started != 1) start();
     if (!u->on) return 0;
     InterlockedIncrement64(&u->calls);
-    const int done = which == U_ROWS ? native_rows(c, NULL) : native_curve(c, &units[which].wide);
+    const int done = which == U_ROWS ? native_rows(c, NULL) : which == U_RUNS ? native_run(c, NULL) : native_curve(c, &units[which].wide);
     if (done) InterlockedIncrement64(&u->answered);
     report(0);
     return done;
@@ -189,11 +213,12 @@ static void report(int force) {
     }
 }
 
-extern volatile int hl_gate_on_814ef920, hl_gate_on_814efa00, hl_gate_on_81501180;
+extern volatile int hl_gate_on_814ef920, hl_gate_on_814efa00, hl_gate_on_81501180, hl_gate_on_800a8120;
 static void raise_gates(void) {
     hl_gate_on_814ef920 = units[U_CURVE16].on || hl_replay_wanted(&curve16_replay);
     hl_gate_on_814efa00 = units[U_CURVE8].on || hl_replay_wanted(&curve8_replay);
     hl_gate_on_81501180 = units[U_ROWS].on || hl_replay_wanted(&rows_replay);
+    hl_gate_on_800a8120 = units[U_RUNS].on || hl_replay_wanted(&runs_replay);
 }
 
 static int mode = 1;
@@ -237,3 +262,4 @@ static void start(void) {
 HL_GATE(814ef920, "00000000b2310001") { return gate(U_CURVE16, c); }
 HL_GATE(814efa00, "00000000b2310002") { return gate(U_CURVE8, c); }
 HL_GATE(81501180, "00000000b2310003") { return gate(U_ROWS, c); }
+HL_GATE(800a8120, "00000000b2310004") { return gate(U_RUNS, c); }

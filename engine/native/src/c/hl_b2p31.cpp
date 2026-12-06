@@ -4,6 +4,7 @@
 #include "hl/c/hl_b2p31.h"
 
 #include "hl/math/BoneRows.h"
+#include "hl/math/BoxRuns.h"
 #include "hl/math/CurveKernels.h"
 
 namespace {
@@ -52,4 +53,16 @@ extern "C" int hl_b2p31_rows(const HlB2P31Mem* mem, uint64_t recs, uint64_t mats
                              uint32_t cap) {
     const hl::math::BoneMem m{mem->read, mem->ctx};
     return hl::math::bone_rows(m, recs, mats, table, first, last, out, cap);
+}
+
+extern "C" int hl_b2p31_run(const HlB2P31Mem* mem, uint64_t ctx, uint64_t cur, uint64_t qb, int32_t w3, HlB2P31Run* out) {
+    const hl::math::BoneMem m{mem->read, mem->ctx};
+    hl::math::RunResult r;
+    if (!hl::math::box_run(m, ctx, cur, qb, w3, r)) return 0;
+    out->w0 = r.w0;
+    out->store = r.store ? 1 : 0;
+    out->idx = r.idx;
+    out->res = r.res;
+    out->cnt = r.cnt;
+    return 1;
 }

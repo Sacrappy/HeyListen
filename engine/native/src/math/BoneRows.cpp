@@ -86,60 +86,73 @@ int bone_rows(const BoneMem& mem, uint64_t recs, uint64_t mats, uint64_t table, 
         }
         const Row M0 = load_row(mbytes), M1 = load_row(mbytes + 16), M2 = load_row(mbytes + 32), M3 = load_row(mbytes + 48);
 
-        Row O[4];
+        // every operand the guest's vector ops read is checked in full (all lanes): a subnormal lane is an input flag under FZ, and
+        // the guest runs the unused lanes too; a copy-only path moves M3 as bits and checks nothing
         const bool scale = (F & 0x800000u) && (0x3000000u & ~W) != 0;
+        const bool tail = (0x3000000u & ~F) != 0;
+        Row O[4];
         if (scale) {
             uint8_t vb[16];
             if (!acc.plain(rk + 0x10, vb, 16)) return kDeclined;
             const Row V = load_row(vb);
+            for (int l = 0; l < 3; l++) g.in(V.v[l]);
             const float a = g.div(1.0f, V.v[0]), b = g.div(1.0f, V.v[1]), c = g.div(1.0f, V.v[2]);
-            Row S[3];
             const float sc[3] = {a, b, c};
             const Row Mj[3] = {M0, M1, M2};
+            Row S[3];
             for (int j = 0; j < 3; j++)
-                for (int l = 0; l < 4; l++) S[j].v[l] = g.mul(Mj[j].v[l], sc[j]);
+                for (int l = 0; l < 4; l++) S[j].v[l] = g.mul(g.in(Mj[j].v[l]), sc[j]);
             if ((0xc000000u & ~F) != 0) {
                 uint8_t lb[64];
                 if (!acc.plain(ri + 0x20, lb, 64)) return kDeclined;
                 const Row L0 = load_row(lb), L1 = load_row(lb + 16), L2 = load_row(lb + 32), L3 = load_row(lb + 48);
-                const float l0[3] = {L0.v[0], L0.v[1], L0.v[2]}, l1[3] = {L1.v[0], L1.v[1], L1.v[2]}, l2[3] = {L2.v[0], L2.v[1], L2.v[2]};
-                float l3[3];
-                for (int j = 0; j < 3; j++) l3[j] = g.mul(L3.v[j], V.v[j]);
+                const float l0[3] = {g.in(L0.v[0]), g.in(L0.v[1]), g.in(L0.v[2])};
+                const float l1[3] = {g.in(L1.v[0]), g.in(L1.v[1]), g.in(L1.v[2])};
+                const float l2[3] = {g.in(L2.v[0]), g.in(L2.v[1]), g.in(L2.v[2])};
+                // the guest scales all four lanes of L3 by V (lanes 0..2 of the product are the scalars below)
+                float l3s[4];
+                for (int j = 0; j < 4; j++) l3s[j] = g.mul(g.in(L3.v[j]), g.in(V.v[j]));
+                const float l3[3] = {l3s[0], l3s[1], l3s[2]};
                 O[0] = combine(g, S[0], S[1], S[2], l0);
                 O[1] = combine(g, S[0], S[1], S[2], l1);
                 O[2] = combine(g, S[0], S[1], S[2], l2);
                 const Row t = combine(g, S[0], S[1], S[2], l3);
-                for (int l = 0; l < 4; l++) O[3].v[l] = g.add(t.v[l], M3.v[l]);
+                for (int l = 0; l < 4; l++) O[3].v[l] = g.add(t.v[l], g.in(M3.v[l]));
             } else {
-                O[0] = S[0];
-                O[1] = S[1];
-                O[2] = S[2];
-                O[3] = M3;
+                for (int j = 0; j < 3; j++) O[j] = S[j];
+                O[3] = M3;   // a move: M3 is not checked
             }
         } else if ((0xc000000u & ~F) != 0) {
             uint8_t lb[64];
             if (!acc.plain(ri + 0x20, lb, 64)) return kDeclined;
             const Row L0 = load_row(lb), L1 = load_row(lb + 16), L2 = load_row(lb + 32), L3 = load_row(lb + 48);
-            const float l0[3] = {L0.v[0], L0.v[1], L0.v[2]}, l1[3] = {L1.v[0], L1.v[1], L1.v[2]}, l2[3] = {L2.v[0], L2.v[1], L2.v[2]};
-            const float l3[3] = {L3.v[0], L3.v[1], L3.v[2]};
-            O[0] = combine(g, M0, M1, M2, l0);
-            O[1] = combine(g, M0, M1, M2, l1);
-            O[2] = combine(g, M0, M1, M2, l2);
-            const Row t = combine(g, M0, M1, M2, l3);
-            for (int l = 0; l < 4; l++) O[3].v[l] = g.add(t.v[l], M3.v[l]);
+            const Row Mx[3] = {M0, M1, M2};
+            Row X[3];
+            for (int j = 0; j < 3; j++)
+                for (int l = 0; l < 4; l++) X[j].v[l] = g.in(Mx[j].v[l]);
+            const float l0[3] = {g.in(L0.v[0]), g.in(L0.v[1]), g.in(L0.v[2])};
+            const float l1[3] = {g.in(L1.v[0]), g.in(L1.v[1]), g.in(L1.v[2])};
+            const float l2[3] = {g.in(L2.v[0]), g.in(L2.v[1]), g.in(L2.v[2])};
+            const float l3[3] = {g.in(L3.v[0]), g.in(L3.v[1]), g.in(L3.v[2])};
+            O[0] = combine(g, X[0], X[1], X[2], l0);
+            O[1] = combine(g, X[0], X[1], X[2], l1);
+            O[2] = combine(g, X[0], X[1], X[2], l2);
+            const Row t = combine(g, X[0], X[1], X[2], l3);
+            for (int l = 0; l < 4; l++) O[3].v[l] = g.add(t.v[l], g.in(M3.v[l]));
         } else {
             O[0] = M0;
             O[1] = M1;
             O[2] = M2;
-            O[3] = M3;
+            O[3] = M3;   // a move: not checked
         }
 
-        if ((0x3000000u & ~F) != 0) {
+        if (tail) {
             uint8_t vb[16];
             if (!acc.plain(ri + 0x10, vb, 16)) return kDeclined;
             const Row Vi = load_row(vb);
+            for (int k = 0; k < 3; k++) g.in(Vi.v[k]);
             for (int k = 0; k < 3; k++)
-                for (int l = 0; l < 4; l++) O[k].v[l] = g.mul(O[k].v[l], Vi.v[k]);
+                for (int l = 0; l < 4; l++) O[k].v[l] = g.mul(g.in(O[k].v[l]), Vi.v[k]);
         }
         if (!g.ok) return kDeclined;
         std::memcpy(out + 64 * (i - first), O, 64);

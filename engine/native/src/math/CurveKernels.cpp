@@ -9,9 +9,9 @@
 //   C = span m_i
 //   D = p_i
 //   answer = A t^3 + B t^2 + C t + D with t = (key - lo) / span
-// The guest's own names for these are time and value (u and v of the table); the arithmetic is the same. At t = 0 the answer is p_i
-// and at t = 1 it is p_j, with slopes span m_i and span m_j at the ends (the Hermite basis). The last entry answers its own value
-// alone, with no span and no key (the guest returns before it reads either).
+// In the code, time_* are the keyframe values p and value_* the tangents m. At t = 0 the answer is p_i and at t = 1 it is p_j, with
+// slopes span m_i and span m_j at the ends (the Hermite basis). The last entry answers its own value alone, with no key (the guest
+// returns before it reads the key); the span is still computed first, as the guest does.
 // A call the guest answers with the stored coefficients (armed) evaluates the same polynomial: no table read.
 //
 // Fused operations: the guest's FMADD / FMLA round once; Guard::fma does the same (see Exact.h). The conversions of the 16- and 8-bit
@@ -41,10 +41,11 @@ float polynomial(Guard& g, float t, const float coef[4]) {
 int curve_eval(const CurveInput& in, CurveOutput& out) {
     Guard g;
     out.stores = false;
+    // the guest computes the span before its branch, on every path: its flags are the same only if so
     const float lo = g.in(in.cursor.lo);
     const float hi = g.in(in.cursor.hi);
-    const float a = g.in(in.table.a);
-    const float b = g.in(in.table.b);
+    if (!g.ok) return kDeclined;
+    const float span = g.sub(hi, lo);
     if (!g.ok) return kDeclined;
 
     if (in.cursor.armed != 0) {
@@ -52,7 +53,6 @@ int curve_eval(const CurveInput& in, CurveOutput& out) {
         float coef[4];
         for (int k = 0; k < 4; k++) coef[k] = g.in(in.cursor.coef[k]);
         const float key = g.in(in.key);
-        const float span = g.sub(hi, lo);
         const float t = g.div(g.sub(key, lo), span);
         if (!g.ok) return kDeclined;
         out.result = polynomial(g, t, coef);
@@ -63,6 +63,8 @@ int curve_eval(const CurveInput& in, CurveOutput& out) {
     const int64_t n = in.table.n;
     const int64_t i = in.cursor.index;
     if (n < 1) return kDeclined;
+    const float a = g.in(in.table.a);
+    const float b = g.in(in.table.b);
     const float time_i = g.fma(b, (float)in.u_i, a);   // b + u a: the keyframe value (the conversion of a 16/8-bit component is exact)
     if (!g.ok) return kDeclined;
     if (i == n - 1) {
@@ -74,7 +76,6 @@ int curve_eval(const CurveInput& in, CurveOutput& out) {
     const float c0 = g.in(in.table.c0);
     const float c1 = g.in(in.table.c1);
     const float key = g.in(in.key);
-    const float span = g.sub(hi, lo);
     const float time_j = g.fma(b, (float)in.u_j, a);
     const float value_i = g.fma(c1, (float)in.v_i, c0);   // c1 + v c0: the tangent (the table header's pair)
     const float value_j = g.fma(c1, (float)in.v_j, c0);

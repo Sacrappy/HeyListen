@@ -175,10 +175,40 @@ static void test_records_on_output_decline() {
     CHECK(bone_rows(mem, kMats, kMats, kTable, 0, 4, out.data(), (uint32_t)out.size()) == 0, "records on the output range declines");
 }
 
+static void test_operand_checks() {
+    // a copy-only record (bits 24..27 set, bit 23 clear): the matrix is moved as bits, a NaN lane is answered bit for bit
+    Image im;
+    std::vector<uint8_t> out(64, 0);
+    const BoneMem mem{read_image, &im};
+    const uint32_t copy_flags = 0x0f000000u;
+    std::memcpy(&im.b[kRecs], &copy_flags, 4);
+    im.b[kTable + 34] = 0;
+    im.b[kTable + 35] = 0;   // K = 0: M is matrix 0, its own record (K == i == 0 is read from memory)
+    const float nan = std::nanf("");
+    stf(&im.b[kMats + 4], nan);
+    for (int k = 0; k < 16; k++)
+        if (k != 1) stf(&im.b[kMats + 4 * k], 0.5f * (float)k);
+    CHECK(bone_rows(mem, kRecs, kMats, kTable, 0, 1, out.data(), 64) == 1, "copy-only with a NaN lane answers");
+    CHECK(std::memcmp(out.data(), &im.b[kMats], 64) == 0, "copy-only: the NaN lane is moved as bits");
+
+    // a transform path (bit 26 clear) with a subnormal matrix lane: the guest's FZ flag for the input is the native's decline
+    Image jm;
+    const uint32_t transform_flags = 0x07000000u;
+    std::memcpy(&jm.b[kRecs], &transform_flags, 4);
+    jm.b[kTable + 34] = 0;
+    jm.b[kTable + 35] = 0;
+    for (int k = 0; k < 16; k++) stf(&jm.b[kMats + 4 * k], 1.0f);
+    stf(&jm.b[kMats + 8], 1.0e-40f);   // subnormal
+    for (int k = 0; k < 16; k++) stf(&jm.b[kRecs + 0x20 + 4 * k], 1.0f);
+    const BoneMem jmem{read_image, &jm};
+    CHECK(bone_rows(jmem, kRecs, kMats, kTable, 0, 1, out.data(), 64) == 0, "transform with a subnormal matrix lane declines");
+}
+
 int main() {
     for (uint32_t s = 1; s <= 5; s++) test_random(s);
     test_empty_and_small_cap();
     test_records_on_output_decline();
+    test_operand_checks();
     std::printf("bone rows: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

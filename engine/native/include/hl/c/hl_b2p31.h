@@ -42,6 +42,14 @@ typedef struct HlB2P31Mem {
 } HlB2P31Mem;
 int hl_b2p31_rows(const HlB2P31Mem *mem, uint64_t recs, uint64_t mats, uint64_t table, int32_t first, int32_t last, uint8_t *out, uint32_t cap);
 
+/* 0x800a8120 (the run iterator): the answer (w0) and the cursor's three words (idx at +0, res at +8, cnt at +0xc; store 0: not written) */
+typedef struct HlB2P31Run {
+    int32_t w0;
+    uint8_t store;
+    uint32_t idx, res, cnt;
+} HlB2P31Run;
+int hl_b2p31_run(const HlB2P31Mem *mem, uint64_t ctx, uint64_t cur, uint64_t qb, int32_t w3, HlB2P31Run *out);
+
 #ifdef __cplusplus
 }
 #endif
