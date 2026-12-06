@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1842 switches: 56 players may be told to use, 440 diagnostic, 1346 developer-only; 1596 have a real explanation and 246 are marked `undocumented`.
+1847 switches: 56 players may be told to use, 440 diagnostic, 1351 developer-only; 1601 have a real explanation and 246 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 254 | 10 | 0 | 244 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 265 | 1 | 64 | 200 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 270 | 1 | 64 | 205 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 327 | 0 | 327 | 0 |
@@ -9829,7 +9829,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-265 switches of the native engine (`HL_*`).
+270 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10731,6 +10731,26 @@ The eight corners of the box through both inverses, six face planes (and six edg
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e5.c:106`.
 
+#### `HL_B2E9` - developer
+
+The translated callee 0x8025b910 makes the 4x4 block (kept translated, called back); the unit then inverts it and the record's 3x4 block, maps the eight clip-box corners, and fills x21's centres / radii and x20's packed 16-bit and byte fields (hl/math/ViewVolume.h). HL_B2E9=view|all the unit native; HL_B2E9_VIEW=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e9.c:161`.
+
+#### `HL_B2E9_VIEW` - developer
+
+The translated callee 0x8025b910 makes the 4x4 block (kept translated, called back); the unit then inverts it and the record's 3x4 block, maps the eight clip-box corners, and fills x21's centres / radii and x20's packed 16-bit and byte fields (hl/math/ViewVolume.h). HL_B2E9=view|all the unit native; HL_B2E9_VIEW=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0).
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2e9.c:163`.
+
 #### `HL_B2G12` - developer
 
 Units: rot 0x814f6c60 the angular-step integrator (hl/math/RotStep.h): one 0x50-byte entry advanced by a step; a damped call runs the game's powf three times (kept translated, called back) wrap 0x814efe40 the animation curve's time wrap (hl/math/AnimCurve.h); the segment locator the game keeps in a table stays translated eval 0x814efd20 the curve's evaluation: wrap, then by type a table function (kept translated) or the inline linear interpolation HL_B2G12=rot,wrap the units named (a list, or "all") native; HL_B2G12_ROT / _WRAP / _EVAL = 0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default (the hashes are placeholders, TO RETAKE from the integrator's one check build).
@@ -11009,7 +11029,7 @@ Notes: docs/native-engine/b2-p21.md. Unit: mask 0x835c1d10 the record's index bi
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p21.c:110`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p21.c:115`.
 
 #### `HL_B2P31` - developer
 
@@ -11060,6 +11080,36 @@ Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units na
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_r3.h:46`.
+
+#### `HL_B2R4` - developer
+
+One unit each, in this file (own switches and counters; the shared hl_math.c stays as it is). Units: planebox 0x80029240 the "box against a plane set" overlap test (hl/math/PlaneBox.h), a pure leaf: no stores, no callee HL_B2R4=<units | all> the units named native (OFF by default, as the other units of the batch: ON only after the check build's replay is clean and the unit is measured cheaper than the translation) HL_B2R4_PLANEBOX=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) The gates' hashes are placeholders (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 80029240; until then the lift leaves the function alone and the unit is inert). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x80029240 (or all) in a check build.
+
+**Values:** text (`0` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r4.c:117`.
+
+#### `HL_B2R6` - developer
+
+A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r6.c:68`.
+
+#### `HL_B2R6_EPA` - developer
+
+A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r6.c:71`.
 
 #### `HL_CLOTH_EVERY` - developer
 
@@ -11599,7 +11649,7 @@ Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units na
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 37 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 40 more places.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 

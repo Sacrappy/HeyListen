@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1842,
+ "count": 1847,
  "switches": [
   {
    "name": "A64_",
@@ -1441,6 +1441,48 @@
    "use": null
   },
   {
+   "name": "HL_B2E9",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2e9.c",
+     "line": 161
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The translated callee 0x8025b910 makes the 4x4 block (kept translated, called back); the unit then inverts it and the record's 3x4 block, maps the eight clip-box corners, and fills x21's centres / radii and x20's packed 16-bit and byte fields (hl/math/ViewVolume.h). HL_B2E9=view|all the unit native; HL_B2E9_VIEW=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0).",
+   "comment": "The translated callee 0x8025b910 makes the 4x4 block (kept translated, called back); the unit then inverts it and the record's 3x4 block, maps the eight clip-box corners, and fills x21's centres / radii and x20's packed 16-bit and byte fields (hl/math/ViewVolume.h). HL_B2E9=view|all the unit native; HL_B2E9_VIEW=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2e9.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2E9_VIEW",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2e9.c",
+     "line": 163
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "The translated callee 0x8025b910 makes the 4x4 block (kept translated, called back); the unit then inverts it and the record's 3x4 block, maps the eight clip-box corners, and fills x21's centres / radii and x20's packed 16-bit and byte fields (hl/math/ViewVolume.h). HL_B2E9=view|all the unit native; HL_B2E9_VIEW=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0).",
+   "comment": "The translated callee 0x8025b910 makes the 4x4 block (kept translated, called back); the unit then inverts it and the record's 3x4 block, maps the eight clip-box corners, and fills x21's centres / radii and x20's packed 16-bit and byte fields (hl/math/ViewVolume.h). HL_B2E9=view|all the unit native; HL_B2E9_VIEW=0|1 on / off; HL_MATH=0 turns everything off. Off by default; the gate hash is a placeholder, TO RETAKE by the integrator (nx2/hl_gates.py <gen> --hash 0x8025bcc0).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2e9.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2G12",
    "area": "native",
    "group": "Native engine",
@@ -2141,7 +2183,7 @@
    "files": [
     {
      "path": "host/hl_b2p21.c",
-     "line": 110
+     "line": 115
     }
    ],
    "default": "unset",
@@ -2255,6 +2297,69 @@
    "comment": "Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units named are native (their own name, as in each file's header) HL_B2R3_<NAME>=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default. Every gate hash is a placeholder (hex strings starting 00000000b2e7), TO RETAKE by the integrator from the one check build's lift (nx2/hl_gates.py <gen> --hash <addr>).",
    "documented_in": null,
    "source": "comment at host/hl_r3.h",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R4",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2r4.c",
+     "line": 117
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "One unit each, in this file (own switches and counters; the shared hl_math.c stays as it is). Units: planebox 0x80029240 the \"box against a plane set\" overlap test (hl/math/PlaneBox.h), a pure leaf: no stores, no callee HL_B2R4=<units | all> the units named native (OFF by default, as the other units of the batch: ON only after the check build's replay is clean and the unit is measured cheaper than the translation) HL_B2R4_PLANEBOX=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) The gates' hashes are placeholders (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 80029240; until then the lift leaves the function alone and the unit is inert). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x80029240 (or all) in a check build.",
+   "comment": "One unit each, in this file (own switches and counters; the shared hl_math.c stays as it is). Units: planebox 0x80029240 the \"box against a plane set\" overlap test (hl/math/PlaneBox.h), a pure leaf: no stores, no callee HL_B2R4=<units | all> the units named native (OFF by default, as the other units of the batch: ON only after the check build's replay is clean and the unit is measured cheaper than the translation) HL_B2R4_PLANEBOX=0|1 the one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) The gates' hashes are placeholders (TO RETAKE from the integrator's one check build: python -I nx2/hl_gates.py <gen> --hash 80029240; until then the lift leaves the function alone and the unit is inert). The write-log replay check of the generic module (hl_replay.c): HL_REPLAY=0x80029240 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r4.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R6",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2r6.c",
+     "line": 68
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.",
+   "comment": "A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r6.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R6_EPA",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2r6.c",
+     "line": 71
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.",
+   "comment": "A call it cannot answer exactly (a float flag, a NaN at a comparison, a range) declines: before the first store with no trace, after it with the work object put back from a snapshot and the translated function run from the start. HL_B2R6=epa|all the units named native; HL_B2R6_EPA=0|1 one unit off / on; HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hash is a placeholder (00000000b2e60002), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x8173b340 in a RX_STORE_LOG=1 build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r6.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -4145,6 +4250,10 @@
      "line": 102
     },
     {
+     "path": "host/hl_b2e9.c",
+     "line": 159
+    },
+    {
      "path": "host/hl_b2g12.c",
      "line": 352
     },
@@ -4242,7 +4351,7 @@
     },
     {
      "path": "host/hl_b2p21.c",
-     "line": 108
+     "line": 113
     },
     {
      "path": "host/hl_b2p31.c",
@@ -4255,6 +4364,14 @@
     {
      "path": "host/hl_b2r2.c",
      "line": 94
+    },
+    {
+     "path": "host/hl_b2r4.c",
+     "line": 115
+    },
+    {
+     "path": "host/hl_b2r6.c",
+     "line": 66
     },
     {
      "path": "host/hl_dac0.c",

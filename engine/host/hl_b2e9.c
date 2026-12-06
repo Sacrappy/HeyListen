@@ -185,7 +185,7 @@ static void start(void) {
 }
 
 /* placeholder hash (a hex string starting 00000000b2e9 never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 0x8025bcc0 */
-HL_GATE(8025bcc0, "00000000b2e90001") {
+HL_GATE(8025bcc0, "3025d9a1faddca04") {
     if (started != 1) start();   /* the translated callee is looked up here, before a replay can use it */
     if (hl_replay_wanted(&view_replay) && hl_replay_gate(&view_replay, c)) return 1;
     if (!on_view) return 0;

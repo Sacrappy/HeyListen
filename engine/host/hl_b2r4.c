@@ -159,7 +159,7 @@ static int gate(int i, int (*fn)(Ctx *), Ctx *c) {
 }
 
 /* 0x80029240: no gate of its own in any other file (a placeholder hash, TO RETAKE: the lift leaves the function alone until it is the lift's) */
-HL_GATE(80029240, "00000000b2e80001") {
+HL_GATE(80029240, "c326c3abc0d0de33") {
     if (hl_replay_wanted(&planebox_replay) && hl_replay_gate(&planebox_replay, c)) return 1;
     return gate(PLANEBOX, native_planebox, c);
 }
