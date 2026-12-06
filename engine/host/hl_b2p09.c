@@ -130,4 +130,4 @@ static int gate(P09Unit *u, HlReplayUnit *r, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hash (the 00000000b209 prefix never matches a lifted function): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash <addr> */
-HL_GATE(8035bf10, "bc2a5718a7b6a0e7") { return gate(&frame_unit, &frame_replay, native_frame, c); }
+HL_GATE(8035bf10, "01e73a3229472f8d") { return gate(&frame_unit, &frame_replay, native_frame, c); }

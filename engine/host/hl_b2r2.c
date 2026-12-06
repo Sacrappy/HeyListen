@@ -141,4 +141,4 @@ static int gate(int which, int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hashes (hex strings starting 00000000b2e6 never match): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash <addr> */
-HL_GATE(85751000, "82e022ce226bc120") { return gate(U_POWF, native_powf, c); }
+HL_GATE(85751000, "c33ae0c1c132253c") { return gate(U_POWF, native_powf, c); }

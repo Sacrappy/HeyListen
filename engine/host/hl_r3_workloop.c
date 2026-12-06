@@ -119,4 +119,4 @@ __attribute__((constructor)) static void workloop_switches(void) {
 }
 
 /* placeholder hash (a string starting 00000000b2e7 never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 80049280 */
-HL_GATE(80049280, "5cd8c35adcdcc159") { return r3_gate(&unit, &workloop_replay, native_workloop, at_exit_report, c); }
+HL_GATE(80049280, "9d7c2740d8d5994d") { return r3_gate(&unit, &workloop_replay, native_workloop, at_exit_report, c); }

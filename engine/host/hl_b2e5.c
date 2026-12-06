@@ -127,7 +127,7 @@ static void start(void) {
 }
 
 /* placeholder hash (a hex string starting 00000000b2e5 never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 0x80731c40 */
-HL_GATE(80731c40, "4721adcb886d603c") {
+HL_GATE(80731c40, "b77017f99895c95a") {
     if (started != 1) start();
     if (hl_replay_wanted(&planes_replay) && hl_replay_gate(&planes_replay, c)) return 1;
     if (!on) return 0;

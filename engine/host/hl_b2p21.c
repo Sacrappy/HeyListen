@@ -146,4 +146,4 @@ static int gate(int (*fn)(Ctx *, void *), Ctx *c) {
 }
 
 /* placeholder hash (never matches): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash 835c1d10 */
-HL_GATE(835c1d10, "f99702830dca7dbe") { return gate(native_mask, c); }
+HL_GATE(835c1d10, "9fd23022fbf6b48e") { return gate(native_mask, c); }

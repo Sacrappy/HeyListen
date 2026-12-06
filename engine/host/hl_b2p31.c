@@ -259,7 +259,7 @@ static void start(void) {
 }
 
 /* placeholder hashes (00000000b231...: never match): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash <addr> */
-HL_GATE(814ef920, "5f8eb5b559aa4988") { return gate(U_CURVE16, c); }
-HL_GATE(814efa00, "cf8d02cdc19b91d4") { return gate(U_CURVE8, c); }
-HL_GATE(81501180, "014b60e933719f0f") { return gate(U_ROWS, c); }
-HL_GATE(800a8120, "efd041b9fd3ba835") { return gate(U_RUNS, c); }
+HL_GATE(814ef920, "63044b66dbbd9041") { return gate(U_CURVE16, c); }
+HL_GATE(814efa00, "747885ac46f820ac") { return gate(U_CURVE8, c); }
+HL_GATE(81501180, "64edcc5ef2ec7742") { return gate(U_ROWS, c); }
+HL_GATE(800a8120, "908cf7a0d9c4e597") { return gate(U_RUNS, c); }
