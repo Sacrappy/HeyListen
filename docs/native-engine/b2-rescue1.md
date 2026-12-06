@@ -8,7 +8,7 @@ See `b2-p12.md`. New: `hl/math/ArmFma.h`, a TOTAL Arm FMADD (`arm_fmadd32(addend
 first thing `span_result` calls, after the table callback, so the unit never declines there). Test `engine/native/tests/arm_fma_test.cpp`: a NaN / invalid
 truth table, 35,152 table cases and 1.3 million random, cancellation and tiny-range cases against the CPU's own FMA3 (MXCSR DAZ/FTZ as FZ), hand cases of
 Arm's tininess-before-rounding flush, six mutants all failing. The header is separate from `ArmScalar.h` of `native/b2-g12` (names `kFma*`) so the two merge.
-Not yet done (needs the lift's runtime, see the end): a diff of `arm_fmadd32` against the kit's `recomp_fpe_fma32`.
+Also checked against the lift runtime's own exact FMADD (`recomp_fpe_fma32` of `a64_suyu.c`): `engine/tests/test_armfma_lift.py`, 4,000,000 triples (specials, NaNs, FZ off/on), same bits and FPSR flags (IXC apart): 0 differences. (So the replay will not report fpsr differences for `span`.)
 
 ## 2. 0x80731c40 (b2-p15): the volume-plane builder, DONE (all paths but the stale-register ones)
 Not an inverse-matrix leaf in the sense of the triage: x0 = a list (count word +0x490, 24 entries of 16 bytes from +0x494), x1 = a 3x4 block, x2 = a 4x4 block,
