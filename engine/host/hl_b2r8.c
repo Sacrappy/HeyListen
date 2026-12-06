@@ -155,7 +155,7 @@ __attribute__((constructor)) static void hl_b2r8_switches(void) {
 }
 
 /* placeholder hash, TO RETAKE (the lift leaves the function alone until it is the lift's) */
-HL_GATE(83647b20, "00000000b2ec0001") {
+HL_GATE(83647b20, "217ebd45cd28ea46") {
     if (__builtin_expect(started != 1, 0)) start();
     if (hl_replay_wanted(&b8_unit) && hl_replay_gate(&b8_unit, c)) return 1;   /* (a check build only) */
     if (rec_on) observe(c);
