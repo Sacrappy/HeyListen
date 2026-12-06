@@ -34,6 +34,14 @@ typedef struct HlB2P31Out {
 
 int hl_b2p31_curve(const HlB2P31In *in, HlB2P31Out *out);
 
+/* 0x81501180 (the bone-row loop): a guest read callback (1 when the bytes were copied) and the call's arguments; out receives the
+   64-byte matrices of [first, last) in order (cap bytes); 1 answered, 0 declined */
+typedef struct HlB2P31Mem {
+    int (*read)(void *ctx, uint64_t addr, void *p, uint64_t n);
+    void *ctx;
+} HlB2P31Mem;
+int hl_b2p31_rows(const HlB2P31Mem *mem, uint64_t recs, uint64_t mats, uint64_t table, int32_t first, int32_t last, uint8_t *out, uint32_t cap);
+
 #ifdef __cplusplus
 }
 #endif

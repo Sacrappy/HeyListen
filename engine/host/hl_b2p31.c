@@ -3,15 +3,16 @@
 /* (HeyListen native engine) NATIVE batch 2, packet P31 (TRIAGE1 group g9): two hot game functions answered natively, one unit each,
    in this file (own switches and counters; the shared hl_math.c stays as it is). Notes: docs/native-engine/b2-p31.md.
 
-   Units (the same segment evaluator, two table layouts):
+   Units:
      curve16  0x814ef920  a key's time on a segment of 16-bit (time, value) entries (the cursor kept in the caller's record)
      curve8   0x814efa00  the same on 8-bit entries
-   Both answer the float in s0 and write the cursor's coefficients when they compute a segment (the guest's own stores).
+     rows     0x81501180  the bone-row loop: 64-byte matrices per index from records, keys and matrices (hl/math/BoneRows.h)
+   The curves answer the float in s0 and write the cursor's coefficients when they compute a segment (the guest's own stores).
 
-   HL_B2P31=curve16,curve8 the units named (a list, or "all") native; HL_B2P31_<NAME>=0|1 the one unit off / on (CURVE16, CURVE8)
+   HL_B2P31=curve16,curve8,rows the units named (a list, or "all") native; HL_B2P31_<NAME>=0|1 the one unit off / on (CURVE16, CURVE8, ROWS)
    HL_MATH=0               nothing native (hl_math.c's switch, read here too)
    Off by default; the gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift. The replay check of
-   the generic module (hl_replay.c): HL_REPLAY=0x814ef920,0x814efa00 (or all) in a check build.
+   the generic module (hl_replay.c): HL_REPLAY=0x814ef920,0x814efa00,0x81501180 (or all) in a check build.
    A call is declined (the translated function runs; nothing written) for an FPCR with a bit but FZ set, a guest read that fails, an
    index outside the table, or any value outside the kernel's exact rules. Counters every 10 s and at exit. */
 #include "hl_host.h"
@@ -26,7 +27,7 @@
 
 #define FPCR_FZ (1ull << 24)
 
-enum { U_CURVE16, U_CURVE8, P31_UNITS };
+enum { U_CURVE16, U_CURVE8, U_ROWS, P31_UNITS };
 
 typedef struct {
     const char *name, *env;
@@ -37,6 +38,7 @@ typedef struct {
 static P31Unit units[P31_UNITS] = {
     [U_CURVE16] = {.name = "curve16", .env = "HL_B2P31_CURVE16", .wide = 1},
     [U_CURVE8] = {.name = "curve8", .env = "HL_B2P31_CURVE8", .wide = 0},
+    [U_ROWS] = {.name = "rows", .env = "HL_B2P31_ROWS"},
 };
 static volatile LONG started;
 
@@ -56,6 +58,8 @@ static int listed(const char *list, const char *name) {
 static void start(void);
 static void report(int force);
 static void report_at_exit(void) { report(1); }
+
+static int overlaps(uint64_t a, uint64_t an, uint64_t b, uint64_t bn) { return a < b + bn && b < a + an; }
 
 /* the stores of the native: logged while it is replayed (host/hl_replay.c), else the plain guest store */
 static void gstore(uint64_t a, const void *p, uint32_t n) { hl_replay_store(a, p, n); }
@@ -120,7 +124,43 @@ static int native_curve(Ctx *c, void *user) {
 HL_REPLAY_UNIT(curve16_replay, 0x814ef920ULL, "curve16", native_curve, (void *)&units[U_CURVE16].wide, HLR_V0, 0, 0, NULL)
 HL_REPLAY_UNIT(curve8_replay, 0x814efa00ULL, "curve8", native_curve, (void *)&units[U_CURVE8].wide, HLR_V0, 0, 0, NULL)
 
-static HlReplayUnit *const replays[P31_UNITS] = {&curve16_replay, &curve8_replay};
+/* ---- rows: 0x81501180(x0 context, w1 first, w2 last): for each index a 64-byte matrix written at mats + 64 i (the kernel is
+        hl/math/BoneRows.cpp; this host reads the context, the records, the keys and the matrices, and stores the call's output at the end) ---- */
+#define P31_ROWS_CAP (256u * 64u)
+static _Thread_local uint8_t rows_buf[P31_ROWS_CAP];
+
+static int rows_read(void *ctx, uint64_t a, void *p, uint64_t n) {
+    (void)ctx;
+    return hl_game_read(a, p, n);
+}
+
+static int native_rows(Ctx *c, void *user) {
+    (void)user;
+    P31Unit *u = &units[U_ROWS];
+    if (started != 1) start();
+    if (c->fpcr & ~FPCR_FZ) { InterlockedIncrement64(&u->d_fpcr); return 0; }
+    const uint64_t ctx = c->x[0];
+    const int32_t first = (int32_t)(uint32_t)c->x[1], last = (int32_t)(uint32_t)c->x[2];
+    if (last <= first) return 1;   /* the guest returns before it reads anything */
+    if ((int64_t)last - first > 256) { InterlockedIncrement64(&u->d_range); return 0; }
+    uint64_t p, tbl, recs, mats;
+    if (!rd(ctx, &p, 8) || !rd(p + 0x10, &tbl, 8) || !rd(ctx + 0x18, &recs, 8) || !rd(ctx + 0x20, &mats, 8)) {
+        InterlockedIncrement64(&u->d_ptr);
+        return 0;
+    }
+    /* the output range must not hold the context or the table pointer (the guest's stores would change what it reads) */
+    const uint64_t o0 = mats + 64ull * (uint64_t)(int64_t)first, o1 = mats + 64ull * (uint64_t)(int64_t)last;
+    if (overlaps(ctx, 0x28, o0, o1 - o0) || overlaps(p + 0x10, 8, o0, o1 - o0)) { InterlockedIncrement64(&u->d_range); return 0; }
+    HlB2P31Mem mem = {rows_read, NULL};
+    const uint32_t bytes = (uint32_t)(last - first) * 64u;
+    if (!hl_b2p31_rows(&mem, recs, mats, tbl, first, last, rows_buf, bytes)) { InterlockedIncrement64(&u->d_value); return 0; }
+    gstore(o0, rows_buf, bytes);
+    return 1;
+}
+
+HL_REPLAY_UNIT(rows_replay, 0x81501180ULL, "rows", native_rows, NULL, 0, 0, 0, NULL)
+
+static HlReplayUnit *const replays[P31_UNITS] = {&curve16_replay, &curve8_replay, &rows_replay};
 
 static int gate(int which, Ctx *c) {
     P31Unit *u = &units[which];
@@ -129,7 +169,7 @@ static int gate(int which, Ctx *c) {
     if (started != 1) start();
     if (!u->on) return 0;
     InterlockedIncrement64(&u->calls);
-    const int done = native_curve(c, &units[which].wide);
+    const int done = which == U_ROWS ? native_rows(c, NULL) : native_curve(c, &units[which].wide);
     if (done) InterlockedIncrement64(&u->answered);
     report(0);
     return done;
@@ -149,10 +189,11 @@ static void report(int force) {
     }
 }
 
-extern volatile int hl_gate_on_814ef920, hl_gate_on_814efa00;
+extern volatile int hl_gate_on_814ef920, hl_gate_on_814efa00, hl_gate_on_81501180;
 static void raise_gates(void) {
     hl_gate_on_814ef920 = units[U_CURVE16].on || hl_replay_wanted(&curve16_replay);
     hl_gate_on_814efa00 = units[U_CURVE8].on || hl_replay_wanted(&curve8_replay);
+    hl_gate_on_81501180 = units[U_ROWS].on || hl_replay_wanted(&rows_replay);
 }
 
 static int mode = 1;
@@ -195,3 +236,4 @@ static void start(void) {
 /* placeholder hashes (00000000b231...: never match): TO RETAKE by the integrator, nx2/hl_gates.py <gen> --hash <addr> */
 HL_GATE(814ef920, "00000000b2310001") { return gate(U_CURVE16, c); }
 HL_GATE(814efa00, "00000000b2310002") { return gate(U_CURVE8, c); }
+HL_GATE(81501180, "00000000b2310003") { return gate(U_ROWS, c); }

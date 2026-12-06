@@ -3,6 +3,7 @@
 // HeyListen native engine: the C surface (hl/c/hl_b2p31.h) over hl/math/CurveKernels.h. It decodes the table bytes the host hands over.
 #include "hl/c/hl_b2p31.h"
 
+#include "hl/math/BoneRows.h"
 #include "hl/math/CurveKernels.h"
 
 namespace {
@@ -45,4 +46,10 @@ extern "C" int hl_b2p31_curve(const HlB2P31In* in, HlB2P31Out* out) {
     out->stores = o.stores ? 1 : 0;
     for (int i = 0; i < 4; i++) out->coef[i] = o.coef[i];
     return 1;
+}
+
+extern "C" int hl_b2p31_rows(const HlB2P31Mem* mem, uint64_t recs, uint64_t mats, uint64_t table, int32_t first, int32_t last, uint8_t* out,
+                             uint32_t cap) {
+    const hl::math::BoneMem m{mem->read, mem->ctx};
+    return hl::math::bone_rows(m, recs, mats, table, first, last, out, cap);
 }
