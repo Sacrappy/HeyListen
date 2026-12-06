@@ -153,6 +153,27 @@ that it is undone, and counts `unlisted_atomic_calls` (not CLEAN): list that cal
 Report line: `callee records: R recorded, M calls mismatching; atomics: E logged, A calls mismatching, U taken twice by an unlisted callee; not replayed: N racy,
 W waited, X unsupported`. CLEAN needs `compared > 0` and every mismatch counter at 0; a unit whose calls were all racy or waited prints "nothing compared".
 
+### The game's LSE atomics (the lift's builtins)
+
+The game's atomics are LSE instructions (LDADD/LDCLR/LDSET/LDEOR, SWP, CAS, their min/max loops), which `nx2/insn.py` lifts as C builtins on `A64_PTR(...)`:
+`__atomic_fetch_add/and/or/xor`, `__atomic_exchange_n`, `__atomic_compare_exchange_n` (seq_cst). In a check build (RX_STORE_LOG=1) `nx2/rtgen.py`
+(`ALOG_OVERRIDE`, put into the generated a64.h) redefines those six names as macros that, while the thread's store log is on and the pointer is inside the
+guest window, report to `a64_slog_atomic`: kind 1 = the read-modify-write (old, new: the same event as a successful store-exclusive, also in the store
+log), kind 5 = a compare-exchange that failed (a load event, never paired with a store), kind 3 = wider than 8 bytes (CASP 128: unsupported). The macros
+are active only in the lifted chunks (`build.py` gives `code_*.c` `-DA64_LIFT_ATOMIC_LOG`; the runtime and the host never see them). **The lifted text is
+unchanged**, so no gate hash, text patch or probe pattern moves and a normal build has no trace of it. A `hl_replay_atomic_cas` that fails answers a kind-5
+event; a retry loop in the guest is a sequence of events the native matches call for call.
+Tests: `tests/test_lse_replay.py` (emission made by insn.py itself for LDADD/LDSET/LDCLR/SWP/CAS, replayed against natives that use the API: right, wrong
+operand, wrong address, failed CAS; and the text runs with no override).
+
+### The proof user: 0x81920000 (host/hl_replay_proof.c)
+
+TRIAGE1b's cheapest atomic-only function (49 instructions, one 64-bit `fetch_add`, a translated callee, no lock, no allocation) as a native unit on the API.
+It exists to be replayed (`HL_CHECK_GATE`, check builds only; `HL_REPLAY=0x81920000`). `tests/test_replay_proof.py` replays it against the real lifted text
+(copied from the lift work folder at test time, nothing kept in the repo) on 4000 random objects (both branches, the ladder): CLEAN; changing the
+native's multiplier or its add operand makes it DIFFERS, so the test does bite. The gate hash in the file is that of the lift when it was written: retake
+it with `python -I nx2/hl_gates.py <gen> --hash 81920000`. 0x80083960 (the brief's first choice) needs this API only for its 16 `fetch_add`; it stays next.
+
 ### Limits of the new part
 
 - Memory of an atomic word and of a lock word is rewound for the native run (the compare-exchange keeps another thread's concurrent change from being
@@ -163,7 +184,7 @@ W waited, X unsupported`. CLEAN needs `compared > 0` and every mismatch counter 
 - A translated callee that locks or allocates and is not listed runs twice (a lock twice can deadlock the check build). The triage's class C-callee
   rows say which callees to list.
 - The control run (`HL_REPLAY_CONTROL=1`, the translation twice) is not meaningful for a function with atomics or locks (the second run takes them again).
-- The A64_INLINE_RT experiment (inline exclusives in a64.h) is not hooked.
+- The A64_INLINE_RT experiment (inline exclusives in a64.h) is not hooked. The min/max LSE forms (a weak compare-exchange loop) log one kind-5 event per failed try.
 
 ## What the method cannot see (so a clean replay does not prove it)
 

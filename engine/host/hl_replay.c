@@ -165,13 +165,14 @@ void a64_slog_atomic(uint32_t kind, uint64_t a, uint32_t n, uint64_t old, uint64
     if (kind == 3) { if (!R.depth) R.unsup = 1; return; }
     if (kind == 2) { if (!R.depth) R.racy = 1; R.pend = -1; return; }
     hl_slog_stores(&cnt, &ov);
-    if (kind == 0) {
+    if (kind == 0 || kind == 5) {   /* (5: a failed compare-exchange of an LSE instruction: a load that no store follows, never paired) */
         if (R.depth) return;
         AEv *e = (AEv *)grow(R.ae, &R.capae, R.nae + 1, sizeof(AEv));
         if (!e) { R.over = 1; return; }
         R.ae = e;
         R.ae[R.nae] = (AEv){0, n, cnt, a, old, 0};
-        R.pend = (int)R.nae++;
+        R.pend = kind == 0 ? (int)R.nae : -1;
+        R.nae++;
         return;
     }
     /* kind 1: a store in the store log (so that the rewind, the byte compare and the aftermath cover it), and an event */
