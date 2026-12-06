@@ -42,8 +42,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOST = os.path.join(HERE, "..", "host")
 # HL_CHECK_GATE(804f5030, "<hash>"): a gate of a CHECK build only (JOBS13): asked for only when RX_STORE_LOG=1 (nx2/build.py),
 # so a normal build's lifted text has no line for it
-WANT_CHECK = re.compile(r'^HL_CHECK_GATE\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f]*)"\s*\)', re.M)
-WANT = re.compile(r'^HL_GATE\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f]*)"\s*\)', re.M)
+WANT_CHECK = re.compile(r'^HL_CHECK_GATE\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f/]*)"\s*\)', re.M)
+WANT = re.compile(r'^HL_GATE\(\s*([0-9a-f]{8})\s*,\s*"([0-9a-f/]*)"\s*\)', re.M)
 MARK = re.compile(r"^.*/\* hl gate ([0-9a-f]{8}) \*/\n", re.M)
 HEAD = "void f_%s(Ctx *__restrict A64_NOESC c) {\n"
 FORM = "form 3: gate line, presence line, step hooks"
@@ -698,7 +698,7 @@ def apply_text(s, want, steps=None, movies=None, lifts=None):
         line, present = gate_line(addr), present_line(addr)
         has = line in s[span[0]:span[1]]
         has_present = s[:span[0]].endswith(present)
-        if got != h:
+        if got not in h.split("/"):   # ("<hash of the normal lift>/<hash of the RX_STORE_LOG lift>": a unit whose text differs between the two builds names both)
             if has:
                 s = s[:span[0]] + s[span[0]:span[1]].replace(line, "", 1) + s[span[1]:]
             if has_present:
