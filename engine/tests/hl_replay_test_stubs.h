@@ -9,8 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef A64_H   /* (the oracle tests, tests/hl_oracle_env.h, include the real a64.h first: its Ctx and A64Fn) */
 typedef struct Ctx { uint64_t x[32]; uint64_t vreg[32][2]; uint64_t fpcr, fpsr; uint8_t n, z, c, v; } Ctx;
 typedef void (*A64Fn)(Ctx *);
+#endif
 extern uint8_t *rt_mem;
 /* (a test may use main-image addresses such as 0x84cd64d8: those fold into a 1 MB window above the first one, so rt_mem stays small) */
 #define HLT_FOLD(a) ((uint64_t)(a) < 0x100000ULL ? (uint64_t)(a) : 0x100000ULL + ((uint64_t)(a) & 0xfffffULL))
