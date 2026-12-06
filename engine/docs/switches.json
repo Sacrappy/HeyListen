@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1841,
+ "count": 1842,
  "switches": [
   {
    "name": "A64_",
@@ -2155,6 +2155,27 @@
    "use": null
   },
   {
+   "name": "HL_B2P31",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_b2p31.c",
+     "line": 228
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "HL_B2P31=curve16,curve8,rows,runs the units named (a list, or \"all\") native; HL_B2P31_<NAME>=0|1 the one unit off / on (CURVE16, CURVE8, ROWS, RUNS) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x814ef920,0x814efa00,0x81501180,0x800a8120 (or all) in a check build.",
+   "comment": "HL_B2P31=curve16,curve8,rows,runs the units named (a list, or \"all\") native; HL_B2P31_<NAME>=0|1 the one unit off / on (CURVE16, CURVE8, ROWS, RUNS) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders, TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module (hl_replay.c): HL_REPLAY=0x814ef920,0x814efa00,0x81501180,0x800a8120 (or all) in a check build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p31.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_B2P33",
    "area": "native",
    "group": "Native engine",
@@ -4222,6 +4243,10 @@
     {
      "path": "host/hl_b2p21.c",
      "line": 108
+    },
+    {
+     "path": "host/hl_b2p31.c",
+     "line": 226
     },
     {
      "path": "host/hl_b2p33.c",
