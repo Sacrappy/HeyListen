@@ -125,3 +125,22 @@ Calls per frame: the profile's counts are weighted over four scenes and cannot b
 75 to 240 thousand profile counts, i.e. acosf 140 to 440 calls a frame, atan2f 130 to 420, tanf 125 to 400, acos 75 to 245, expf 50 to 170, log10f and fmodf 10 to 35, cosf 225 to 725, sincosf 205 to 660, powf 145 to 465.
 The saving, summed over all threads (a CPU time, not a frame time): the seven new units together **0.01 to 0.03 ms a frame**; cosf, sincosf and powf together 0.02 to 0.07 ms a frame. The whole libm family is
 about 0.3 % of the process's samples. These units are exact and cheap to keep, but they are not where the frame time is; `HL_LIBM_LOG=1` prints the real calls a frame (calls per 10 s over fps) on the next run.
+
+## Exactness coverage (the harness, all against the plain lift)
+
+Every one-argument function over **all 2^32 float bit patterns** (every NaN payload, infinity, subnormal; FPCR = 0), 0 differences in v0 (all 128 bits), d8 / d9 (all 128 bits),
+FPSR (every bit but IXC; IXC never missing), stores, x19..x30 and sp, over the answered inputs:
+
+| unit | answered | declined (reason) |
+|---|---|---|
+| acosf | 2,130,706,434 (every |x| < 1, and +-1) | |x| > 1, infinity, NaN |
+| atanf | 4,278,190,082 | subnormals (16,777,214) |
+| tanf | 247,751,598 (|x| up to the fourth range, zero) | larger, tiny non-zero, NaN, infinity |
+| expf | 2,237,574,224 (|x| < 88 with a normal result) | |x| >= 88, subnormal results, NaN, infinity |
+| log10f | 2,139,095,040 (positive normals, infinity and NaN passed through) | zero, negatives, subnormals |
+| cosf, sincosf (hl_b2p19) | 2,229,272,578 each (|x| <= 120 ...) | the rest; checked after the IXC fix below |
+
+Two-argument and double: atan2f 100 M random and special pairs + 1.1 G pairs with one operand fixed at a special value and the other swept (stride 61 over all patterns); fmodf the same
+(100 M + 563 M); powf 100 M pairs (25.3 M answered); acos 300 M random / edge doubles. 0 differences everywhere. FZ (FPCR.FZ): all subnormal operands, 200 M random patterns per
+one-argument function and 60 M pairs: 0 differences. The first exhaustive run of cosf found two inputs where the guest raises IXC and the unit did not; `CosSinf.cpp` now sets it on every polynomial path.
+IXC set by the native where the guest raised none: acosf 2 inputs, atan2f about 1.3 % of its pairs (exact quotients), powf 0.05 %: harmless.
