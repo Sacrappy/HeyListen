@@ -204,6 +204,13 @@ struct FineScope {
     FineScope(const FineScope&) = delete;
     FineScope& operator=(const FineScope&) = delete;
 };
+// (REPLAY1, R2: RX_VK_PROF_FINE with RX_VK_PARLOCK_STATS) the fine sections and counts by a draw's place in its segment: draws 0-31,
+// 32-127, 128 and on. A thread's sums are taken at each block's start and end (vk_replay.cpp's par_block_close), so a place's line
+// says what its draws did (counts a draw: the structural part, pushes, binds, dynamic state) and how long each section took (us a draw:
+// the same counts at a higher cost is the cache-cold part)
+constexpr int kPlaceBins = 3;
+std::atomic<int64_t> place_ns[kPlaceBins][FT_COUNT], place_n[kPlaceBins][FC_COUNT];
+thread_local int64_t place_snap_ns[FT_COUNT], place_snap_n[FC_COUNT];
 #define FINE_SCOPE(ph) FineScope fine_scope_##ph(ph)
 #define FINE_N(c, n) do { if (g_fine) fine_n[c] += (n); } while (0)
 #define FINE_X(c, n) (g_fine ? (void)(fine_n[c] += (n)) : (void)0)   // (the same, as an expression)
@@ -13514,6 +13521,39 @@ void dry_mark_written(NvnState& s, bool compute, bool first) {
         }
 }
 
+void draw_place_begin() {   // (REPLAY1 R2: a block of a segment's draws begins on this thread)
+    if (!g_fine) return;
+    FineTls& t = fine_t();
+    std::memcpy(place_snap_ns, t.ns, sizeof place_snap_ns), std::memcpy(place_snap_n, t.n, sizeof place_snap_n);
+}
+void draw_place_end(int block) {   // (block: the block of 32 that ends; 0, 1-3, 4 and on are the three bins)
+    if (!g_fine) return;
+    const int b = block <= 0 ? 0 : block < 4 ? 1 : 2;
+    FineTls& t = fine_t();
+    for (int i = 0; i < FT_COUNT; i++) place_ns[b][i].fetch_add(t.ns[i] - place_snap_ns[i], std::memory_order_relaxed);
+    for (int i = 0; i < FC_COUNT; i++) place_n[b][i].fetch_add(t.n[i] - place_snap_n[i], std::memory_order_relaxed);
+}
+void draw_place_report() {
+    if (!g_fine) return;
+    static const char* const bn[kPlaceBins] = {"draws 0-31", "draws 32-127", "draws 128 on"};
+    static const int secs[] = {FT_TOTAL, FT_BUILD, FT_TEX, FT_TEXMISS, FT_UBO, FT_STORAGE, FT_BANK, FT_PROGRAM, FT_PIPELINE, FT_BINDPL, FT_BINDDESC,
+                               FT_PUSHCALL, FT_PUSHC, FT_DYN, FT_VERTEX, FT_DRAWCALL, FT_HAZARD, FT_PRE, FT_POST};
+    static const int cnts[] = {FC_BUILDS, FC_PUSH_FULL, FC_PUSH_DELTA, FC_PUSH_DESCS, FC_BIND_PIPE, FC_DYN_FULL, FC_DYN_CALLS, FC_VBIND, FC_IBIND,
+                               FC_PUSHC, FC_PIPE_FAST, FC_PIPE_MAP, FC_TEX_HIT, FC_TEX_MISS, FC_MISS_HANDLE, FC_BANK_FILLS, FC_UBO_CALLS};
+    for (int b = 0; b < kPlaceBins; b++) {
+        const double d = (double)place_n[b][FC_DRAWS].exchange(0);
+        int64_t ns[FT_COUNT], n[FC_COUNT];
+        for (int i = 0; i < FT_COUNT; i++) ns[i] = place_ns[b][i].exchange(0);
+        for (int i = 0; i < FC_COUNT; i++) n[i] = i == FC_DRAWS ? 0 : place_n[b][i].exchange(0);
+        if (d <= 0) continue;
+        char line[2400];
+        int k = snprintf(line, sizeof line, "vk: r2 by place, %s: %.0f draws; us a draw:", bn[b], d);
+        for (int i : secs) k += snprintf(line + k, sizeof line - k, " %s %.3f,", kFineT[i], ns[i] / 1e3 / d);
+        k += snprintf(line + k, sizeof line - k, " counts a draw:");
+        for (int i : cnts) k += snprintf(line + k, sizeof line - k, " %s %.2f,", kFineC[i], n[i] / d);
+        logf("%s", line);
+    }
+}
 void draw_stats(int64_t* draws, int64_t* skipped, int64_t* dispatches, int64_t* pipes) {
     *draws = st_draws, *skipped = st_skipped, *dispatches = st_dispatches, *pipes = st_pipelines.load();
 }

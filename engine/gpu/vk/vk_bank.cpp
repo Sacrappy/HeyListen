@@ -146,7 +146,7 @@ void register_texture(int id, const nvn_tex* t, const nvn_view* v) {
     v = (const nvn_view*)descriptor_ok(v, sizeof(nvn_view));   // a bad view only loses the view
     register_texture_copy(id, *t, v);
 }
-std::atomic<int64_t> r1_reg_n{0}, r1_reg_same{0};
+std::atomic<int64_t> r1_reg_n{0}, r1_reg_same{0}, r1_reg_fp_slot{0}, r1_reg_fp_seen{0};
 bool reg_same_on() {
     static const bool env = getenv("RX_VK_REG_SAME") && atoi(getenv("RX_VK_REG_SAME")) != 0;
     const int a = r1_arm_now();
@@ -180,6 +180,25 @@ void register_texture_copy(int id, const nvn_tex& tex, const nvn_view* v) {
         if (same) {
             r1_reg_same.fetch_add(1, std::memory_order_relaxed);
             if (reg_same_on()) return;
+        }
+        if (r1_timing_on()) {   // (REPLAY1 R1: the storage fingerprint, TEXRES1's: the texture as stored and viewed, not its serial, pool or offset)
+            nvn_tex c = *t;
+            c.magic = 0, c.pool = nullptr, c.off = 0, c.serial = 0;
+            uint64_t h = 1469598103934665603ull;
+            const auto mixb = [&](const void* p, size_t n) {
+                for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t*)p)[i]) * 1099511628211ull;
+            };
+            mixb(&c, sizeof c);
+            if (v) mixb(v, sizeof *v);
+            h |= 1;
+            static std::vector<uint64_t> slot_fp;
+            static std::unordered_map<uint64_t, uint32_t> fp_seen;
+            if ((size_t)id >= slot_fp.size()) slot_fp.resize((size_t)id + 1024);
+            if (r.ok && !r.released && slot_fp[id] == h) r1_reg_fp_slot.fetch_add(1, std::memory_order_relaxed);
+            else if (fp_seen.count(h)) r1_reg_fp_seen.fetch_add(1, std::memory_order_relaxed);
+            if (fp_seen.size() > (1u << 16)) fp_seen.clear();
+            fp_seen[h]++;
+            slot_fp[id] = h;
         }
     }
     if (r.ok) {

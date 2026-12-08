@@ -579,7 +579,48 @@ NV(nvnTexturePoolInitialize) {
 }
 NV(nvnTexturePoolFinalize) {}
 NV(nvnTexturePoolSetDebugLabel) {}
-NV(nvnTexturePoolRegisterTexture) { rx_nvn_register_texture(I(1), (const nvn_tex *)P(2), (const nvn_view *)P(3)); }
+/* (REPLAY1 R1, HL_REG_LR_STAT=1, off: logging only) the texture registrations by the guest call site (lr): every 100,000 registrations a
+   line of the 12 busiest sites, registrations a frame each, with and without a view */
+static int reg_lr_on(void) {
+    static volatile LONG v = -1;
+    if (v < 0) { const char *e = getenv("HL_REG_LR_STAT"); v = e && atoi(e) != 0; }
+    return v;
+}
+static void reg_lr_note(uint64_t lr, int view) {
+    enum { N = 128 };
+    static volatile LONG64 key[N], cnt[N], vcnt[N], total, p0;
+    const uint64_t k = lr | 1;
+    for (unsigned i = (unsigned)((k * 0x9E3779B97F4A7C15ull) >> 57), n = 0; n < N; n++, i = (i + 1) % N) {
+        LONG64 have = key[i];
+        if (!have) have = InterlockedCompareExchange64(&key[i], (LONG64)k, 0), have = have ? have : (LONG64)k;
+        if ((uint64_t)have != k) continue;
+        InterlockedIncrement64(&cnt[i]);
+        if (view) InterlockedIncrement64(&vcnt[i]);
+        break;
+    }
+    extern volatile LONG64 hos_present_count;
+    const LONG64 t = InterlockedIncrement64(&total);
+    if (t % 100000) return;
+    const LONG64 pn = hos_present_count, frames = pn - p0 > 0 ? pn - p0 : 1;
+    p0 = pn;
+    char line[1600];
+    int o = snprintf(line, sizeof line, "nvn: texture registrations by call site (HL_REG_LR_STAT), %lld frames:", (long long)frames);
+    for (int r = 0; r < 12; r++) {   /* (the busiest left, each taken once) */
+        int best = -1;
+        for (int i = 0; i < N; i++)
+            if (key[i] && cnt[i] > 0 && (best < 0 || cnt[i] > cnt[best])) best = i;
+        if (best < 0) break;
+        o += snprintf(line + o, sizeof line - o, " lr %#llx %.1f a frame (%.1f with a view);", (unsigned long long)(key[best] & ~1ull),
+                      (double)cnt[best] / (double)frames, (double)vcnt[best] / (double)frames);
+        cnt[best] = -cnt[best];   /* (marked as told) */
+    }
+    for (int i = 0; i < N; i++) cnt[i] = 0, vcnt[i] = 0;
+    hos_log("%s", line);
+}
+NV(nvnTexturePoolRegisterTexture) {
+    if (reg_lr_on()) reg_lr_note(c->x[30], P(3) != NULL);
+    rx_nvn_register_texture(I(1), (const nvn_tex *)P(2), (const nvn_view *)P(3));
+}
 NV(nvnSamplerPoolInitialize) {
     nvn_dpool *o = (nvn_dpool *)P(0);
     o->pool = (const nvn_pool *)P(1);

@@ -377,10 +377,13 @@ bool r1_timing_on();
 bool r1_prof_on();
 void r1_on_present();
 int r1_arm_now();
+void draw_place_begin();          // (REPLAY1 R2, vk_draw.cpp: the fine sections by a draw's place in its segment)
+void draw_place_end(int block);
+void draw_place_report();
 int64_t r1_draws_now();   // (-1: no rotation; 0 / 1: the current window's arm)
 extern std::atomic<int64_t> r1_ot_busy_ns, r1_ot_jobs;
 extern std::atomic<int64_t> r1_sub_ns[4];
-extern std::atomic<int64_t> r1_reg_n, r1_reg_same;   // (vk_bank.cpp: texture registrations, and those the same as the slot held)
+extern std::atomic<int64_t> r1_reg_n, r1_reg_same, r1_reg_fp_slot, r1_reg_fp_seen;   // (R1: fingerprint the same at the slot (serial aside) / seen before at another id)   // (vk_bank.cpp: texture registrations, and those the same as the slot held)
 extern std::atomic<int64_t> r1_job_ns[8], r1_job_n[8];
 extern std::atomic<int64_t> r1_seg_ns, r1_seg_n;   // (record_segment: segments recorded, their time summed over the threads)   // (the order thread's jobs by kind)
 struct ParLock {

@@ -11507,6 +11507,7 @@ std::atomic<int64_t> par_parts[6];   // (setup, lead, draws, tail, finish ns; se
 void par_block_close(int draws) {
     if (par_seg_draw <= 0 || draws <= 0) return;
     const int b = std::min((par_seg_draw - 1) / 32, kParBlocks - 1);
+    draw_place_end((par_seg_draw - 1) / 32);   // (REPLAY1 R2)
     par_blocks[b].draws.fetch_add(draws, std::memory_order_relaxed);
     par_blocks[b].ns.fetch_add(par_now_ns() - par_block_t0, std::memory_order_relaxed);
     par_blocks[b].locks.fetch_add(par_block_locks, std::memory_order_relaxed);
@@ -11547,6 +11548,7 @@ void par_stats_segment(bool begin) {
     }
     par_seg_draw = 0;
     par_block_t0 = par_now_ns(), par_block_locks = 0;
+    draw_place_begin();   // (REPLAY1 R2)
 }
 void par_stats_segment_parts(int64_t t0, int64_t ta, int64_t tc, int64_t t1) {
     if (!par_stats_on) return;
@@ -11562,6 +11564,7 @@ void par_stats_draw() {
     if (par_seg_draw > 0 && par_seg_draw % 32 == 0) {
         par_block_close(32);
         par_block_t0 = par_now_ns(), par_block_locks = 0;
+        draw_place_begin();   // (REPLAY1 R2)
     }
     par_seg_draw++;
 }
@@ -11611,6 +11614,7 @@ void par_stats_log() {
                           b == kParBlocks - 1 ? 9999 : b * 32 + 31, ns / 1e3 / (double)d, (double)lk / (double)d);
     }
     logf("vk: parallel replay, a draw by its place in its segment:%s", n ? line : " none");
+    draw_place_report();   // (REPLAY1 R2: the fine sections by place, with RX_VK_PROF_FINE)
     {
         int64_t v[6];
         for (int k = 0; k < 6; k++) v[k] = par_parts[k].exchange(0);
@@ -11699,7 +11703,7 @@ void r1_on_present() {
     static const double at_s = getenv("RX_VK_R1_ROTATE_AT") ? atof(getenv("RX_VK_R1_ROTATE_AT")) : 45.0;
     static int64_t first = 0, w_start = 0, c_start = 0, p0 = 0, busy0 = 0, jobs0 = 0, yields0 = 0, pw0 = 0;
     static ReplayWall rw0;
-    static int64_t dw0[3], sub0[4], reg0[2], jn0[8], jt0[8], sg0[3];
+    static int64_t dw0[3], sub0[4], reg0[4], jn0[8], jt0[8], sg0[3];
     static int k = 0, arm = -1, ai = 0;
     static bool counting = false;
     static double sum_s[16], sum_p[16], sum_busy[16];
@@ -11716,7 +11720,7 @@ void r1_on_present() {
         yields0 = par_prio_yields.load(), pw0 = par_prio_waits_ns.load(), rw0 = rwall;
         dw0[0] = drvwall.qs_ns.load(), dw0[1] = drvwall.qs_n.load(), dw0[2] = drvwall.rw_ns.load();
         for (int i = 0; i < 4; i++) sub0[i] = r1_sub_ns[i].load();
-        reg0[0] = r1_reg_n.load(), reg0[1] = r1_reg_same.load();
+        reg0[0] = r1_reg_n.load(), reg0[1] = r1_reg_same.load(), reg0[2] = r1_reg_fp_slot.load(), reg0[3] = r1_reg_fp_seen.load();
         sg0[0] = r1_seg_n.load(), sg0[1] = r1_seg_ns.load(), sg0[2] = r1_draws_now();
         for (int i = 0; i < 8; i++) jn0[i] = r1_job_n[i].load(), jt0[i] = r1_job_ns[i].load();
     }
@@ -11728,7 +11732,7 @@ void r1_on_present() {
              "replay wall a frame: submissions %.3f, dry pass %.3f, segments' recording and wait %.3f, recorded whole %.3f, memory work %.3f; "
              "early steps: dry loop %.3f, own segment %.3f, waits and submits %.3f; queue submits %.1f (%.3f ms), slot waits %.3f ms; "
              "ParLock priority: %.1f worker pauses, the order thread waited %.3f ms; submitting threads: %.1f submits, submit_order_mu wait %.3f ms, "
-             "capture %.3f ms, whole %.3f ms; registrations %.1f (the same %.1f); jobs by kind (n, ms): submit %.1f %.3f, present %.1f %.3f, "
+             "capture %.3f ms, whole %.3f ms; registrations %.1f (the same %.1f; the same storage at the slot, serial aside %.1f; a storage seen at another id %.1f); jobs by kind (n, ms): submit %.1f %.3f, present %.1f %.3f, "
              "texture released %.1f %.3f, program released %.1f %.3f, register texture %.1f %.3f, register sampler %.1f %.3f, event %.1f %.3f; "
              "segments recorded %.1f, %.3f ms summed over the threads; draws %.0f",
              k, arm, (long long)(presents_now - p0), s, fr / s, s * 1e6 / fr, ms(r1_ot_busy_ns.load(), busy0), (r1_ot_jobs.load() - jobs0) / fr,
@@ -11737,7 +11741,7 @@ void r1_on_present() {
              ms(rwall.early_ns[8], rw0.early_ns[8]), (drvwall.qs_n.load() - dw0[1]) / fr, ms(drvwall.qs_ns.load(), dw0[0]),
              ms(drvwall.rw_ns.load(), dw0[2]), (par_prio_yields.load() - yields0) / fr, ms(par_prio_waits_ns.load(), pw0),
              (r1_sub_ns[3].load() - sub0[3]) / fr, ms(r1_sub_ns[0].load(), sub0[0]), ms(r1_sub_ns[1].load(), sub0[1]), ms(r1_sub_ns[2].load(), sub0[2]),
-             (r1_reg_n.load() - reg0[0]) / fr, (r1_reg_same.load() - reg0[1]) / fr,
+             (r1_reg_n.load() - reg0[0]) / fr, (r1_reg_same.load() - reg0[1]) / fr, (r1_reg_fp_slot.load() - reg0[2]) / fr, (r1_reg_fp_seen.load() - reg0[3]) / fr,
              (r1_job_n[0].load() - jn0[0]) / fr, ms(r1_job_ns[0].load(), jt0[0]), (r1_job_n[1].load() - jn0[1]) / fr, ms(r1_job_ns[1].load(), jt0[1]),
              (r1_job_n[2].load() - jn0[2]) / fr, ms(r1_job_ns[2].load(), jt0[2]), (r1_job_n[3].load() - jn0[3]) / fr, ms(r1_job_ns[3].load(), jt0[3]),
              (r1_job_n[4].load() - jn0[4]) / fr, ms(r1_job_ns[4].load(), jt0[4]), (r1_job_n[5].load() - jn0[5]) / fr, ms(r1_job_ns[5].load(), jt0[5]),
