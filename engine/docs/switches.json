@@ -4862,7 +4862,7 @@
    "files": [
     {
      "path": "host/hl_libm.c",
-     "line": 124
+     "line": 125
     }
    ],
    "default": "unset",
@@ -4883,7 +4883,7 @@
    "files": [
     {
      "path": "host/hl_libm.c",
-     "line": 134
+     "line": 135
     }
    ],
    "default": "unset",
@@ -5190,7 +5190,7 @@
     },
     {
      "path": "host/hl_libm.c",
-     "line": 122
+     "line": 123
     },
     {
      "path": "host/hl_math.c",
@@ -6103,7 +6103,7 @@
    "files": [
     {
      "path": "host/hl_libm.c",
-     "line": 126
+     "line": 127
     },
     {
      "path": "host/hl_native_defaults.c",

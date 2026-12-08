@@ -10507,7 +10507,7 @@ One gate's work: the replay check when asked for, then the unit when it is on; a
 
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:134`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:135`.
 
 #### `HL_MATH_CHECK` - diagnostic
 
@@ -12019,7 +12019,7 @@ HL_LIBM unset = all on. HL_LIBM=acosf,atanf,...|all exactly the units named nati
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:124`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:125`.
 
 #### `HL_LOWEND` - developer
 
@@ -12359,7 +12359,7 @@ Runs before every unit's own constructor (priority 101) and only fills a switch 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:126` and 1 more place.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:127` and 1 more place.
 
 #### `HL_NODETICK` - developer
 
