@@ -376,11 +376,13 @@ void r1_init_ot();
 bool r1_timing_on();
 bool r1_prof_on();
 void r1_on_present();
-int r1_arm_now();   // (-1: no rotation; 0 / 1: the current window's arm)
+int r1_arm_now();
+int64_t r1_draws_now();   // (-1: no rotation; 0 / 1: the current window's arm)
 extern std::atomic<int64_t> r1_ot_busy_ns, r1_ot_jobs;
 extern std::atomic<int64_t> r1_sub_ns[4];
 extern std::atomic<int64_t> r1_reg_n, r1_reg_same;   // (vk_bank.cpp: texture registrations, and those the same as the slot held)
-extern std::atomic<int64_t> r1_job_ns[8], r1_job_n[8];   // (the order thread's jobs by kind)
+extern std::atomic<int64_t> r1_job_ns[8], r1_job_n[8];
+extern std::atomic<int64_t> r1_seg_ns, r1_seg_n;   // (record_segment: segments recorded, their time summed over the threads)   // (the order thread's jobs by kind)
 struct ParLock {
     bool on;
     int site = -1;

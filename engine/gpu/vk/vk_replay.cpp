@@ -4035,7 +4035,9 @@ void record_segment(VkCommandBuffer& cmd, const Segment& g) {
     full_barrier(cmd);   // (after what the command buffers before it did)
     if (occ_mode() == 6) gate_segment_begin(cmd, g);
     const int64_t sm1 = sm ? wall_now() : 0;
+    const int64_t r1t0 = r1_timing_on() ? wall_now() : 0;   // (REPLAY1: segments' recording summed over the threads, a frame)
     replay(cmd, s, g.p, g.end);
+    if (r1t0) r1_seg_ns.fetch_add(wall_now() - r1t0, std::memory_order_relaxed), r1_seg_n.fetch_add(1, std::memory_order_relaxed);
     const int64_t sm2 = sm ? wall_now() : 0;
     if (occ_mode() == 6) occ_gate_segment_end(), gate_cur = 0;
     end_pass(cmd);
@@ -5042,6 +5044,10 @@ int64_t mid_seg_min() {
 /// The draws and dispatches one segment is cut at (replay_handle's `per`)
 int64_t par_seg_per() {
     static const int64_t v = getenv("RX_VK_PARALLEL_SEG") ? std::max(32, atoi(getenv("RX_VK_PARALLEL_SEG"))) : fine_segments() ? 128 : 160;
+    // (REPLAY1, RX_VK_R1_ROTATE: an arm with bit 8 cuts segments of RX_VK_R1_SEG (256) draws and dispatches: fewer segment starts)
+    static const int64_t r1_seg = getenv("RX_VK_R1_SEG") ? std::max(32, atoi(getenv("RX_VK_R1_SEG"))) : 256;
+    const int a = r1_arm_now();
+    if (a > 0 && (a & 8)) return r1_seg;
     return v;
 }
 /// The draws and dispatches of a command buffer's stream from h to its end, by the ops' headers alone (the ops replay() counts in
@@ -5217,7 +5223,7 @@ const uint8_t* replay_handle(VkCommandBuffer& cmd, const uint8_t* h, bool may_st
     if (presync_kick_at && !seg_early_on() && (pk_big_last >> pk_this & 1)) presync_early_start(), presync_kick_at = 0;
     // (segments of ~RX_VK_PARALLEL_SEG draws and dispatches (default 160), taken in order by the threads and submitted
     // as each is done with those before it: the GPU starts on the first while the rest are recorded)
-    static const int64_t per = getenv("RX_VK_PARALLEL_SEG") ? std::max(32, atoi(getenv("RX_VK_PARALLEL_SEG"))) : fine_segments() ? 128 : 160;
+    const int64_t per = par_seg_per();   // (REPLAY1: the same value, or RX_VK_R1_SEG in a rotation arm with bit 8)
     // (TICK-050) RX_VK_PARALLEL_ROUNDS=1: no more segments than recorders, so that they are all recorded in one round (TICK-049:
     // ~830 draws gave 5 segments on 4 workers, the fifth recorded alone after the others). RX_VK_PARALLEL_SELF=1 (with it): the
     // replay thread records the first segment itself instead of only waiting, one recorder more; =2: it also takes segments
@@ -11635,7 +11641,8 @@ thread_local bool par_prio_self = false;
 thread_local int par_depth = 0;
 std::atomic<int64_t> r1_ot_busy_ns{0}, r1_ot_jobs{0};
 std::atomic<int64_t> r1_sub_ns[4];
-std::atomic<int64_t> r1_job_ns[8], r1_job_n[8];   // (ot_submit: submit_order_mu's wait, the capture, the whole, the calls)
+std::atomic<int64_t> r1_job_ns[8], r1_job_n[8];
+std::atomic<int64_t> r1_seg_ns{0}, r1_seg_n{0};   // (ot_submit: submit_order_mu's wait, the capture, the whole, the calls)
 std::atomic<int> r1_arm{-1};   // (-1: no rotation, the switches as set; 0 / 1: the window's arm)
 bool parlock_prio_mode() {
     static const bool v = getenv("RX_VK_PARLOCK_PRIO") && atoi(getenv("RX_VK_PARLOCK_PRIO")) != 0;
@@ -11650,8 +11657,13 @@ double r1_rotate_s() {
     return v;
 }
 bool r1_timing_on() { return r1_prof_on() || r1_rotate_s() > 0; }
+int64_t r1_draws_now() {
+    int64_t d = 0, sk, di, pl;
+    draw_stats(&d, &sk, &di, &pl);
+    return d;
+}
 int r1_arm_now() { return r1_arm.load(std::memory_order_acquire); }
-void r1_apply_arm(int a) {   // (the switches the arm turns on, a bit each: 1 ParLock's priority, 2 RX_VK_R1_MID_SEG, 4 RX_VK_REG_SAME (vk_bank.cpp); with no rotation (-1) each as set)
+void r1_apply_arm(int a) {   // (the switches the arm turns on, a bit each: 1 ParLock's priority, 2 RX_VK_R1_MID_SEG, 4 RX_VK_REG_SAME (vk_bank.cpp), 8 RX_VK_R1_SEG; with no rotation (-1) each as set)
     r1_arm.store(a, std::memory_order_release);
     par_prio_enabled.store(a < 0 ? parlock_prio_mode() : (a & 1) != 0, std::memory_order_release);
 }
@@ -11664,7 +11676,7 @@ const std::vector<int>& r1_arms() {
         size_t i = 0;
         while (i < str.size()) {
             const size_t j = str.find(',', i);
-            r.push_back(std::clamp(atoi(str.substr(i, j == std::string::npos ? std::string::npos : j - i).c_str()), 0, 7));
+            r.push_back(std::clamp(atoi(str.substr(i, j == std::string::npos ? std::string::npos : j - i).c_str()), 0, 15));
             if (j == std::string::npos) break;
             i = j + 1;
         }
@@ -11687,11 +11699,11 @@ void r1_on_present() {
     static const double at_s = getenv("RX_VK_R1_ROTATE_AT") ? atof(getenv("RX_VK_R1_ROTATE_AT")) : 45.0;
     static int64_t first = 0, w_start = 0, c_start = 0, p0 = 0, busy0 = 0, jobs0 = 0, yields0 = 0, pw0 = 0;
     static ReplayWall rw0;
-    static int64_t dw0[3], sub0[4], reg0[2], jn0[8], jt0[8];
+    static int64_t dw0[3], sub0[4], reg0[2], jn0[8], jt0[8], sg0[3];
     static int k = 0, arm = -1, ai = 0;
     static bool counting = false;
-    static double sum_s[8], sum_p[8], sum_busy[8];
-    static int nwin[8];
+    static double sum_s[16], sum_p[16], sum_busy[16];
+    static int nwin[16];
     const int64_t now = wall_now();
     if (!first) first = now;
     if (!w_start) {
@@ -11705,6 +11717,7 @@ void r1_on_present() {
         dw0[0] = drvwall.qs_ns.load(), dw0[1] = drvwall.qs_n.load(), dw0[2] = drvwall.rw_ns.load();
         for (int i = 0; i < 4; i++) sub0[i] = r1_sub_ns[i].load();
         reg0[0] = r1_reg_n.load(), reg0[1] = r1_reg_same.load();
+        sg0[0] = r1_seg_n.load(), sg0[1] = r1_seg_ns.load(), sg0[2] = r1_draws_now();
         for (int i = 0; i < 8; i++) jn0[i] = r1_job_n[i].load(), jt0[i] = r1_job_ns[i].load();
     }
     if (now - w_start < (int64_t)(win * 1e9)) return;
@@ -11716,7 +11729,8 @@ void r1_on_present() {
              "early steps: dry loop %.3f, own segment %.3f, waits and submits %.3f; queue submits %.1f (%.3f ms), slot waits %.3f ms; "
              "ParLock priority: %.1f worker pauses, the order thread waited %.3f ms; submitting threads: %.1f submits, submit_order_mu wait %.3f ms, "
              "capture %.3f ms, whole %.3f ms; registrations %.1f (the same %.1f); jobs by kind (n, ms): submit %.1f %.3f, present %.1f %.3f, "
-             "texture released %.1f %.3f, program released %.1f %.3f, register texture %.1f %.3f, register sampler %.1f %.3f, event %.1f %.3f",
+             "texture released %.1f %.3f, program released %.1f %.3f, register texture %.1f %.3f, register sampler %.1f %.3f, event %.1f %.3f; "
+             "segments recorded %.1f, %.3f ms summed over the threads; draws %.0f",
              k, arm, (long long)(presents_now - p0), s, fr / s, s * 1e6 / fr, ms(r1_ot_busy_ns.load(), busy0), (r1_ot_jobs.load() - jobs0) / fr,
              ms(rwall.submit_ns, rw0.submit_ns), ms(rwall.dry_ns, rw0.dry_ns), ms(rwall.seg_ns, rw0.seg_ns), ms(rwall.whole_ns, rw0.whole_ns),
              ms(rwall.mem_ns, rw0.mem_ns), ms(rwall.early_ns[5], rw0.early_ns[5]), ms(rwall.early_ns[7], rw0.early_ns[7]),
@@ -11727,12 +11741,13 @@ void r1_on_present() {
              (r1_job_n[0].load() - jn0[0]) / fr, ms(r1_job_ns[0].load(), jt0[0]), (r1_job_n[1].load() - jn0[1]) / fr, ms(r1_job_ns[1].load(), jt0[1]),
              (r1_job_n[2].load() - jn0[2]) / fr, ms(r1_job_ns[2].load(), jt0[2]), (r1_job_n[3].load() - jn0[3]) / fr, ms(r1_job_ns[3].load(), jt0[3]),
              (r1_job_n[4].load() - jn0[4]) / fr, ms(r1_job_ns[4].load(), jt0[4]), (r1_job_n[5].load() - jn0[5]) / fr, ms(r1_job_ns[5].load(), jt0[5]),
-             (r1_job_n[6].load() - jn0[6]) / fr, ms(r1_job_ns[6].load(), jt0[6]));
+             (r1_job_n[6].load() - jn0[6]) / fr, ms(r1_job_ns[6].load(), jt0[6]), (r1_seg_n.load() - sg0[0]) / fr, ms(r1_seg_ns.load(), sg0[1]),
+             (double)(r1_draws_now() - sg0[2]) / fr);
         if (arm >= 0) {
             sum_s[arm] += s, sum_p[arm] += fr, sum_busy[arm] += (r1_ot_busy_ns.load() - busy0) / 1e6, nwin[arm]++;
-            char line[600];
+            char line[1200];
             int n = 0;
-            for (int a = 0; a < 8 && n < (int)sizeof line - 100; a++)
+            for (int a = 0; a < 16 && n < (int)sizeof line - 100; a++)
                 if (nwin[a])
                     n += snprintf(line + n, sizeof line - n, "%s arm %d: %d windows %.2f fps (period %.1f us, busy %.3f ms)", n ? ";" : "", a, nwin[a],
                                   sum_p[a] / sum_s[a], sum_s[a] * 1e6 / sum_p[a], sum_busy[a] / sum_p[a]);
