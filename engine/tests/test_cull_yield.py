@@ -84,6 +84,15 @@ int main(int argc, char **argv) {
         hos_vcore_yield();
         check(bg_had && locks > l0, "a starved worse waiter: the yield takes the lock and hands the core over");
         check(counts_zero() && vc_nq == 0, "the per-core counts are back to zero once nobody is queued");
+        /* a queued waiter's priority raised by another thread (hos_thread_priority -> hos_vcore_recount): counted anew */
+        thread(&bg, "NavMeshCAStepDepWorker1", 22, 2);
+        vc_wq_count(&bg, 1), enqueue(&bg);
+        bg.priority = 16, hos_vcore_recount(&bg);
+        on_sleep = bg_runs_then_blocks, bg_had = 0;
+        l0 = locks;
+        hos_vcore_yield();
+        check(bg_had && locks > l0, "a waiter raised to an as-good priority while queued gets the core at the yield");
+        check(counts_zero() && vc_nq == 0, "and the counts are back to zero after it");
         if (!bad) puts("ok");
         return bad;
     }

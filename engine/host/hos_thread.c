@@ -280,9 +280,11 @@ static void pin_by_core(HosThread *t) {
     (void)t;
 #endif
 }
+void hos_vcore_recount(HosThread *t);   /* (CRIT3: below, in the virtual-core block) */
 void hos_thread_affinity(HosThread *t, int ideal, uint64_t mask) {
     if (ideal >= 0) t->ideal_core = ideal;
     if (mask) t->core_mask = mask;
+    hos_vcore_recount(t);
     pin_by_core(t);
 }
 uint64_t hos_thread_mask(HosThread *t) { return t->core_mask; }
@@ -319,6 +321,7 @@ void hos_thread_stack(HosThread *t, uint64_t *addr, uint64_t *size) { *addr = t-
 int hos_thread_priority(HosThread *t, int set, int value) {
     int old = t->priority;
     if (set) t->priority = value;
+    if (set && value != old) hos_vcore_recount(t);
     return old;
 }
 
@@ -1803,6 +1806,23 @@ static void vc_wq_count(HosThread *t, int add) {   /* (holding vc_lock) */
         if (t->vc_wstarved) t->vc_wstarved = 0, __atomic_sub_fetch(&vc_nstarved, 1, __ATOMIC_RELEASE);
     }
 }
+/* a queued thread's mask or priority changed (another thread set it): counted again with the new ones (HOS_VC_YIELD_PRIO's
+   fast path reads the counts) */
+void hos_vcore_recount(HosThread *t) {
+    if (!t || !__atomic_load_n(&t->vc_wmask, __ATOMIC_ACQUIRE)) return;
+    VS_LOCK_TAKE(&vc_lock);
+    if (t->vc_wmask) {
+        const int starved = t->vc_wstarved;
+        const unsigned om = t->vc_wmask;
+        const int op = t->vc_wprio;
+        vc_wq_count(t, 1);   /* (the new mask and priority counted before the old ones are taken off: an extra count for a moment only
+                                sends a yield through the lock, a missing one could let it skip a waiter) */
+        for (int k = 0; k < 16; k++)
+            if (om >> k & 1) __atomic_sub_fetch(&vc_wq_pri[k][op], 1, __ATOMIC_RELEASE);
+        t->vc_wstarved = starved;
+    }
+    VS_LOCK_GIVE(&vc_lock);
+}
 static void vc_dequeue(HosThread *t) {
     if (t->vc_wmask) vc_wq_count(t, 0);
     for (int i = 0; i < vc_nq; i++)
@@ -2354,6 +2374,7 @@ int hos_cv_sleep(void *cv, void *lk, unsigned ms) {
 #else
 int hos_vcores_on(void) { return 0; }
 int hos_vcore_yield_keep(void) { return 0; }
+void hos_vcore_recount(HosThread *t) { (void)t; }
 int hos_vcore_away(void) { return 0; }
 void hos_vcore_back(void) {}
 void hos_vcore_checkpoint(void) {}
