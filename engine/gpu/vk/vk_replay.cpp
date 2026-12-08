@@ -10249,11 +10249,17 @@ void ot_main() {
             }
         }
         WaitScope job_scope(WS_OT_JOB);   // (DECOUPLE: the stall watch's site; the waits inside it nest)
-        struct R1Busy {   // (REPLAY1, RX_VK_R1_PROF / RX_VK_R1_ROTATE: the time of a job run, the order thread's busy time)
+        struct R1Busy {   // (REPLAY1, RX_VK_R1_PROF / RX_VK_R1_ROTATE: the time of a job run, the order thread's busy time, by kind)
             int64_t t0;
-            explicit R1Busy(bool on) : t0(on ? wall_now() : 0) {}
-            ~R1Busy() { if (t0) r1_ot_busy_ns.fetch_add(wall_now() - t0, std::memory_order_relaxed), r1_ot_jobs.fetch_add(1, std::memory_order_relaxed); }
-        } r1_busy(got && r1_timing_on());
+            int kind;
+            R1Busy(bool on, int k) : t0(on ? wall_now() : 0), kind(k & 7) {}
+            ~R1Busy() {
+                if (!t0) return;
+                const int64_t d = wall_now() - t0;
+                r1_ot_busy_ns.fetch_add(d, std::memory_order_relaxed), r1_ot_jobs.fetch_add(1, std::memory_order_relaxed);
+                r1_job_ns[kind].fetch_add(d, std::memory_order_relaxed), r1_job_n[kind].fetch_add(1, std::memory_order_relaxed);
+            }
+        } r1_busy(got && r1_timing_on(), got ? (int)j.kind : 0);
         if (got) ot_cur_kind.store((int)j.kind, std::memory_order_relaxed), ot_cur_value.store(j.value, std::memory_order_relaxed), ot_cur_since.store(j.since, std::memory_order_relaxed);
         else if (holding) ot_cur_kind.store(-2, std::memory_order_relaxed), ot_cur_value.store(held.value, std::memory_order_relaxed);
         if (got && j.kind == JOB_PRESENT) {
@@ -11628,7 +11634,8 @@ std::atomic<int64_t> par_prio_yields{0}, par_prio_waits_ns{0};
 thread_local bool par_prio_self = false;
 thread_local int par_depth = 0;
 std::atomic<int64_t> r1_ot_busy_ns{0}, r1_ot_jobs{0};
-std::atomic<int64_t> r1_sub_ns[4];   // (ot_submit: submit_order_mu's wait, the capture, the whole, the calls)
+std::atomic<int64_t> r1_sub_ns[4];
+std::atomic<int64_t> r1_job_ns[8], r1_job_n[8];   // (ot_submit: submit_order_mu's wait, the capture, the whole, the calls)
 std::atomic<int> r1_arm{-1};   // (-1: no rotation, the switches as set; 0 / 1: the window's arm)
 bool parlock_prio_mode() {
     static const bool v = getenv("RX_VK_PARLOCK_PRIO") && atoi(getenv("RX_VK_PARLOCK_PRIO")) != 0;
@@ -11644,7 +11651,7 @@ double r1_rotate_s() {
 }
 bool r1_timing_on() { return r1_prof_on() || r1_rotate_s() > 0; }
 int r1_arm_now() { return r1_arm.load(std::memory_order_acquire); }
-void r1_apply_arm(int a) {   // (the switches the arm turns on, a bit each: 1 ParLock's priority, 2 RX_VK_R1_MID_SEG; with no rotation (-1) each as set)
+void r1_apply_arm(int a) {   // (the switches the arm turns on, a bit each: 1 ParLock's priority, 2 RX_VK_R1_MID_SEG, 4 RX_VK_REG_SAME (vk_bank.cpp); with no rotation (-1) each as set)
     r1_arm.store(a, std::memory_order_release);
     par_prio_enabled.store(a < 0 ? parlock_prio_mode() : (a & 1) != 0, std::memory_order_release);
 }
@@ -11680,7 +11687,7 @@ void r1_on_present() {
     static const double at_s = getenv("RX_VK_R1_ROTATE_AT") ? atof(getenv("RX_VK_R1_ROTATE_AT")) : 45.0;
     static int64_t first = 0, w_start = 0, c_start = 0, p0 = 0, busy0 = 0, jobs0 = 0, yields0 = 0, pw0 = 0;
     static ReplayWall rw0;
-    static int64_t dw0[3], sub0[4];
+    static int64_t dw0[3], sub0[4], reg0[2], jn0[8], jt0[8];
     static int k = 0, arm = -1, ai = 0;
     static bool counting = false;
     static double sum_s[8], sum_p[8], sum_busy[8];
@@ -11697,6 +11704,8 @@ void r1_on_present() {
         yields0 = par_prio_yields.load(), pw0 = par_prio_waits_ns.load(), rw0 = rwall;
         dw0[0] = drvwall.qs_ns.load(), dw0[1] = drvwall.qs_n.load(), dw0[2] = drvwall.rw_ns.load();
         for (int i = 0; i < 4; i++) sub0[i] = r1_sub_ns[i].load();
+        reg0[0] = r1_reg_n.load(), reg0[1] = r1_reg_same.load();
+        for (int i = 0; i < 8; i++) jn0[i] = r1_job_n[i].load(), jt0[i] = r1_job_ns[i].load();
     }
     if (now - w_start < (int64_t)(win * 1e9)) return;
     if (counting) {
@@ -11706,13 +11715,19 @@ void r1_on_present() {
              "replay wall a frame: submissions %.3f, dry pass %.3f, segments' recording and wait %.3f, recorded whole %.3f, memory work %.3f; "
              "early steps: dry loop %.3f, own segment %.3f, waits and submits %.3f; queue submits %.1f (%.3f ms), slot waits %.3f ms; "
              "ParLock priority: %.1f worker pauses, the order thread waited %.3f ms; submitting threads: %.1f submits, submit_order_mu wait %.3f ms, "
-             "capture %.3f ms, whole %.3f ms",
+             "capture %.3f ms, whole %.3f ms; registrations %.1f (the same %.1f); jobs by kind (n, ms): submit %.1f %.3f, present %.1f %.3f, "
+             "texture released %.1f %.3f, program released %.1f %.3f, register texture %.1f %.3f, register sampler %.1f %.3f, event %.1f %.3f",
              k, arm, (long long)(presents_now - p0), s, fr / s, s * 1e6 / fr, ms(r1_ot_busy_ns.load(), busy0), (r1_ot_jobs.load() - jobs0) / fr,
              ms(rwall.submit_ns, rw0.submit_ns), ms(rwall.dry_ns, rw0.dry_ns), ms(rwall.seg_ns, rw0.seg_ns), ms(rwall.whole_ns, rw0.whole_ns),
              ms(rwall.mem_ns, rw0.mem_ns), ms(rwall.early_ns[5], rw0.early_ns[5]), ms(rwall.early_ns[7], rw0.early_ns[7]),
              ms(rwall.early_ns[8], rw0.early_ns[8]), (drvwall.qs_n.load() - dw0[1]) / fr, ms(drvwall.qs_ns.load(), dw0[0]),
              ms(drvwall.rw_ns.load(), dw0[2]), (par_prio_yields.load() - yields0) / fr, ms(par_prio_waits_ns.load(), pw0),
-             (r1_sub_ns[3].load() - sub0[3]) / fr, ms(r1_sub_ns[0].load(), sub0[0]), ms(r1_sub_ns[1].load(), sub0[1]), ms(r1_sub_ns[2].load(), sub0[2]));
+             (r1_sub_ns[3].load() - sub0[3]) / fr, ms(r1_sub_ns[0].load(), sub0[0]), ms(r1_sub_ns[1].load(), sub0[1]), ms(r1_sub_ns[2].load(), sub0[2]),
+             (r1_reg_n.load() - reg0[0]) / fr, (r1_reg_same.load() - reg0[1]) / fr,
+             (r1_job_n[0].load() - jn0[0]) / fr, ms(r1_job_ns[0].load(), jt0[0]), (r1_job_n[1].load() - jn0[1]) / fr, ms(r1_job_ns[1].load(), jt0[1]),
+             (r1_job_n[2].load() - jn0[2]) / fr, ms(r1_job_ns[2].load(), jt0[2]), (r1_job_n[3].load() - jn0[3]) / fr, ms(r1_job_ns[3].load(), jt0[3]),
+             (r1_job_n[4].load() - jn0[4]) / fr, ms(r1_job_ns[4].load(), jt0[4]), (r1_job_n[5].load() - jn0[5]) / fr, ms(r1_job_ns[5].load(), jt0[5]),
+             (r1_job_n[6].load() - jn0[6]) / fr, ms(r1_job_ns[6].load(), jt0[6]));
         if (arm >= 0) {
             sum_s[arm] += s, sum_p[arm] += fr, sum_busy[arm] += (r1_ot_busy_ns.load() - busy0) / 1e6, nwin[arm]++;
             char line[600];

@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1900,
+ "count": 1901,
  "switches": [
   {
    "name": "A64_",
@@ -8369,7 +8369,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_bank.cpp",
-     "line": 390
+     "line": 407
     }
    ],
    "default": "off (unset)",
@@ -8390,7 +8390,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_bank.cpp",
-     "line": 389
+     "line": 406
     }
    ],
    "default": "unset",
@@ -29267,7 +29267,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10450
+     "line": 10456
     }
    ],
    "default": "0",
@@ -31150,7 +31150,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 553
+     "line": 555
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -31171,7 +31171,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 549
+     "line": 551
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33320,11 +33320,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10551
+     "line": 10557
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10563
+     "line": 10569
     }
    ],
    "default": "off (unset)",
@@ -33387,7 +33387,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10780
+     "line": 10786
     }
    ],
    "default": "off (unset)",
@@ -33429,7 +33429,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10722
+     "line": 10728
     }
    ],
    "default": "unset",
@@ -33450,7 +33450,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10581
+     "line": 10587
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -33471,7 +33471,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10674
+     "line": 10680
     }
    ],
    "default": "unset",
@@ -33492,7 +33492,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10598
+     "line": 10604
     }
    ],
    "default": "off (unset)",
@@ -33513,7 +33513,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10737
+     "line": 10743
     }
    ],
    "default": "off (unset)",
@@ -33534,7 +33534,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10561
+     "line": 10567
     }
    ],
    "default": "5",
@@ -33910,7 +33910,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11634
+     "line": 11641
     }
    ],
    "default": "off (unset)",
@@ -33952,7 +33952,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11477
+     "line": 11483
     }
    ],
    "default": "0 (unset)",
@@ -35441,7 +35441,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 877
+     "line": 879
     }
    ],
    "default": "unset",
@@ -35462,7 +35462,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 916
+     "line": 918
     }
    ],
    "default": "unset",
@@ -35734,7 +35734,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11655
+     "line": 11662
     }
    ],
    "default": "unset",
@@ -35776,7 +35776,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11638
+     "line": 11645
     }
    ],
    "default": "off (unset)",
@@ -35797,7 +35797,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11642
+     "line": 11649
     }
    ],
    "default": "the engine's own value",
@@ -35818,7 +35818,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11680
+     "line": 11687
     }
    ],
    "default": "the engine's own value",
@@ -36405,7 +36405,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11123
+     "line": 11129
     },
     {
      "path": "gpu/vk/vk_shader.cpp",
@@ -36422,6 +36422,27 @@
    "comment": "Texture and sampler registrations: in order with the submits ---- A registration took effect at once, on the game's thread, while the replay recorded submits up to two presents older: the game, which registers the slots of its next frames as it builds them (sets of render targets at each dynamic-resolution step), had the frame being recorded sample the next ones' textures, of another size: its picture went to pieces below or above a line (edges clamped into stripes, the sky's or fog's colour, the shadows dark) for a frame, with the size changes (every few frames when the resolution swung). Now they are jobs, applied where the game made them among its submits, as finalized textures already were. RX_VK_REGISTER_AT_ONCE=1: as before.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_replay.cpp",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "RX_VK_REG_SAME",
+   "area": "renderer",
+   "group": "Rendering and GPU",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "gpu/vk/vk_bank.cpp",
+     "line": 151
+    }
+   ],
+   "default": "off (unset)",
+   "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
+   "explanation": "REPLAY1, RX_VK_REG_SAME=1 or a rotation arm with bit 4: a slot registered again with the same texture, view and serial, and not released since, is left as it is: its version and reg_gen do not move, so the caches keyed by them (texture slots, descriptor reuse, the program memo) stand. The slot resolves to what it did. Counted either way (RX_VK_R1_PROF's window line).",
+   "comment": "REPLAY1, RX_VK_REG_SAME=1 or a rotation arm with bit 4: a slot registered again with the same texture, view and serial, and not released since, is left as it is: its version and reg_gen do not move, so the caches keyed by them (texture slots, descriptor reuse, the program memo) stand. The slot resolves to what it did. Counted either way (RX_VK_R1_PROF's window line).",
+   "documented_in": null,
+   "source": "comment at gpu/vk/vk_bank.cpp",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -36497,7 +36518,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 11382
+     "line": 11388
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -37624,7 +37645,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_internal.h",
-     "line": 877
+     "line": 879
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -38564,7 +38585,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10900
+     "line": 10906
     }
    ],
    "default": "0",
@@ -38631,11 +38652,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10797
+     "line": 10803
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
-     "line": 10881
+     "line": 10887
     }
    ],
    "default": "on (unless set to 0, false, off or no)",

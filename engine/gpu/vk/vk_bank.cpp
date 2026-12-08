@@ -146,6 +146,12 @@ void register_texture(int id, const nvn_tex* t, const nvn_view* v) {
     v = (const nvn_view*)descriptor_ok(v, sizeof(nvn_view));   // a bad view only loses the view
     register_texture_copy(id, *t, v);
 }
+std::atomic<int64_t> r1_reg_n{0}, r1_reg_same{0};
+bool reg_same_on() {
+    static const bool env = getenv("RX_VK_REG_SAME") && atoi(getenv("RX_VK_REG_SAME")) != 0;
+    const int a = r1_arm_now();
+    return a < 0 ? env : (a & 4) != 0;
+}
 void register_texture_copy(int id, const nvn_tex& tex, const nvn_view* v) {
     if (id < 0 || id >= (1 << 20)) return;
     const nvn_tex* t = &tex;
@@ -163,6 +169,17 @@ void register_texture_copy(int id, const nvn_tex& tex, const nvn_view* v) {
                 logf("vk: texture slots registered again at another size: %lld (of %lld registrations; slot %d %ux%u -> %ux%u)",
                      (long long)resized, (long long)all, id, r.t.d.width, r.t.d.height, t->d.width, t->d.height);
             }
+        }
+    }
+    {   // (REPLAY1, RX_VK_REG_SAME=1 or a rotation arm with bit 4: a slot registered again with the same texture, view and serial, and not
+        // released since, is left as it is: its version and reg_gen do not move, so the caches keyed by them (texture slots, descriptor
+        // reuse, the program memo) stand. The slot resolves to what it did. Counted either way (RX_VK_R1_PROF's window line)
+        const bool same = r.ok && !r.released && !std::memcmp(&r.t, t, sizeof *t) && r.has_view == (v != nullptr) &&
+                          (!v || !std::memcmp(&r.v, v, sizeof *v));
+        r1_reg_n.fetch_add(1, std::memory_order_relaxed);
+        if (same) {
+            r1_reg_same.fetch_add(1, std::memory_order_relaxed);
+            if (reg_same_on()) return;
         }
     }
     if (r.ok) {
