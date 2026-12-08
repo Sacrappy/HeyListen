@@ -12995,7 +12995,7 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
         pcache_new_total++;
         if (cpipe()) cs_module_release(p);   // (TICK-038)
     }
-    if (plk.on) par_mutex().unlock(), plk.on = false;
+    if (plk.on) par_depth--, par_mutex().unlock(), plk.on = false;   // (REPLAY1: its depth as ~ParLock does)
     dclock.t_pipe = slow_dispatch_timing() ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     end_pass(cmd);
     static const bool no_grid_patch = getenv("RX_VK_NO_GRID_PATCH") != nullptr;

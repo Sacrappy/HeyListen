@@ -29,6 +29,9 @@
 #define HOOKSHOT_RDTSC() ((uint64_t)__rdtsc())
 #define HOOKSHOT_PAUSE() _mm_pause()
 #endif
+#ifndef HOOKSHOT_PAUSE
+#define HOOKSHOT_PAUSE() ((void)0)
+#endif
 
 typedef struct VmaAllocation_T* VmaAllocation;   // (vk_mem_alloc.h's handle)
 
@@ -359,6 +362,23 @@ void par_stats_note(int site, int64_t wait_ns, int64_t hold_ns, bool released);
 /// (TICK-052) the shared counters each ParLock bumped (par_locks, par_lock_wait_ns) went to one cache line that every recording
 /// thread wrote ~1,000 times a command buffer: each thread counts its own now (par_counts_add), summed when the line is logged
 void par_counts_add(int64_t locks, int64_t wait_ns);
+/// (REPLAY1, RX_VK_PARLOCK_PRIO=1, off by default) the order thread first at ParLock: its dry pass and its own segment are the replay's
+/// serial chain, the segment workers' takes are not. While the order thread waits for the lock (par_prio_wait), a worker about to
+/// take it (holding none) pauses up to ~4096 spins first, so the holder's release goes to the order thread. Lock order only: the same
+/// work, the same answers. par_prio_enabled is the switch as it stands now (RX_VK_R1_ROTATE turns it on and off in windows)
+extern std::atomic<bool> par_prio_enabled;
+extern std::atomic<int> par_prio_wait;
+extern std::atomic<int64_t> par_prio_yields, par_prio_waits_ns;
+extern thread_local bool par_prio_self;   // (the order thread)
+extern thread_local int par_depth;        // (ParLocks this thread holds: a worker holding one never pauses)
+/// (REPLAY1, vk_replay.cpp) RX_VK_R1_PROF / RX_VK_R1_ROTATE: the order thread's start, its jobs' time, the windows at each present
+void r1_init_ot();
+bool r1_timing_on();
+bool r1_prof_on();
+void r1_on_present();
+int r1_arm_now();   // (-1: no rotation; 0 / 1: the current window's arm)
+extern std::atomic<int64_t> r1_ot_busy_ns, r1_ot_jobs;
+extern std::atomic<int64_t> r1_sub_ns[4];
 struct ParLock {
     bool on;
     int site = -1;
@@ -366,20 +386,32 @@ struct ParLock {
     explicit ParLock(bool want = true, const char* file = __builtin_FILE(), unsigned line = __builtin_LINE())
         : on(want && par_active.load(std::memory_order_relaxed)) {
         if (!on) return;
+        const bool prio = par_prio_enabled.load(std::memory_order_relaxed);
+        if (prio && !par_prio_self && par_depth == 0 && par_prio_wait.load(std::memory_order_relaxed)) {
+            par_prio_yields.fetch_add(1, std::memory_order_relaxed);
+            for (int i = 0; i < 4096 && par_prio_wait.load(std::memory_order_relaxed); i++) HOOKSHOT_PAUSE();
+        }
         if (par_mutex().try_lock()) {
+            par_depth++;
             par_counts_add(1, 0);
             if (par_stats_on) site = par_stats_site(file, line), t_held = par_now_ns();
             return;
         }
         const int64_t t0 = par_now_ns();
+        const bool mine = prio && par_prio_self;
+        if (mine) par_prio_wait.fetch_add(1, std::memory_order_relaxed);
         par_mutex().lock();
+        if (mine) par_prio_wait.fetch_sub(1, std::memory_order_relaxed);
+        par_depth++;
         t_held = par_now_ns();
+        if (mine) par_prio_waits_ns.fetch_add(t_held - t0, std::memory_order_relaxed);
         par_counts_add(1, t_held - t0);
         if (par_stats_on) site = par_stats_site(file, line), par_stats_note(site, t_held - t0, 0, false);
     }
     ~ParLock() {
         if (!on) return;
         if (site >= 0) par_stats_note(site, 0, par_now_ns() - t_held, true);
+        par_depth--;
         par_mutex().unlock();
     }
     ParLock(const ParLock&) = delete;

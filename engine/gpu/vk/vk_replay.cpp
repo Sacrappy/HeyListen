@@ -2404,6 +2404,10 @@ struct OrderWall {
 };
 OrderWall owall;
 bool wall_fine_on() {
+    static const bool v = getenv("RX_VK_PROF_FINE") != nullptr || r1_prof_on();   // (REPLAY1: RX_VK_R1_PROF, the phase timers alone)
+    return v;
+}
+bool op_fine_on() {   // (REPLAY1: the per-op clock reads, RX_VK_PROF_FINE only)
     static const bool v = getenv("RX_VK_PROF_FINE") != nullptr;
     return v;
 }
@@ -2450,7 +2454,7 @@ struct OpTimer {   // (one replay() call's: the sums go to the shared counters w
     int64_t t_prev = 0;
     uint32_t prev = 0;
     int64_t ns[kOpKinds] = {}, n[kOpKinds] = {};
-    OpTimer(bool dry, bool worker) : on(wall_fine_on()), mode(dry ? 0 : worker ? 1 : 2) {}
+    OpTimer(bool dry, bool worker) : on(op_fine_on()), mode(dry ? 0 : worker ? 1 : 2) {}
     void at(uint32_t op) {   // (the next op begins)
         const int64_t now = prof_now();
         if (t_prev && prev < kOpKinds) ns[prev] += now - t_prev, n[prev]++;
@@ -5029,6 +5033,10 @@ int64_t mid_seg_min() {
         if (n) logf("vk: command buffers of %lld draws and dispatches and more cut in two at least (RX_VK_MID_SEG)", (long long)n);
         return n;
     }();
+    // (REPLAY1, RX_VK_R1_ROTATE: an arm with bit 2 cuts at RX_VK_R1_MID_SEG (96) instead; read at each command buffer's plan, on the order thread)
+    static const int64_t r1_mid = getenv("RX_VK_R1_MID_SEG") ? std::max<int64_t>(0, atoll(getenv("RX_VK_R1_MID_SEG"))) : 96;
+    const int a = r1_arm_now();
+    if (a > 0 && (a & 2)) return r1_mid;
     return v;
 }
 /// The draws and dispatches one segment is cut at (replay_handle's `per`)
@@ -8593,6 +8601,7 @@ void do_present(const nvn_tex* t, const int crop[4]) {
         full_barrier(r.cmd);
         presents++;
         presents_now = presents;
+        r1_on_present();   // (REPLAY1: RX_VK_R1_PROF / RX_VK_R1_ROTATE windows)
         {   // (w1, white flashes under load) the smoothed interval of the presents, for readback_strict_slow
             const int64_t now = std::chrono::steady_clock::now().time_since_epoch().count();
             const int64_t before = present_last_ns.exchange(now, std::memory_order_relaxed);
@@ -10174,6 +10183,7 @@ void ot_main() {
     static const int prio = getenv("RX_VK_ORDER_PRIO") ? atoi(getenv("RX_VK_ORDER_PRIO")) : 1;
     SetThreadPriority(GetCurrentThread(), prio >= 2 ? THREAD_PRIORITY_HIGHEST : prio == 1 ? THREAD_PRIORITY_ABOVE_NORMAL : THREAD_PRIORITY_NORMAL);
     ot_self = true;
+    r1_init_ot();   // (REPLAY1: ParLock's priority is the order thread's)
     // (PIPE2) RX_VK_ORDER_PIN=1 (default; 0: each replay pins and unpins itself, ReplayPin): the order thread kept on the core the host
     // keeps for the replay (hos_reserved_cpus) for its whole life, as the old replay thread was: no affinity change at every job
     static const bool pin_life = !getenv("RX_VK_ORDER_PIN") || atoi(getenv("RX_VK_ORDER_PIN")) != 0;
@@ -10239,6 +10249,11 @@ void ot_main() {
             }
         }
         WaitScope job_scope(WS_OT_JOB);   // (DECOUPLE: the stall watch's site; the waits inside it nest)
+        struct R1Busy {   // (REPLAY1, RX_VK_R1_PROF / RX_VK_R1_ROTATE: the time of a job run, the order thread's busy time)
+            int64_t t0;
+            explicit R1Busy(bool on) : t0(on ? wall_now() : 0) {}
+            ~R1Busy() { if (t0) r1_ot_busy_ns.fetch_add(wall_now() - t0, std::memory_order_relaxed), r1_ot_jobs.fetch_add(1, std::memory_order_relaxed); }
+        } r1_busy(got && r1_timing_on());
         if (got) ot_cur_kind.store((int)j.kind, std::memory_order_relaxed), ot_cur_value.store(j.value, std::memory_order_relaxed), ot_cur_since.store(j.since, std::memory_order_relaxed);
         else if (holding) ot_cur_kind.store(-2, std::memory_order_relaxed), ot_cur_value.store(held.value, std::memory_order_relaxed);
         if (got && j.kind == JOB_PRESENT) {
@@ -10786,10 +10801,17 @@ void ot_submit(const uint64_t* handles, int n, uint64_t queue) {
     jt_mark(11, 0);
     lag_bq_enter();   // (RX_VK_LAG_LOG)
     tl_ev("capture+");
+    const bool r1t = r1_timing_on();   // (REPLAY1: the submitting thread's part, timed: the lock's wait, the capture, the rest)
+    const int64_t r1a = r1t ? wall_now() : 0;
     {
         WaitScope wait_scope(WS_CAPTURE_COPY);
         std::lock_guard so(submit_order_mu);   // (the capture, the noted waits and the value in the CPU's order, the job too)
+        const int64_t r1b = r1t ? wall_now() : 0;
         if (capture) memory_capture_submit();
+        if (r1t) {
+            const int64_t r1c = wall_now();
+            r1_sub_ns[0].fetch_add(r1b - r1a, std::memory_order_relaxed), r1_sub_ns[1].fetch_add(r1c - r1b, std::memory_order_relaxed);
+        }
         j.value = ++q_values;
         note_waits(handles, n, j.value);
         rb_note_value(j.value);
@@ -10798,6 +10820,7 @@ void ot_submit(const uint64_t* handles, int n, uint64_t queue) {
         ot_push(std::move(j));
     }
     tl_ev("capture-");
+    if (r1t) r1_sub_ns[2].fetch_add(wall_now() - r1a, std::memory_order_relaxed), r1_sub_ns[3].fetch_add(1, std::memory_order_relaxed);
     jt_mark(12, 0);
 }
 void ot_present(const nvn_tex* t, const int crop[4]) {
@@ -11590,6 +11613,119 @@ std::recursive_mutex& par_mutex() {
 }
 int64_t par_now_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// ---- (REPLAY1) the order thread's chain: RX_VK_PARLOCK_PRIO (vk_internal.h's ParLock), RX_VK_R1_PROF and RX_VK_R1_ROTATE ----
+// RX_VK_R1_PROF=1 (off; logging only): the replay's phase timers of RX_VK_PROF_FINE (the replay thread's wall by step, the driver calls)
+// without its per-op clock reads, and a line a window: the presents' period, the order thread's busy time a frame (its jobs run,
+// ot_main), its steps a frame, the ParLock priority's counters.
+// RX_VK_R1_ROTATE=<s> (0: off; a measuring mode): from RX_VK_R1_ROTATE_AT seconds after the first present (45), windows of <s> seconds
+// alternate arm 0 and arm 1, switched at a present; arm 1 turns on the switches given (RX_VK_PARLOCK_PRIO=1), arm 0 leaves them off.
+// The first second of each window is not counted. One line a window ("vk: r1 win"), and the arms' sums so far
+std::atomic<bool> par_prio_enabled{false};
+std::atomic<int> par_prio_wait{0};
+std::atomic<int64_t> par_prio_yields{0}, par_prio_waits_ns{0};
+thread_local bool par_prio_self = false;
+thread_local int par_depth = 0;
+std::atomic<int64_t> r1_ot_busy_ns{0}, r1_ot_jobs{0};
+std::atomic<int64_t> r1_sub_ns[4];   // (ot_submit: submit_order_mu's wait, the capture, the whole, the calls)
+std::atomic<int> r1_arm{-1};   // (-1: no rotation, the switches as set; 0 / 1: the window's arm)
+bool parlock_prio_mode() {
+    static const bool v = getenv("RX_VK_PARLOCK_PRIO") && atoi(getenv("RX_VK_PARLOCK_PRIO")) != 0;
+    return v;
+}
+bool r1_prof_on() {
+    static const bool v = getenv("RX_VK_R1_PROF") && atoi(getenv("RX_VK_R1_PROF")) != 0;
+    return v;
+}
+double r1_rotate_s() {
+    static const double v = getenv("RX_VK_R1_ROTATE") ? std::max(0.0, atof(getenv("RX_VK_R1_ROTATE"))) : 0.0;
+    return v;
+}
+bool r1_timing_on() { return r1_prof_on() || r1_rotate_s() > 0; }
+int r1_arm_now() { return r1_arm.load(std::memory_order_acquire); }
+void r1_apply_arm(int a) {   // (the switches the arm turns on, a bit each: 1 ParLock's priority, 2 RX_VK_R1_MID_SEG; with no rotation (-1) each as set)
+    r1_arm.store(a, std::memory_order_release);
+    par_prio_enabled.store(a < 0 ? parlock_prio_mode() : (a & 1) != 0, std::memory_order_release);
+}
+/// RX_VK_R1_ARMS=<mask>,<mask>,... (default "0,1"): the windows' arms in turn, each a bit mask of the switches above
+const std::vector<int>& r1_arms() {
+    static const std::vector<int> v = [] {
+        std::vector<int> r;
+        const char* e = getenv("RX_VK_R1_ARMS");
+        std::string str = e && e[0] ? e : "0,1";
+        size_t i = 0;
+        while (i < str.size()) {
+            const size_t j = str.find(',', i);
+            r.push_back(std::clamp(atoi(str.substr(i, j == std::string::npos ? std::string::npos : j - i).c_str()), 0, 7));
+            if (j == std::string::npos) break;
+            i = j + 1;
+        }
+        if (r.empty()) r.push_back(0);
+        return r;
+    }();
+    return v;
+}
+void r1_init_ot() {   // (the order thread, at its start)
+    par_prio_self = true;
+    r1_apply_arm(r1_rotate_s() > 0 ? r1_arms()[0] : -1);
+    if (parlock_prio_mode() || r1_prof_on() || r1_rotate_s() > 0)
+        logf("vk: REPLAY1: ParLock priority for the order thread %s (RX_VK_PARLOCK_PRIO); phase timers %s (RX_VK_R1_PROF); rotation %s",
+             parlock_prio_mode() ? "on" : "off", r1_prof_on() ? "on" : "off", r1_rotate_s() > 0 ? "in windows (RX_VK_R1_ROTATE)" : "off");
+}
+/// (the order thread, at each present it makes) the windows: counted, logged, and the arm switched
+void r1_on_present() {
+    const double win = r1_rotate_s() > 0 ? r1_rotate_s() : (r1_prof_on() ? 10.0 : 0.0);
+    if (win <= 0) return;
+    static const double at_s = getenv("RX_VK_R1_ROTATE_AT") ? atof(getenv("RX_VK_R1_ROTATE_AT")) : 45.0;
+    static int64_t first = 0, w_start = 0, c_start = 0, p0 = 0, busy0 = 0, jobs0 = 0, yields0 = 0, pw0 = 0;
+    static ReplayWall rw0;
+    static int64_t dw0[3], sub0[4];
+    static int k = 0, arm = -1, ai = 0;
+    static bool counting = false;
+    static double sum_s[8], sum_p[8], sum_busy[8];
+    static int nwin[8];
+    const int64_t now = wall_now();
+    if (!first) first = now;
+    if (!w_start) {
+        if (now - first < (int64_t)(at_s * 1e9)) return;
+        w_start = now, arm = r1_rotate_s() > 0 ? r1_arms()[0] : -1, counting = false;
+        if (r1_rotate_s() > 0) r1_apply_arm(arm);
+    }
+    if (!counting && now - w_start >= 1000000000LL) {   // (the window's first second dropped)
+        counting = true, c_start = now, p0 = presents_now, busy0 = r1_ot_busy_ns.load(), jobs0 = r1_ot_jobs.load();
+        yields0 = par_prio_yields.load(), pw0 = par_prio_waits_ns.load(), rw0 = rwall;
+        dw0[0] = drvwall.qs_ns.load(), dw0[1] = drvwall.qs_n.load(), dw0[2] = drvwall.rw_ns.load();
+        for (int i = 0; i < 4; i++) sub0[i] = r1_sub_ns[i].load();
+    }
+    if (now - w_start < (int64_t)(win * 1e9)) return;
+    if (counting) {
+        const double s = (now - c_start) / 1e9, fr = (double)std::max<int64_t>(1, presents_now - p0);
+        const auto ms = [&](int64_t a, int64_t b) { return (a - b) / fr / 1e6; };
+        logf("vk: r1 win %d arm %d: %lld presents in %.3f s = %.2f fps, period %.1f us; order thread busy %.3f ms a frame (%.1f jobs); "
+             "replay wall a frame: submissions %.3f, dry pass %.3f, segments' recording and wait %.3f, recorded whole %.3f, memory work %.3f; "
+             "early steps: dry loop %.3f, own segment %.3f, waits and submits %.3f; queue submits %.1f (%.3f ms), slot waits %.3f ms; "
+             "ParLock priority: %.1f worker pauses, the order thread waited %.3f ms; submitting threads: %.1f submits, submit_order_mu wait %.3f ms, "
+             "capture %.3f ms, whole %.3f ms",
+             k, arm, (long long)(presents_now - p0), s, fr / s, s * 1e6 / fr, ms(r1_ot_busy_ns.load(), busy0), (r1_ot_jobs.load() - jobs0) / fr,
+             ms(rwall.submit_ns, rw0.submit_ns), ms(rwall.dry_ns, rw0.dry_ns), ms(rwall.seg_ns, rw0.seg_ns), ms(rwall.whole_ns, rw0.whole_ns),
+             ms(rwall.mem_ns, rw0.mem_ns), ms(rwall.early_ns[5], rw0.early_ns[5]), ms(rwall.early_ns[7], rw0.early_ns[7]),
+             ms(rwall.early_ns[8], rw0.early_ns[8]), (drvwall.qs_n.load() - dw0[1]) / fr, ms(drvwall.qs_ns.load(), dw0[0]),
+             ms(drvwall.rw_ns.load(), dw0[2]), (par_prio_yields.load() - yields0) / fr, ms(par_prio_waits_ns.load(), pw0),
+             (r1_sub_ns[3].load() - sub0[3]) / fr, ms(r1_sub_ns[0].load(), sub0[0]), ms(r1_sub_ns[1].load(), sub0[1]), ms(r1_sub_ns[2].load(), sub0[2]));
+        if (arm >= 0) {
+            sum_s[arm] += s, sum_p[arm] += fr, sum_busy[arm] += (r1_ot_busy_ns.load() - busy0) / 1e6, nwin[arm]++;
+            char line[600];
+            int n = 0;
+            for (int a = 0; a < 8 && n < (int)sizeof line - 100; a++)
+                if (nwin[a])
+                    n += snprintf(line + n, sizeof line - n, "%s arm %d: %d windows %.2f fps (period %.1f us, busy %.3f ms)", n ? ";" : "", a, nwin[a],
+                                  sum_p[a] / sum_s[a], sum_s[a] * 1e6 / sum_p[a], sum_busy[a] / sum_p[a]);
+            logf("vk: r1 arms so far:%s", line);
+        }
+    }
+    k++, w_start = now, counting = false;
+    if (arm >= 0) ai = (ai + 1) % (int)r1_arms().size(), arm = r1_arms()[ai], r1_apply_arm(arm);
 }
 
 bool replay_tex_storage_in(uint64_t gpu, uint64_t size) { return tex_pages_any(gpu, size); }
