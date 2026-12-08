@@ -12,7 +12,10 @@ waits advance, no-op locks). Checked:
   - a starved worse waiter gets it (no starvation: HOS_VCORE_STARVE_US still holds);
   - a pending kick gives the core up;
   - a thread that holds no core gets 0 (nothing done: hl_cull_jump takes its old away/back path);
-  - hl_cull_jump calls it only under HOS_CULL_YIELD, before the old away, in the look-again branch.
+  - hl_cull_jump calls it only under HOS_CULL_YIELD, before the old away, in the look-again branch;
+  - HOS_VC_YIELD_PRIO: a yield (guest YieldThread, the culling round) with only worse waiters queued for its core takes no
+    scheduler lock and keeps the core; an as-good or a starved waiter still gets it through the lock; the per-core counts
+    return to zero. Off: the lock as before.
 
 python -I -B tests/test_cull_yield.py [--cxx clang++]
 """
@@ -46,7 +49,44 @@ static void bg_runs_then_blocks(void) { if (vc_owner[1] == &bg) { bg_had = 1; vc
 static void eq_runs_then_blocks(void) {   /* the as-good waiter runs on the core it was given, then blocks */
     if (vc_owner[1] == &eq) { eq_had = 1; vc_release(&eq); }
 }
-int main(void) {
+static int counts_zero(void) {
+    for (int k = 0; k < 16; k++)
+        for (int q = 0; q < 64; q++)
+            if (vc_wq_pri[k][q]) return 0;
+    return vc_nstarved == 0;
+}
+int main(int argc, char **argv) {
+    if (argc > 1) {   /* "prio" (HOS_VC_YIELD_PRIO=1) or "noprio" */
+        const int on = !strcmp(argv[1], "prio");
+        thread(&mw, "ModuleSystemWorker1", 16, 2), thread(&bg, "NavMeshCAStepDepWorker1", 22, 2), thread(&eq, "BaseProcExecutor1", 16, 2);
+        reset();
+        vc_take(&mw, 1);
+        /* bg queues for core 1 the real way (vc_acquire), and is let go by the harness after one look: count it then */
+        vc_wq_count(&bg, 1), enqueue(&bg);
+        cur = &mw;
+        unsigned l0 = locks;
+        hos_vcore_yield();
+        check(mw.vc_held == 2 && bg.vc_queued, "a yield with only a worse waiter keeps the core");
+        check(on ? locks == l0 : locks == l0 + 1, on ? "HOS_VC_YIELD_PRIO: no scheduler lock for it" : "off: the scheduler lock as before");
+        l0 = locks;
+        hos_vcore_yield_keep();
+        check(mw.vc_held == 2 && (on ? locks == l0 : locks == l0 + 1), "the same through the culling round");
+        /* an as-good waiter: the lock and the hand-over, switch or not */
+        vc_wq_count(&eq, 1), enqueue(&eq);
+        eq_had = 0, on_sleep = eq_runs_then_blocks;
+        l0 = locks;
+        hos_vcore_yield();
+        check(eq_had && locks > l0 && mw.vc_held == 2, "an as-good waiter queued: the yield takes the lock and hands the core over");
+        /* a starved worse waiter: the lock and the hand-over */
+        on_sleep = bg_runs_then_blocks, bg_had = 0;
+        bg.vc_starved = 1, bg.vc_wstarved = 1, vc_nstarved++;
+        l0 = locks;
+        hos_vcore_yield();
+        check(bg_had && locks > l0, "a starved worse waiter: the yield takes the lock and hands the core over");
+        check(counts_zero() && vc_nq == 0, "the per-core counts are back to zero once nobody is queued");
+        if (!bad) puts("ok");
+        return bad;
+    }
     thread(&mw, "ModuleSystemWorker1", 16, 2), thread(&bg, "NavMeshCAStepDepWorker1", 22, 2), thread(&eq, "BaseProcExecutor1", 16, 2);
 
     reset();   /* a worse waiter: the core is kept */
@@ -131,6 +171,12 @@ def main():
         print(result.stdout, end="")
         if result.returncode or "ok" not in result.stdout:
             raise SystemExit("HOS_CULL_YIELD: the look-again round must keep the core from worse waiters only")
+        for mode, env in (("prio", {"HOS_VC_YIELD_PRIO": "1"}), ("noprio", {})):
+            r = subprocess.run([str(exe), mode], capture_output=True, text=True, timeout=30,
+                               env={**{k: v for k, v in os.environ.items() if k != "HOS_VC_YIELD_PRIO"}, **env})
+            print(mode + ": " + r.stdout, end="")
+            if r.returncode or "ok" not in r.stdout:
+                raise SystemExit("HOS_VC_YIELD_PRIO (%s): a yield must skip the lock only when no waiter for its core is as good or starved" % mode)
 
 
 if __name__ == "__main__":

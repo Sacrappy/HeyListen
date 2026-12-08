@@ -55,6 +55,8 @@ struct HosThread {
        whether it has run without one since an escape (vc_acquire; until its next block, hos_vcore_away, or the next
        hos_vcore_back); vc_starved: waiting longer than HOS_VCORE_STARVE_US (it goes first at the next release) */
     int vc_held, vc_last, vc_queued, vc_escaped, vc_starved;
+    unsigned vc_wmask;   /* (CRIT3: the cores it was counted on in vc_wq_pri while queued; 0: not counted) */
+    int vc_wprio, vc_wstarved;
     volatile int vc_kick;
     int64_t vc_since, vc_took;   /* (when it began to wait for a core; when it took the one it holds) */
     /* (relink, pixl27: HOS_BG_CAP) a background thread: until when it waits for the cores held to be few enough, and until
@@ -1785,7 +1787,24 @@ static void vc_take(HosThread *t, int c) {
         }
     }
 }
+/* (CRIT3, HOS_VC_YIELD_PRIO) queued waiters by core and priority, and the starved ones: kept under vc_lock in every build,
+   read without it by vc_yield's fast path when the switch is on */
+static int vc_wq_pri[16][64];
+static int vc_nstarved;
+static void vc_wq_count(HosThread *t, int add) {   /* (holding vc_lock) */
+    if (add) {
+        t->vc_wmask = vc_allowed(t);
+        t->vc_wprio = t->priority < 0 ? 0 : t->priority > 63 ? 63 : t->priority;
+    }
+    for (int k = 0; k < 16; k++)
+        if (t->vc_wmask >> k & 1) __atomic_add_fetch(&vc_wq_pri[k][t->vc_wprio], add ? 1 : -1, __ATOMIC_RELEASE);
+    if (!add) {
+        t->vc_wmask = 0;
+        if (t->vc_wstarved) t->vc_wstarved = 0, __atomic_sub_fetch(&vc_nstarved, 1, __ATOMIC_RELEASE);
+    }
+}
 static void vc_dequeue(HosThread *t) {
+    if (t->vc_wmask) vc_wq_count(t, 0);
     for (int i = 0; i < vc_nq; i++)
         if (vc_queue[i] == t) {
             const int last = vc_nq - 1;
@@ -2056,6 +2075,7 @@ static void vc_acquire(HosThread *t) {
     t->vc_since = t0;
     t->vc_queued = 1;
     if (vc_nq < 1024) {
+        vc_wq_count(t, 1);
         vc_queue[vc_nq] = t;
         __atomic_store_n(&vc_nq, vc_nq + 1, __ATOMIC_RELEASE);
     }
@@ -2097,7 +2117,10 @@ static void vc_acquire(HosThread *t) {
             break;
         }
         const int64_t waited = hos_now_ns() - t0;
-        if (starve > 0 && waited > starve) t->vc_starved = 1;
+        if (starve > 0 && waited > starve) {
+            t->vc_starved = 1;
+            if (t->vc_wmask && !t->vc_wstarved) t->vc_wstarved = 1, __atomic_add_fetch(&vc_nstarved, 1, __ATOMIC_RELEASE);
+        }
         if (waited > (worst ? esc_better : esc_eq)) {
             vc_dequeue(t);
             t->vc_starved = 0;
@@ -2202,6 +2225,23 @@ static void vc_yield(HosThread *t, int strict) {
     const int fast = vc_yield_fast();
     VS_ADD(VS_YIELD, 1);
     if (fast && !__atomic_load_n(&vc_nq, __ATOMIC_ACQUIRE) && !__atomic_load_n(&t->vc_kick, __ATOMIC_RELAXED)) return;
+    /* (CRIT3) HOS_VC_YIELD_PRIO=1: nobody queued for this core is as good as t or starved, and no kick: the locked scan below
+       would find no waiter to give the core to either, so return without the lock. Before, any queued thread anywhere sent
+       the yield through vc_lock: the background threads (NavMesh 22, Resource_* 20/21) are queued on the module workers'
+       cores most of the time, so the guest's YieldThread in f_800998a0 (and HOS_CULL_YIELD's rounds) always took it. A
+       waiter that queues after this look is in the same place as one that queues after the vc_nq look above. */
+    static int prio_fast = -1;
+    if (prio_fast < 0) {
+        // (CRIT3) HOS_VC_YIELD_PRIO=1: a guest yield returns without the scheduler lock when no waiter for its core is as good or better or starved (off by default)
+        const char *e = getenv("HOS_VC_YIELD_PRIO");
+        prio_fast = e && e[0] && e[0] != '0';
+    }
+    if (fast && prio_fast && !__atomic_load_n(&t->vc_kick, __ATOMIC_ACQUIRE) && !__atomic_load_n(&vc_nstarved, __ATOMIC_ACQUIRE)) {
+        const int c = t->vc_held - 1, top = t->priority < 0 ? 0 : t->priority > 63 ? 63 : t->priority;
+        int n = 0;
+        for (int p = 0; p <= top && !n; p++) n = __atomic_load_n(&vc_wq_pri[c][p], __ATOMIC_ACQUIRE);
+        if (!n) return;
+    }
     VS_ADD(VS_YIELD_LOCKED, 1);
     VS_LOCK_TAKE(&vc_lock);
     const int c = t->vc_held - 1;
