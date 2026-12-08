@@ -64,7 +64,7 @@ inline int finish(double res, float* f, bool* inexact) {
     const float g = (float)res;
     if (g != 0.0f && std::fabs(g) < FLT_MIN) return kDecline;
     *f = g;
-    *inexact = (double)g != res;
+    *inexact = true;   // (every operation of the polynomial paths can round: the guest raises IXC on all of them but a few exact inputs; a flag set where the guest raises none is harmless)
     return kValue;
 }
 

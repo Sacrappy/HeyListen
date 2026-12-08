@@ -8,6 +8,7 @@
 //   FMADD  d = a + n * m   -> fma(n, m, a)
 //   FMSUB  d = a - n * m   -> fma(-n, m, a)
 //   FNMSUB d = n * m - a   -> fma(n, m, -a)
+// The fused operations are the hardware's (the tree builds for x86-64-v3 with -ffp-contract=off): without FMA the library call is as exact and far slower.
 // Inputs the guest sends to its error paths (NaN, infinity, a result that needs a flag other than inexact, a subnormal operand or
 // result) are declined: the translation answers those.
 #include "hl/math/Libm.h"
@@ -39,7 +40,7 @@ constexpr LibmF64 kDeclineF64 = {0, 0, 0, 0, 0};
 inline LibmF32 val(uint32_t bits, int ixc = 0, int d89 = 0) { return LibmF32{bits, 1, (uint8_t)ixc, (uint8_t)d89, 0}; }
 inline LibmF64 val64(uint64_t bits, int ixc = 0, int d89 = 0) { return LibmF64{bits, 1, (uint8_t)ixc, (uint8_t)d89, 0}; }
 
-// the arc-sine rational of the reduced argument that the acosf, atanf-free paths share: p(z) / q(z) of the single-precision kernel
+// the rational p(z) / q(z) the single-precision arc cosine's two square-root paths share (z = (1 -+ x) / 2)
 constexpr uint32_t kPS0 = 0x3e2aaa75u, kPS1 = 0xbd2f13bau, kPS2 = 0xbc0dd36bu, kQS1 = 0xbf34e5aeu;
 constexpr uint32_t kPio2Hi = 0x3fc90fdau, kPio2Lo = 0x33a22168u;
 
