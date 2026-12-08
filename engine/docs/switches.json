@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1891,
+ "count": 1894,
  "switches": [
   {
    "name": "A64_",
@@ -3843,7 +3843,7 @@
    "files": [
     {
      "path": "host/hl_cull.c",
-     "line": 120
+     "line": 121
     }
    ],
    "default": "unset",
@@ -3864,7 +3864,7 @@
    "files": [
     {
      "path": "host/hl_cull.c",
-     "line": 117
+     "line": 118
     }
    ],
    "default": "unset",
@@ -3885,7 +3885,7 @@
    "files": [
     {
      "path": "host/hl_cull.c",
-     "line": 121
+     "line": 122
     }
    ],
    "default": "off (unset)",
@@ -3906,7 +3906,7 @@
    "files": [
     {
      "path": "host/hl_cull.c",
-     "line": 120
+     "line": 121
     }
    ],
    "default": "unset",
@@ -3927,7 +3927,7 @@
    "files": [
     {
      "path": "host/hl_cull.c",
-     "line": 138
+     "line": 139
     }
    ],
    "default": "unset",
@@ -3948,7 +3948,7 @@
    "files": [
     {
      "path": "host/hl_cull.c",
-     "line": 138
+     "line": 139
     }
    ],
    "default": "unset",
@@ -9883,7 +9883,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1547
+     "line": 1719
     }
    ],
    "default": "unset",
@@ -9904,7 +9904,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1547
+     "line": 1719
     }
    ],
    "default": "unset",
@@ -9925,7 +9925,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 2080
+     "line": 2323
     }
    ],
    "default": "unset",
@@ -9946,7 +9946,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1547
+     "line": 1719
     }
    ],
    "default": "unset",
@@ -10013,7 +10013,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 150
+     "line": 304
     }
    ],
    "default": "unset",
@@ -10034,7 +10034,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1135
+     "line": 1298
     }
    ],
    "default": "off (unset)",
@@ -10111,6 +10111,27 @@
    "use": null
   },
   {
+   "name": "HOS_CULL_YIELD",
+   "area": "host",
+   "group": "System and services",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_cull.c",
+     "line": 291
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(CRIT3) HOS_CULL_YIELD=1: the culling poll (f_800998a0) keeps its virtual core over a look-again round unless a waiter as good or better wants it (off by default).",
+   "comment": "(CRIT3) HOS_CULL_YIELD=1: the culling poll (f_800998a0) keeps its virtual core over a look-again round unless a waiter as good or better wants it (off by default).",
+   "documented_in": null,
+   "source": "comment at host/hl_cull.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HOS_CV_SIGNAL_FAST",
    "area": "host",
    "group": "Threads and scheduling",
@@ -10122,7 +10143,7 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 716
+     "line": 724
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -10294,7 +10315,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 767
+     "line": 775
     }
    ],
    "default": "unset",
@@ -10357,7 +10378,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 627
+     "line": 782
     }
    ],
    "default": "unset",
@@ -11762,12 +11783,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 128
+     "line": 129
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/nn_os_sync.c:128 (in `bury_locked()`) reads it as an on/off switch: `if (keep < 0) keep = getenv(\"HOS_KEEP_DEAD_OBJECTS\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:129 (in `bury_locked()`) reads it as an on/off switch: `if (keep < 0) keep = getenv(\"HOS_KEEP_DEAD_OBJECTS\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -11921,7 +11942,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 230
+     "line": 385
     }
    ],
    "default": "unset",
@@ -11942,7 +11963,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 373
+     "line": 528
     }
    ],
    "default": "unset",
@@ -11963,7 +11984,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 310
+     "line": 465
     }
    ],
    "default": "unset",
@@ -11984,7 +12005,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 931
+     "line": 939
     }
    ],
    "default": "off (unset)",
@@ -12436,7 +12457,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 599
+     "line": 607
     }
    ],
    "default": "0",
@@ -12457,7 +12478,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 650
+     "line": 658
     }
    ],
    "default": "0",
@@ -12478,7 +12499,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 442
+     "line": 443
     }
    ],
    "default": "off (unset)",
@@ -12499,7 +12520,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 441
+     "line": 442
     }
    ],
    "default": "off (unset)",
@@ -12574,7 +12595,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 565
+     "line": 573
     }
    ],
    "default": "1",
@@ -12616,7 +12637,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 258
+     "line": 259
     }
    ],
    "default": "off (unset)",
@@ -12637,7 +12658,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 306
+     "line": 307
     }
    ],
    "default": "off (unset)",
@@ -12679,12 +12700,12 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 140
+     "line": 294
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/hos_thread.c:140 (in `hos_thread_boost()`) reads it as an on/off switch: `if (off < 0) off = getenv(\"HOS_NO_PRIORITIES\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_thread.c:294 (in `hos_thread_boost()`) reads it as an on/off switch: `if (off < 0) off = getenv(\"HOS_NO_PRIORITIES\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -13254,7 +13275,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 176
+     "line": 177
     }
    ],
    "default": "1",
@@ -13296,7 +13317,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 919
+     "line": 1074
     }
    ],
    "default": "unset",
@@ -13426,7 +13447,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 971
+     "line": 1126
     }
    ],
    "default": "unset",
@@ -13543,7 +13564,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 909
+     "line": 1064
     }
    ],
    "default": "off (unset)",
@@ -13564,7 +13585,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 125
+     "line": 277
     }
    ],
    "default": "off (unset)",
@@ -13585,7 +13606,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1178
+     "line": 1341
     }
    ],
    "default": "unset",
@@ -13778,7 +13799,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1067
+     "line": 1075
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -13841,7 +13862,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1228
+     "line": 1391
     }
    ],
    "default": "off (unset)",
@@ -13883,7 +13904,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 910
+     "line": 1065
     }
    ],
    "default": "off (unset)",
@@ -13937,7 +13958,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1050
+     "line": 1058
     }
    ],
    "default": "the engine's own value",
@@ -13958,7 +13979,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 1169
+     "line": 1177
     }
    ],
    "default": "off (unset)",
@@ -14109,7 +14130,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 845
+     "line": 1000
     }
    ],
    "default": "off (unset)",
@@ -14553,7 +14574,7 @@
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1039
+     "line": 1195
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -14574,11 +14595,11 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1023
+     "line": 1179
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1025
+     "line": 1181
     }
    ],
    "default": "off (unset)",
@@ -14620,11 +14641,11 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1183
+     "line": 1346
     },
     {
      "path": "host/hos_thread.c",
-     "line": 1255
+     "line": 1418
     }
    ],
    "default": "off (unset)",
@@ -14670,12 +14691,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 465
+     "line": 466
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:465 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:466 (in `spin_begin()`) reads it as a text value: `if (adaptive < 0) adaptive = getenv(\"HOS_SPIN_ALWAYS\") == NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14691,7 +14712,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 886
+     "line": 1041
     }
    ],
    "default": "unset",
@@ -14716,16 +14737,16 @@
     },
     {
      "path": "host/nn_os_sync.c",
-     "line": 457
+     "line": 458
     }
    ],
    "default": "unset",
-   "values": "text",
-   "explanation": "undocumented: host/hos_svc.c:138 (in `spin_for_release()`) reads it as a text value: `const char *e = getenv(\"HOS_SPIN_US\");`. No comment in the source says what it changes.",
-   "comment": null,
+   "values": "text (`0` named)",
+   "explanation": "(HOS_VC_STAT: the adaptive rule skipped it, or HOS_SPIN_US=0).",
+   "comment": "(HOS_VC_STAT: the adaptive rule skipped it, or HOS_SPIN_US=0).",
    "documented_in": null,
-   "source": "undocumented",
-   "documented": false,
+   "source": "comment at host/nn_os_sync.c",
+   "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -14758,7 +14779,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 174
+     "line": 175
     }
    ],
    "default": "off (unset)",
@@ -14779,12 +14800,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 322
+     "line": 323
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
-   "explanation": "undocumented: host/nn_os_sync.c:322 (in `obj_lookup()`) reads it as an on/off switch: `if (locked_reads < 0) locked_reads = getenv(\"HOS_SYNC_TABLE_LOCK\") != NULL;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:323 (in `obj_lookup()`) reads it as an on/off switch: `if (locked_reads < 0) locked_reads = getenv(\"HOS_SYNC_TABLE_LOCK\") != NULL;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -14951,7 +14972,7 @@
     },
     {
      "path": "host/hos_thread.c",
-     "line": 581
+     "line": 736
     }
    ],
    "default": "on (set at the start by host/hos_main.c; =0: off)",
@@ -14997,7 +15018,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1328
+     "line": 1491
     }
    ],
    "default": "off (unset)",
@@ -15018,7 +15039,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1314
+     "line": 1477
     }
    ],
    "default": "off (unset)",
@@ -15039,12 +15060,12 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 671
+     "line": 826
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/hos_thread.c:671 (in `thread_main()`) reads it as a text value: `if (hos_trace || getenv(\"HOS_TLS_TRACE\"))`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/hos_thread.c:826 (in `thread_main()`) reads it as a text value: `if (hos_trace || getenv(\"HOS_TLS_TRACE\"))`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -15081,7 +15102,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1512
+     "line": 1684
     }
    ],
    "default": "unset",
@@ -15102,7 +15123,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1847
+     "line": 2053
     }
    ],
    "default": "unset",
@@ -15123,7 +15144,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1848
+     "line": 2054
     }
    ],
    "default": "unset",
@@ -15144,7 +15165,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1660
+     "line": 1866
     }
    ],
    "default": "off (unset)",
@@ -15165,7 +15186,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1849
+     "line": 2055
     }
    ],
    "default": "unset",
@@ -15186,7 +15207,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1850
+     "line": 2056
     }
    ],
    "default": "unset",
@@ -15207,13 +15228,34 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1798
+     "line": 2004
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off)",
    "explanation": "HOS_VCORE_WHERE=all (diagnostic): at each of the first 12 escapes, where every thread of the process is, a line each: the one a holder waits for (a lock's owner, the thread that would signal it) holds no core and is not in the escape line.",
    "comment": "HOS_VCORE_WHERE=all (diagnostic): at each of the first 12 escapes, where every thread of the process is, a line each: the one a holder waits for (a lock's owner, the thread that would signal it) holds no core and is not in the escape line.",
+   "documented_in": null,
+   "source": "comment at host/hos_thread.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_VC_STAT",
+   "area": "host",
+   "group": "System and services",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_thread.c",
+     "line": 112
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "(CRIT3) HOS_VC_STAT=1 (measurement): \"vcstat:\" log lines every 5 s, per thread class: vc_lock takes and contention, vcore waits by the holder's priority, yields, guest sleeps, the culling poll's rounds, the nn::os spins, context switches (off by default).",
+   "comment": "(CRIT3) HOS_VC_STAT=1 (measurement): \"vcstat:\" log lines every 5 s, per thread class: vc_lock takes and contention, vcore waits by the holder's priority, yields, guest sleeps, the culling poll's rounds, the nn::os spins, context switches (off by default).",
    "documented_in": null,
    "source": "comment at host/hos_thread.c",
    "documented": true,
@@ -15228,7 +15270,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 2014
+     "line": 2237
     }
    ],
    "default": "unset",
@@ -15237,6 +15279,27 @@
    "comment": "(Longshot 7daafa7a, #1553) HOS_VC_YIELD_FAST=0: a yield always takes vc_lock, twice when it gives the core up, as before. By default a thread that holds a core with nobody queued and no kick pending returns without the lock (a waiter that comes later asks for a checkpoint itself, vc_acquire; a kick left over goes through the lock below, which clears it without losing a newer one), and a yield that gives the core up releases it in the same hold that found the waiter.",
    "documented_in": "development.md",
    "source": "development.md",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HOS_VC_YIELD_PRIO",
+   "area": "host",
+   "group": "Threads and scheduling",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hos_thread.c",
+     "line": 2256
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1`, `0` named)",
+   "explanation": "(CRIT3) HOS_VC_YIELD_PRIO=1: a guest yield returns without the scheduler lock when no waiter for its core is as good or better or starved (on by default; HOS_VC_YIELD_PRIO=0 turns it off).",
+   "comment": "(CRIT3) HOS_VC_YIELD_PRIO=1: a guest yield returns without the scheduler lock when no waiter for its core is as good or better or starved (on by default; HOS_VC_YIELD_PRIO=0 turns it off).",
+   "documented_in": null,
+   "source": "comment at host/hos_thread.c",
    "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
@@ -15463,7 +15526,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 928
+     "line": 936
     }
    ],
    "default": "off (unset)",
@@ -15484,7 +15547,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 991
+     "line": 999
     }
    ],
    "default": "unset",
@@ -15505,12 +15568,12 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 993
+     "line": 1001
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: host/nn_os_sync.c:993 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
+   "explanation": "undocumented: host/nn_os_sync.c:1001 (in `who_note_wait()`) reads it as a text value: `const char *l = getenv(\"HOS_WAIT_WHO_LR\");`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -15526,7 +15589,7 @@
    "files": [
     {
      "path": "host/nn_os_sync.c",
-     "line": 825
+     "line": 833
     }
    ],
    "default": "off (unset)",
@@ -15656,7 +15719,7 @@
    "files": [
     {
      "path": "host/hos_thread.c",
-     "line": 1003
+     "line": 1159
     }
    ],
    "default": "off (unset)",
@@ -21379,7 +21442,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5168
+     "line": 5169
     }
    ],
    "default": "off (unset)",
@@ -22034,13 +22097,13 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4139
+     "line": 4140
     }
    ],
    "default": "off (unset)",
    "values": "on or off (0, false, off, no and empty are off); the description names `0`, `1`",
-   "explanation": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2.",
-   "comment": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2.",
+   "explanation": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2. (GATE2) The mask is 3 by default (bit 1 folds the game's own barriers into the next one, bit 2 leaves a pass start's out; exact, checked on the 5070 and the 3050); RX_VK_BARRIER_HAZARD=0 is the old default, off.",
+   "comment": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2. (GATE2) The mask is 3 by default (bit 1 folds the game's own barriers into the next one, bit 2 leaves a pass start's out; exact, checked on the 5070 and the 3050); RX_VK_BARRIER_HAZARD=0 is the old default, off.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_texture.cpp",
    "documented": true,
@@ -22055,7 +22118,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4279
+     "line": 4280
     }
    ],
    "default": "off (unset)",
@@ -22118,13 +22181,13 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4082
+     "line": 4083
     }
    ],
-   "default": "0",
-   "values": "a whole number (`1` in the description)",
-   "explanation": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2.",
-   "comment": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2.",
+   "default": "3",
+   "values": "a whole number (`1`, `0` in the description)",
+   "explanation": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2. (GATE2) The mask is 3 by default (bit 1 folds the game's own barriers into the next one, bit 2 leaves a pass start's out; exact, checked on the 5070 and the 3050); RX_VK_BARRIER_HAZARD=0 is the old default, off.",
+   "comment": "Whether a barrier before this pass (and the draw it is about to record, which samples tex[0..ns)) may be left out. The audit counts what it found either way (RX_VK_BARRIER_AUDIT=1), the elision is RX_VK_BARRIER_HAZARD's bit 2. (GATE2) The mask is 3 by default (bit 1 folds the game's own barriers into the next one, bit 2 leaves a pass start's out; exact, checked on the 5070 and the 3050); RX_VK_BARRIER_HAZARD=0 is the old default, off.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_texture.cpp",
    "documented": true,
@@ -22370,7 +22433,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4711
+     "line": 4712
     }
    ],
    "default": "the engine's own value",
@@ -22831,7 +22894,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6625
+     "line": 6626
     }
    ],
    "default": "unset",
@@ -22852,11 +22915,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6640
+     "line": 6641
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6641
+     "line": 6642
     }
    ],
    "default": "512",
@@ -22877,11 +22940,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6642
+     "line": 6643
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6643
+     "line": 6644
     }
    ],
    "default": "256",
@@ -22902,11 +22965,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6638
+     "line": 6639
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6639
+     "line": 6640
     }
    ],
    "default": "1800",
@@ -22927,7 +22990,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7025
+     "line": 7026
     }
    ],
    "default": "off (unset)",
@@ -22948,7 +23011,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7196
+     "line": 7197
     }
    ],
    "default": "off (unset)",
@@ -24406,7 +24469,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4820
+     "line": 4821
     }
    ],
    "default": "off (unset)",
@@ -24448,7 +24511,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6536
+     "line": 6537
     }
    ],
    "default": "1",
@@ -24469,7 +24532,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6540
+     "line": 6541
     }
    ],
    "default": "1",
@@ -24490,7 +24553,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6532
+     "line": 6533
     }
    ],
    "default": "on (unless set to 0, false, off or no)",
@@ -24763,7 +24826,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6944
+     "line": 6945
     }
    ],
    "default": "0",
@@ -24826,7 +24889,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4338
+     "line": 4339
     }
    ],
    "default": "off (unset)",
@@ -26452,7 +26515,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7474
+     "line": 7475
     }
    ],
    "default": "60",
@@ -26473,7 +26536,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7717
+     "line": 7718
     }
    ],
    "default": "off (unset)",
@@ -26494,7 +26557,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7443
+     "line": 7444
     }
    ],
    "default": "unset",
@@ -26515,7 +26578,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7658
+     "line": 7659
     }
    ],
    "default": "off (unset)",
@@ -26536,7 +26599,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7691
+     "line": 7692
     }
    ],
    "default": "off (unset)",
@@ -27030,7 +27093,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5381
+     "line": 5382
     }
    ],
    "default": "off (unset)",
@@ -27591,7 +27654,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7626
+     "line": 7627
     }
    ],
    "default": "unset",
@@ -27875,10 +27938,10 @@
      "line": 4034
     }
    ],
-   "default": "off (unset)",
-   "values": "on or off (0, false, off, no and empty are off); the description names `1`",
-   "explanation": "(TICK-057, RX_VK_GAME_BARRIER_NARROW=1) the game's barrier with only ORDER_FRAGMENTS / ORDER_FRAGMENTS_TILED and INVALIDATE_TEXTURE (0x12 87 times a frame at the Market; 0x2, 0x4, 0x6, 0x14, 0x16): on the console the fragments after it wait for the work before it, and the rest of the pipeline goes on. All the work before, made visible to the fragment-side stages after (texture reads included); vertex, task, mesh and compute stages after it do not wait. ORDER_PRIMITIVES (0x1; 0x11 52 a frame) orders every stage of the work after it: a full barrier by its definition, kept.",
-   "comment": "(TICK-057, RX_VK_GAME_BARRIER_NARROW=1) the game's barrier with only ORDER_FRAGMENTS / ORDER_FRAGMENTS_TILED and INVALIDATE_TEXTURE (0x12 87 times a frame at the Market; 0x2, 0x4, 0x6, 0x14, 0x16): on the console the fragments after it wait for the work before it, and the rest of the pipeline goes on. All the work before, made visible to the fragment-side stages after (texture reads included); vertex, task, mesh and compute stages after it do not wait. ORDER_PRIMITIVES (0x1; 0x11 52 a frame) orders every stage of the work after it: a full barrier by its definition, kept.",
+   "default": "unset",
+   "values": "text (`0` named)",
+   "explanation": "(TICK-057, RX_VK_GAME_BARRIER_NARROW, on by default: =0 turns it off) the game's barrier with only ORDER_FRAGMENTS / ORDER_FRAGMENTS_TILED and INVALIDATE_TEXTURE (0x12 87 times a frame at the Market; 0x2, 0x4, 0x6, 0x14, 0x16): on the console the fragments after it wait for the work before it, and the rest of the pipeline goes on. All the work before, made visible to the fragment-side stages after (texture reads included); vertex, task, mesh and compute stages after it do not wait. ORDER_PRIMITIVES (0x1; 0x11 52 a frame) orders every stage of the work after it: a full barrier by its definition, kept.",
+   "comment": "(TICK-057, RX_VK_GAME_BARRIER_NARROW, on by default: =0 turns it off) the game's barrier with only ORDER_FRAGMENTS / ORDER_FRAGMENTS_TILED and INVALIDATE_TEXTURE (0x12 87 times a frame at the Market; 0x2, 0x4, 0x6, 0x14, 0x16): on the console the fragments after it wait for the work before it, and the rest of the pipeline goes on. All the work before, made visible to the fragment-side stages after (texture reads included); vertex, task, mesh and compute stages after it do not wait. ORDER_PRIMITIVES (0x1; 0x11 52 a frame) orders every stage of the work after it: a full barrier by its definition, kept.",
    "documented_in": null,
    "source": "comment at gpu/vk/vk_texture.cpp",
    "documented": true,
@@ -27893,7 +27956,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4367
+     "line": 4368
     }
    ],
    "default": "unset",
@@ -27914,7 +27977,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4661
+     "line": 4662
     },
     {
      "path": "host/rx_backend.c",
@@ -28974,7 +29037,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7517
+     "line": 7518
     }
    ],
    "default": "512",
@@ -29016,7 +29079,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7666
+     "line": 7667
     }
    ],
    "default": "off (unset)",
@@ -29602,7 +29665,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7352
+     "line": 7353
     }
    ],
    "default": "off (unset)",
@@ -29921,12 +29984,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4616
+     "line": 4617
     }
    ],
    "default": "-1",
    "values": "a whole number",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4616 (in `texture_get()`) reads it as a number: `static const int64_t log_from = getenv(\"RX_VK_LOG_MADE\") ? atoll(getenv(\"RX_VK_LOG_MADE\")) : -1;`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4617 (in `texture_get()`) reads it as a number: `static const int64_t log_from = getenv(\"RX_VK_LOG_MADE\") ? atoll(getenv(\"RX_VK_LOG_MADE\")) : -1;`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -30097,12 +30160,12 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4961
+     "line": 4962
     }
    ],
    "default": "unset",
    "values": "text",
-   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4961 (in `texture_touch()`) reads it as a text value: `if (partial && getenv(\"RX_VK_LOG_PARTIAL\")) {`. No comment in the source says what it changes.",
+   "explanation": "undocumented: gpu/vk/vk_texture.cpp:4962 (in `texture_touch()`) reads it as a text value: `if (partial && getenv(\"RX_VK_LOG_PARTIAL\")) {`. No comment in the source says what it changes.",
    "comment": null,
    "documented_in": null,
    "source": "undocumented",
@@ -30349,7 +30412,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5171
+     "line": 5172
     }
    ],
    "default": "off (unset)",
@@ -30391,7 +30454,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5458
+     "line": 5459
     }
    ],
    "default": "off (unset)",
@@ -30525,7 +30588,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6890
+     "line": 6891
     }
    ],
    "default": "192",
@@ -30655,7 +30718,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7103
+     "line": 7104
     }
    ],
    "default": "unset",
@@ -32013,7 +32076,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5885
+     "line": 5886
     }
    ],
    "default": "off (unset)",
@@ -32034,7 +32097,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5625
+     "line": 5626
     }
    ],
    "default": "off (unset)",
@@ -32139,11 +32202,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6987
+     "line": 6988
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7425
+     "line": 7426
     }
    ],
    "default": "off (unset)",
@@ -32474,7 +32537,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4871
+     "line": 4872
     }
    ],
    "default": "off (unset)",
@@ -32817,7 +32880,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5274
+     "line": 5275
     }
    ],
    "default": "off (unset)",
@@ -33889,7 +33952,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4381
+     "line": 4382
     }
    ],
    "default": "unset",
@@ -34019,7 +34082,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4323
+     "line": 4324
     }
    ],
    "default": "off (unset)",
@@ -36099,7 +36162,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4268
+     "line": 4269
     }
    ],
    "default": "0",
@@ -36598,11 +36661,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4848
+     "line": 4849
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5952
+     "line": 5953
     }
    ],
    "default": "unset",
@@ -36665,7 +36728,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4897
+     "line": 4898
     }
    ],
    "default": "off (unset)",
@@ -37540,7 +37603,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6964
+     "line": 6965
     }
    ],
    "default": "256",
@@ -37582,7 +37645,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6228
+     "line": 6229
     }
    ],
    "default": "unset",
@@ -37729,7 +37792,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6861
+     "line": 6862
     }
    ],
    "default": "2",
@@ -37771,7 +37834,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6853
+     "line": 6854
     }
    ],
    "default": "30",
@@ -37792,7 +37855,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6839
+     "line": 6840
     }
    ],
    "default": "0 (unset)",
@@ -38782,7 +38845,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4250
+     "line": 4251
     }
    ],
    "default": "0",
@@ -38908,7 +38971,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5028
+     "line": 5029
     }
    ],
    "default": "off (unset)",
@@ -38950,7 +39013,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4522
+     "line": 4523
     }
    ],
    "default": "unset",
@@ -39305,7 +39368,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5929
+     "line": 5930
     }
    ],
    "default": "unset",
@@ -39326,7 +39389,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 5928
+     "line": 5929
     }
    ],
    "default": "off (unset)",
@@ -39632,7 +39695,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4895
+     "line": 4896
     }
    ],
    "default": "off (unset)",
@@ -39653,7 +39716,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4784
+     "line": 4785
     }
    ],
    "default": "the engine's own value",
@@ -39674,7 +39737,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4776
+     "line": 4777
     }
    ],
    "default": "the engine's own value",
@@ -39695,7 +39758,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 4777
+     "line": 4778
     }
    ],
    "default": "off (unset)",
@@ -39896,15 +39959,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6995
+     "line": 6996
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7007
+     "line": 7008
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7190
+     "line": 7191
     }
    ],
    "default": "70",
@@ -39925,7 +39988,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7189
+     "line": 7190
     }
    ],
    "default": "80",
@@ -40264,7 +40327,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 6034
+     "line": 6035
     }
    ],
    "default": "unset",
@@ -40343,7 +40406,7 @@
     },
     {
      "path": "gpu/vk/vk_texture.cpp",
-     "line": 7893
+     "line": 7894
     },
     {
      "path": "gpu/vk/vk_xfer.cpp",

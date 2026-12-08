@@ -3459,7 +3459,7 @@ void replay(VkCommandBuffer& cmd, NvnState& s, const uint8_t* p, const uint8_t* 
                 const int32_t bits = payload<int32_t>(a, avail);   // (TICK-057: ORDER_FRAGMENTS(_TILED) and INVALIDATE_TEXTURE only)
                 if (game_barrier_narrow_on() && (bits & 0x6) && !(bits & ~0x16)) game_fragment_barrier(cmd);
                 else {
-                    // (GPUPOV, RX_VK_BARRIER_HAZARD=1, off by default) the barrier the game asks for here is left out when what
+                    // (GPUPOV, RX_VK_BARRIER_HAZARD bit 1, on by default: =0 turns it off) the barrier the game asks for here is left out when what
                     // it would order is named (no dispatch, copy or storage-writing draw since the last recorded barrier):
                     // the next barrier of this command buffer (a pass start, a dispatch's, the recording's end) is recorded
                     // with no work in between and orders the same. end_pass closed the pass above, and mesh_conv's batch has a

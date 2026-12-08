@@ -2252,9 +2252,9 @@ static void vc_yield(HosThread *t, int strict) {
        waiter that queues after this look is in the same place as one that queues after the vc_nq look above. */
     static int prio_fast = -1;
     if (prio_fast < 0) {
-        // (CRIT3) HOS_VC_YIELD_PRIO=1: a guest yield returns without the scheduler lock when no waiter for its core is as good or better or starved (off by default)
+        // (CRIT3) HOS_VC_YIELD_PRIO=1: a guest yield returns without the scheduler lock when no waiter for its core is as good or better or starved (on by default; HOS_VC_YIELD_PRIO=0 turns it off)
         const char *e = getenv("HOS_VC_YIELD_PRIO");
-        prio_fast = e && e[0] && e[0] != '0';
+        prio_fast = !(e && e[0] == '0');
     }
     if (fast && prio_fast && !__atomic_load_n(&t->vc_kick, __ATOMIC_ACQUIRE) && !__atomic_load_n(&vc_nstarved, __ATOMIC_ACQUIRE)) {
         const int c = t->vc_held - 1, top = t->priority < 0 ? 0 : t->priority > 63 ? 63 : t->priority;

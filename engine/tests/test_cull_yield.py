@@ -56,7 +56,7 @@ static int counts_zero(void) {
     return vc_nstarved == 0;
 }
 int main(int argc, char **argv) {
-    if (argc > 1) {   /* "prio" (HOS_VC_YIELD_PRIO=1) or "noprio" */
+    if (argc > 1) {   /* "prio" (HOS_VC_YIELD_PRIO unset or 1: on by default) or "noprio" (=0) */
         const int on = !strcmp(argv[1], "prio");
         thread(&mw, "ModuleSystemWorker1", 16, 2), thread(&bg, "NavMeshCAStepDepWorker1", 22, 2), thread(&eq, "BaseProcExecutor1", 16, 2);
         reset();
@@ -176,11 +176,13 @@ def main():
         exe = folder / ("fixture.exe" if os.name == "nt" else "fixture")
         subprocess.run([compiler, "-std=c++17", "-O1", "-w", str(folder / "fixture.cpp"), "-o", str(exe)], check=True,
                        timeout=120)
-        result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+        # (this first set queues its waiters by hand, with no per-core counts: it checks the HOS_CULL_YIELD round against the locked
+        # scan, so it runs with HOS_VC_YIELD_PRIO=0; the "prio" and "noprio" runs below cover the switch, on by default)
+        result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30, env={**os.environ, "HOS_VC_YIELD_PRIO": "0"})
         print(result.stdout, end="")
         if result.returncode or "ok" not in result.stdout:
             raise SystemExit("HOS_CULL_YIELD: the look-again round must keep the core from worse waiters only")
-        for mode, env in (("prio", {"HOS_VC_YIELD_PRIO": "1"}), ("noprio", {})):
+        for mode, env in (("prio", {"HOS_VC_YIELD_PRIO": "1"}), ("noprio", {"HOS_VC_YIELD_PRIO": "0"})):
             r = subprocess.run([str(exe), mode], capture_output=True, text=True, timeout=30,
                                env={**{k: v for k, v in os.environ.items() if k != "HOS_VC_YIELD_PRIO"}, **env})
             print(mode + ": " + r.stdout, end="")
