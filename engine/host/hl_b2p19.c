@@ -9,6 +9,7 @@
      hash    0x857774e0  a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0
 
    HL_B2P19=cos,sincos,hash  the units named (a list, or "all") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH)
+   HL_B2P19_LOG=1            count the calls per unit and tell the counters every 10 s and at exit (default: no counting)
    HL_MATH=0                 nothing native (hl_math.c's switch, read here too)
    Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check:
    HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.
@@ -44,6 +45,7 @@ static P19Unit units[B2P19_UNITS] = {
     [U_HASH] = {.name = "hash", .env = "HL_B2P19_HASH"},
 };
 static volatile LONG started;
+static int log_on;   /* HL_B2P19_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting) */
 
 static int listed(const char *list, const char *name) {
     if (!strcmp(list, "all")) return 1;
@@ -170,6 +172,8 @@ static int mode = 1;
 __attribute__((constructor)) static void hl_b2p19_switches(void) {
     const char *m = getenv("HL_MATH");
     mode = m && m[0] ? atoi(m) : 1;
+    const char *lg = getenv("HL_B2P19_LOG");
+    log_on = lg && lg[0] && atoi(lg) != 0;
     const char *chosen = getenv("HL_B2P19");
     if (chosen && !chosen[0]) chosen = NULL;
     for (int i = 0; i < B2P19_UNITS; i++) {
@@ -199,7 +203,7 @@ static void start(void) {
     if (!supported) snprintf(line + n, sizeof line - n, " (not the build the native engine's addresses are of)");
     hos_log("%s", line);
     raise_gates();
-    atexit(report_at_exit);
+    if (log_on) atexit(report_at_exit);
     started = 1;
 }
 
@@ -209,6 +213,7 @@ static int gate(int which, int (*fn)(Ctx *, void *), Ctx *c) {
     if (!u->on) return 0;
     if (started != 1) start();
     if (!u->on) return 0;
+    if (__builtin_expect(!log_on, 1)) return fn(c, NULL);   /* (no counting: two locked increments and a clock read a call cost about as much as the unit saves) */
     InterlockedIncrement64(&u->calls);
     const int done = fn(c, NULL);
     if (done) InterlockedIncrement64(&u->answered);

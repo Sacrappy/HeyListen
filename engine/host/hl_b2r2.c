@@ -8,6 +8,7 @@
                        whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs).
 
    HL_B2R2=powf|all   the units named native;  HL_B2R2_POWF=0|1  one unit off / on
+   HL_B2R2_LOG=1      count the calls and tell the counters every 10 s and at exit (default: no counting)
    HL_MATH=0          nothing native (hl_math.c's switch, read here too)
    Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the
    generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build. Counters every 10 s and at exit (the call counts are plain increments, exact
@@ -36,6 +37,7 @@ static R2Unit units[B2R2_UNITS] = {
     [U_POWF] = {.name = "powf", .env = "HL_B2R2_POWF"},
 };
 static volatile LONG started;
+static int log_on;   /* HL_B2R2_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting) */
 static HlB2R2PowfTables powf_tables;
 static const char *const why_names[WHY_MAX] = {"none", "x domain", "y domain", "y = -1", "range", "tiny result", "fpcr", "other"};
 
@@ -94,6 +96,8 @@ static int mode = 1;
 __attribute__((constructor)) static void hl_b2r2_switches(void) {
     const char *m = getenv("HL_MATH");
     mode = m && m[0] ? atoi(m) : 1;
+    const char *lg = getenv("HL_B2R2_LOG");
+    log_on = lg && lg[0] && atoi(lg) != 0;
     const char *chosen = getenv("HL_B2R2");
     if (chosen && !chosen[0]) chosen = NULL;
     for (int i = 0; i < B2R2_UNITS; i++) {
@@ -126,7 +130,7 @@ static void start(void) {
     if (!supported) snprintf(line + n, sizeof line - n, " (not the build the native engine's addresses are of)");
     hos_log("%s", line);
     raise_gates();
-    atexit(report_at_exit);
+    if (log_on) atexit(report_at_exit);
     started = 1;
 }
 
@@ -135,6 +139,7 @@ static int gate(int which, int (*fn)(Ctx *, void *), Ctx *c) {
     if (started != 1) start();
     if (hl_replay_wanted(replays[which]) && hl_replay_gate(replays[which], c)) return 1;
     if (!u->on) return 0;
+    if (__builtin_expect(!log_on, 1)) return fn(c, NULL);   /* (no counting: a clock read a call costs about as much as the unit saves) */
     u->calls++;
     const int done = fn(c, NULL);
     if (done) u->answered++;
