@@ -8,6 +8,7 @@
    initializers) is created on first use. Mutexes are always recursive: relocking a non-recursive nn::os mutex
    would be a game bug on hardware anyway. */
 #include "hos.h"
+#include "hos_vcstat.h"
 #include "hos_slack.h"
 #if defined(A64_STORE_LOG)
 #include "hl_replay.h"   /* (REPLAY2: a CHECK build records these calls for the write-log replay: docs/native-engine/replay.md) */
@@ -472,18 +473,25 @@ static void spin_end(Obj *o, int misses, int ok) {
 }
 static void spin_until_set(Obj *o, volatile int *flag) {
     int misses;
-    if (*flag > 0 || !spin_begin(o, &misses)) return;
-    const int64_t end = hos_now_ns() + spin_ns();
+    if (*flag > 0) return;
+    if (!spin_begin(o, &misses)) {
+        hos_vs_add(VS_SPIN_SKIP, 1);   /* (HOS_VC_STAT: the adaptive rule skipped it, or HOS_SPIN_US=0) */
+        return;
+    }
+    const int64_t t0 = hos_now_ns(), end = t0 + spin_ns();
     for (;;) {
         for (int i = 0; i < 16; i++) {
             if (*flag > 0) {
                 spin_end(o, misses, 1);
+                if (__builtin_expect(hos_vs_on, 0)) hos_vs_add(VS_SPIN, 1), hos_vs_add(VS_SPIN_OK, 1), hos_vs_add(VS_SPIN_NS, hos_now_ns() - t0);
                 return;
             }
             _mm_pause();
         }
-        if (hos_now_ns() >= end) {
+        const int64_t now = hos_now_ns();
+        if (now >= end) {
             spin_end(o, misses, 0);
+            if (__builtin_expect(hos_vs_on, 0)) hos_vs_add(VS_SPIN, 1), hos_vs_add(VS_SPIN_MISS, 1), hos_vs_add(VS_SPIN_NS, now - t0);
             return;
         }
     }
