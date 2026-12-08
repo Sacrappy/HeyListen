@@ -2,8 +2,8 @@
 // Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
 // Game-free test of the libm kernels (hl/math/Libm.h). Build (clang, no game, no guest):
-//   clang++ -std=c++20 -O2 -Wall -Wextra -march=x86-64-v3 -ffp-contract=off -I engine/native/include engine/native/tests/libm_test.cpp \
-//     engine/native/src/math/Libm.cpp -o libm_test
+//   clang++ -std=c++20 -O2 -Wall -Wextra -march=x86-64-v3 -ffp-contract=off -I engine/native/include engine/native/tests/libm_test.cpp
+//     engine/native/src/math/Libm.cpp -o libm_test   (one command line)
 //
 // What is checked here, without the game's code to compare against:
 //   1. fmodf is exact by definition, so it is compared bit for bit with the host's fmodf over random and edge operands, subnormals included.
