@@ -10,7 +10,7 @@ python -I engine/scripts/list_switches.py
 
 and commit both files. A test (`engine/tests/test_switches_documented.py`) fails when a switch read in the source is missing here or the data file is out of date.
 
-1887 switches: 56 players may be told to use, 441 diagnostic, 1390 developer-only; 1617 have a real explanation and 270 are marked `undocumented`.
+1891 switches: 56 players may be told to use, 444 diagnostic, 1391 developer-only; 1621 have a real explanation and 270 are marked `undocumented`.
 
 ## How to set a switch
 
@@ -69,7 +69,7 @@ The entries below say what each one does, its values and default, and when it is
 | [Memory and textures](#memory-and-textures) | 261 | 10 | 0 | 251 |
 | [Audio](#audio) | 15 | 5 | 10 | 0 |
 | [Input and controllers](#input-and-controllers) | 14 | 1 | 13 | 0 |
-| [Native engine (`HL_*`)](#native-engine-hl_) | 301 | 1 | 65 | 235 |
+| [Native engine (`HL_*`)](#native-engine-hl_) | 305 | 1 | 68 | 236 |
 | [Host and OS (`HOS_*` and the system's variables)](#host-and-os-hos_-and-the-systems-variables) | 147 | 10 | 0 | 137 |
 | [Telemetry and crash reports](#telemetry-and-crash-reports) | 12 | 0 | 12 | 0 |
 | [Diagnostics and logging](#diagnostics-and-logging) | 327 | 0 | 327 | 0 |
@@ -9899,7 +9899,7 @@ HOS_INPUT_SCRIPT_ONLY=1 (test runs): the player's keyboard, mouse and pads are n
 
 ## Native engine (`HL_*`)
 
-301 switches of the native engine (`HL_*`).
+305 switches of the native engine (`HL_*`).
 
 ### Main loop
 
@@ -10319,6 +10319,26 @@ HL_MATH=0 nothing native (hl_math.c's switch, read here too) HL_B2G3_BOUNDS=0|1 
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2g3.c:61`.
 
+#### `HL_B2P19_LOG` - diagnostic
+
+HL_B2P19_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p19.c:175`.
+
+#### `HL_B2R2_LOG` - diagnostic
+
+HL_B2R2_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting).
+
+**Values:** text (`1` named). **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r2.c:99`.
+
 #### `HL_CLOTH_DUMP` - diagnostic
 
 HL_CLOTH_TIME=1 times every cloth world step; HL_CLOTH_REC=1 (world step) or 2 (integrate operator) records what a call writes and calls (a check build, RX_STORE_LOG=1); HL_CLOTH_EVERY=n records one call in n; HL_CLOTH_DUMP=<file> writes a line a recorded call (the net runs of the first HL_CLOTH_DUMP_N, default 200). Diagnostics for the native cloth work: SUBSYS2.
@@ -10478,6 +10498,16 @@ It ran every stage on the pool in the castle scene, but one run of four stalled:
 **When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/JobGroup.cpp:180`.
+
+#### `HL_LIBM_LOG` - diagnostic
+
+One gate's work: the replay check when asked for, then the unit when it is on; a plain call costs the load of `started`, the body and (under HL_LIBM_LOG only) two increments.
+
+**Values:** text. **Default:** unset.
+
+**When a player would use it:** For a bug report or a measurement: set it only when a maintainer asks, and keep the log, dump or numbers it writes.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:134`.
 
 #### `HL_MATH_CHECK` - diagnostic
 
@@ -11323,13 +11353,13 @@ Units: frame 0x820e2350 the probe's front end: a point projected off an axis, a 
 
 #### `HL_B2P19` - developer
 
-Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or "all") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.
+Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or "all") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_B2P19_LOG=1 count the calls per unit and tell the counters every 10 s and at exit (default: no counting) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.
 
 **Values:** text (`0`, `1` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p19.c:173`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2p19.c:177`.
 
 #### `HL_B2P19_HASH` - developer
 
@@ -11403,13 +11433,13 @@ Then the two calls the guest makes stay translated and in order: 0x800a8df0 (its
 
 #### `HL_B2R2` - developer
 
-Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.
+Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_B2R2_LOG=1 count the calls and tell the counters every 10 s and at exit (default: no counting) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.
 
 **Values:** text (`0`, `1` named). **Default:** unset.
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r2.c:97`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b2r2.c:101`.
 
 #### `HL_B2R2_POWF` - developer
 
@@ -11981,6 +12011,16 @@ HL_JOB_LPT: bit 0 the dependents a finished job readies are pushed longest first
 
 **Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `native/src/bridge/JobLen.h:37`.
 
+#### `HL_LIBM` - developer
+
+HL_LIBM unset = all on. HL_LIBM=acosf,atanf,...|all exactly the units named native (the others off); HL_LIBM=none every unit off HL_LIBM_<NAME>=0|1 the one unit off / on, over the rest (ACOSF, ACOS, ATANF, ATAN2F, TANF, EXPF, LOG10F, FMODF) HL_NATIVE_DEFAULTS=0 no default: the units are on only when HL_LIBM / HL_LIBM_<NAME> say so HL_LIBM_LOG=1 count calls / answers / declines per unit (plain increments) and tell them every 10 s and at exit HL_MATH=0 nothing native (hl_math.c's switch, read here too) A call is declined (the translation runs, nothing written) for an FPCR with a bit other than FZ, and for any argument outside the exactly-reproduced set (NaN, infinity, a subnormal operand or result, the guest's error paths).
+
+**Values:** text (`0`, `1` named). **Default:** unset.
+
+**When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
+
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:124`.
+
 #### `HL_LOWEND` - developer
 
 Not asked if you had set the Quality preset or the rows it sets. `HL_LOWEND=0` never measures, `HL_LOWEND=1` chooses the preset for one run, `HL_LOWEND_FPS` changes the 20. An options file with the old Low-end settings row On (`lowend_settings=1`) reads as this preset.
@@ -12009,7 +12049,7 @@ Notes: docs/native-engine/b2-rescue3.md. HL_B2R3=<unit names | all> the units na
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 42 more places.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_b1c.c:81` and 43 more places.
 
 #### `HL_MATH_BODY_SCALAR` - developer
 
@@ -12319,7 +12359,7 @@ Runs before every unit's own constructor (priority 101) and only fills a switch 
 
 **When a player would use it:** Not for players: an internal experiment or A/B switch, changed only by a developer.
 
-**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_native_defaults.c:21`.
+**Set it:** In `hookshot_env.txt`, or in the environment. **Read at:** `host/hl_libm.c:126` and 1 more place.
 
 #### `HL_NODETICK` - developer
 

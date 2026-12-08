@@ -35,7 +35,9 @@ memcpy 0x8575cdc0 (713 M), memmove 0x8572f020 (713 M), memset 0x8572f300, strlen
 
 ## The units (`engine/host/hl_libm.c`, kernels `hl/math/Libm.h`)
 
-All off by default. `HL_LIBM=acosf,atanf,...|all` turns the units named on, `HL_LIBM_<NAME>=0|1` one unit (`ACOSF ACOS ATANF ATAN2F TANF EXPF LOG10F FMODF`),
+**All eight are on by default** (the owner's rule: an exact cut that lowers work is on by default; integration branch `feat/libm1-integ`; the gates are lifted
+in their plain form whether the unit is on or not, so an off unit only costs). `HL_LIBM=none` turns every unit off, `HL_LIBM=acosf,atanf,...` runs exactly the units named, `HL_LIBM_<NAME>=0|1` one unit
+over the rest (`ACOSF ACOS ATANF ATAN2F TANF EXPF LOG10F FMODF`), `HL_NATIVE_DEFAULTS=0` drops the default (the units are then on only when asked for),
 `HL_MATH=0` everything off, `HL_LIBM_LOG=1` counts calls / answers per unit (printed every 10 s and at exit; without it a gate does no counting at all),
 `HL_REPLAY=0x8574adb0,...|all` in a `RX_STORE_LOG=1` build is the generic write-log check of each unit against the translation.
 

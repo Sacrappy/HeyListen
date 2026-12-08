@@ -15,11 +15,14 @@
      fmodf   0x85758cc0  binary32 remainder (x in s0, y in s1)
    Cosine (0x8574b240), sine-cosine (0x857513e0) and pow (0x85751000) are the units of hl_b2p19.c and hl_b2r2.c.
 
-   HL_LIBM=acosf,atanf,...|all   the units named (a list, or "all") native;  HL_LIBM_<NAME>=0|1  the one unit off / on
-                                 (ACOSF, ACOS, ATANF, ATAN2F, TANF, EXPF, LOG10F, FMODF)
+   All eight units are ON by default (an exact cut: each was checked against the translated function over every binary32 pattern, or the
+   coverage in the notes for the binary64 and two-argument ones). HL_LIBM unset = all on.
+   HL_LIBM=acosf,atanf,...|all   exactly the units named native (the others off);  HL_LIBM=none  every unit off
+   HL_LIBM_<NAME>=0|1            the one unit off / on, over the rest (ACOSF, ACOS, ATANF, ATAN2F, TANF, EXPF, LOG10F, FMODF)
+   HL_NATIVE_DEFAULTS=0          no default: the units are on only when HL_LIBM / HL_LIBM_<NAME> say so
    HL_LIBM_LOG=1                 count calls / answers / declines per unit (plain increments) and tell them every 10 s and at exit
    HL_MATH=0                     nothing native (hl_math.c's switch, read here too)
-   Off by default. A call is declined (the translation runs, nothing written) for an FPCR with a bit other than FZ, and for any
+   A call is declined (the translation runs, nothing written) for an FPCR with a bit other than FZ, and for any
    argument outside the exactly-reproduced set (NaN, infinity, a subnormal operand or result, the guest's error paths). The replay
    check: HL_REPLAY=0x8574adb0,... (or all) in a RX_STORE_LOG=1 build. */
 #include "hl_host.h"
@@ -120,9 +123,11 @@ __attribute__((constructor)) static void hl_libm_switches(void) {
     const int mode = m && m[0] ? atoi(m) : 1;
     const char *chosen = getenv("HL_LIBM");
     if (chosen && !chosen[0]) chosen = NULL;
+    const char *nd = getenv("HL_NATIVE_DEFAULTS");
+    const int by_default = !(nd && nd[0] == '0');   /* (the same switch as hl_native_defaults.c: no default list at all) */
     for (int i = 0; i < LIBM_UNITS; i++) {
         LibmUnit *u = &units[i];
-        u->on = mode != 0 && chosen && listed(chosen, u->name);
+        u->on = mode != 0 && (chosen ? listed(chosen, u->name) : by_default);
         const char *o = getenv(u->env);
         if (o && o[0]) u->on = atoi(o) != 0 && mode != 0;
     }

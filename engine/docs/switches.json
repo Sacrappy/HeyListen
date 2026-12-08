@@ -2,7 +2,7 @@
  "schema": 1,
  "generated_by": "engine/scripts/list_switches.py",
  "scope": "C, C++ and headers under engine/ (engine/tests and vendored trees other than a64-kit excluded) and the Python the builder, the lifter and the scripts run: getenv, std::getenv, _wgetenv, the code's own env helpers and table-driven reads, and os.environ.",
- "count": 1887,
+ "count": 1891,
  "switches": [
   {
    "name": "A64_",
@@ -2710,13 +2710,13 @@
    "files": [
     {
      "path": "host/hl_b2p19.c",
-     "line": 173
+     "line": 177
     }
    ],
    "default": "unset",
    "values": "text (`0`, `1` named)",
-   "explanation": "Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or \"all\") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.",
-   "comment": "Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or \"all\") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.",
+   "explanation": "Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or \"all\") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_B2P19_LOG=1 count the calls per unit and tell the counters every 10 s and at exit (default: no counting) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.",
+   "comment": "Notes: docs/native-engine/b2-p19.md. Units: cos 0x8574b240 the single-precision cosine (the game's libm, the sinf's reduction and polynomials); result v0 sincos 0x857513e0 the single-precision sine and cosine, both stored through the two pointers; no result hash 0x857774e0 a 64-bit string hash of the bytes at x1 (length x2 up to 64); result x0 HL_B2P19=cos,sincos,hash the units named (a list, or \"all\") native; HL_B2P19_<NAME>=0|1 the one unit off / on (COS, SINCOS, HASH) HL_B2P19_LOG=1 count the calls per unit and tell the counters every 10 s and at exit (default: no counting) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; every gate hash is a placeholder, TO RETAKE by the integrator from the one check build's lift. The replay check: HL_REPLAY=0x8574b240,0x857513e0,0x857774e0 (or all) in a RX_STORE_LOG=1 build.",
    "documented_in": null,
    "source": "comment at host/hl_b2p19.c",
    "documented": true,
@@ -2741,6 +2741,27 @@
    "documented_in": null,
    "source": "undocumented",
    "documented": false,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2P19_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2p19.c",
+     "line": 175
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_B2P19_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting).",
+   "comment": "HL_B2P19_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting).",
+   "documented_in": null,
+   "source": "comment at host/hl_b2p19.c",
+   "documented": true,
    "set_via": "In `hookshot_env.txt`, or in the environment.",
    "use": null
   },
@@ -2878,13 +2899,34 @@
    "files": [
     {
      "path": "host/hl_b2r2.c",
-     "line": 97
+     "line": 101
     }
    ],
    "default": "unset",
    "values": "text (`0`, `1` named)",
-   "explanation": "Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.",
-   "comment": "Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.",
+   "explanation": "Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_B2R2_LOG=1 count the calls and tell the counters every 10 s and at exit (default: no counting) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.",
+   "comment": "Units: powf 0x85751000 the game's binary32 pow (table log2 / exp2 in binary64): answered for a normal positive x and a finite y whose result is normal and whose scaled exponent is inside the table's range; y == +1.0 returns x at once; the rest declined (the translated function runs). HL_B2R2=powf|all the units named native; HL_B2R2_POWF=0|1 one unit off / on HL_B2R2_LOG=1 count the calls and tell the counters every 10 s and at exit (default: no counting) HL_MATH=0 nothing native (hl_math.c's switch, read here too) Off by default; the gate hashes are placeholders (00000000b2e6....), TO RETAKE by the integrator from the one check build's lift. The replay check of the generic module: HL_REPLAY=0x85751000 (or all) in a RX_STORE_LOG=1 build.",
+   "documented_in": null,
+   "source": "comment at host/hl_b2r2.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_B2R2_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_b2r2.c",
+     "line": 99
+    }
+   ],
+   "default": "unset",
+   "values": "text (`1` named)",
+   "explanation": "HL_B2R2_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting).",
+   "comment": "HL_B2R2_LOG=1: count the calls and tell the counters every 10 s and at exit (off: the gate does no counting).",
    "documented_in": null,
    "source": "comment at host/hl_b2r2.c",
    "documented": true,
@@ -4813,6 +4855,48 @@
    "use": null
   },
   {
+   "name": "HL_LIBM",
+   "area": "native",
+   "group": "Native engine",
+   "audience": "developer",
+   "files": [
+    {
+     "path": "host/hl_libm.c",
+     "line": 124
+    }
+   ],
+   "default": "unset",
+   "values": "text (`0`, `1` named)",
+   "explanation": "HL_LIBM unset = all on. HL_LIBM=acosf,atanf,...|all exactly the units named native (the others off); HL_LIBM=none every unit off HL_LIBM_<NAME>=0|1 the one unit off / on, over the rest (ACOSF, ACOS, ATANF, ATAN2F, TANF, EXPF, LOG10F, FMODF) HL_NATIVE_DEFAULTS=0 no default: the units are on only when HL_LIBM / HL_LIBM_<NAME> say so HL_LIBM_LOG=1 count calls / answers / declines per unit (plain increments) and tell them every 10 s and at exit HL_MATH=0 nothing native (hl_math.c's switch, read here too) A call is declined (the translation runs, nothing written) for an FPCR with a bit other than FZ, and for any argument outside the exactly-reproduced set (NaN, infinity, a subnormal operand or result, the guest's error paths).",
+   "comment": "HL_LIBM unset = all on. HL_LIBM=acosf,atanf,...|all exactly the units named native (the others off); HL_LIBM=none every unit off HL_LIBM_<NAME>=0|1 the one unit off / on, over the rest (ACOSF, ACOS, ATANF, ATAN2F, TANF, EXPF, LOG10F, FMODF) HL_NATIVE_DEFAULTS=0 no default: the units are on only when HL_LIBM / HL_LIBM_<NAME> say so HL_LIBM_LOG=1 count calls / answers / declines per unit (plain increments) and tell them every 10 s and at exit HL_MATH=0 nothing native (hl_math.c's switch, read here too) A call is declined (the translation runs, nothing written) for an FPCR with a bit other than FZ, and for any argument outside the exactly-reproduced set (NaN, infinity, a subnormal operand or result, the guest's error paths).",
+   "documented_in": null,
+   "source": "comment at host/hl_libm.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
+   "name": "HL_LIBM_LOG",
+   "area": "native",
+   "group": "Native engine diagnostics",
+   "audience": "diagnostic",
+   "files": [
+    {
+     "path": "host/hl_libm.c",
+     "line": 134
+    }
+   ],
+   "default": "unset",
+   "values": "text",
+   "explanation": "One gate's work: the replay check when asked for, then the unit when it is on; a plain call costs the load of `started`, the body and (under HL_LIBM_LOG only) two increments.",
+   "comment": "One gate's work: the replay check when asked for, then the unit when it is on; a plain call costs the load of `started`, the body and (under HL_LIBM_LOG only) two increments.",
+   "documented_in": null,
+   "source": "comment at host/hl_libm.c",
+   "documented": true,
+   "set_via": "In `hookshot_env.txt`, or in the environment.",
+   "use": null
+  },
+  {
    "name": "HL_LOWEND",
    "area": "native",
    "group": "Native engine",
@@ -5058,7 +5142,7 @@
     },
     {
      "path": "host/hl_b2p19.c",
-     "line": 171
+     "line": 173
     },
     {
      "path": "host/hl_b2p20.c",
@@ -5078,7 +5162,7 @@
     },
     {
      "path": "host/hl_b2r2.c",
-     "line": 95
+     "line": 97
     },
     {
      "path": "host/hl_b2r4.c",
@@ -5103,6 +5187,10 @@
     {
      "path": "host/hl_jac.c",
      "line": 70
+    },
+    {
+     "path": "host/hl_libm.c",
+     "line": 122
     },
     {
      "path": "host/hl_math.c",
@@ -6013,6 +6101,10 @@
    "group": "Native engine",
    "audience": "developer",
    "files": [
+    {
+     "path": "host/hl_libm.c",
+     "line": 126
+    },
     {
      "path": "host/hl_native_defaults.c",
      "line": 21
