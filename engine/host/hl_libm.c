@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Sacrappy
+// Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
 /* (HeyListen native engine) LIBM1: the game's libm functions that are plain arithmetic, answered natively, one unit each.
    Notes: docs/native-engine/libm1.md. The kernels are hl/math/Libm.h (through hl/c/hl_libm.h), the register-level bodies are in

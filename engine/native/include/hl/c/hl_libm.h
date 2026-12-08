@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Sacrappy
+// Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
 /* HeyListen native engine: the C entry points of the libm kernels (hl/math/Libm.h) for the OS layer (engine/host/hl_libm.c). The
    kernels read no guest memory but the exp table the caller points them at. kind: 0 declined (nothing to undo), 1 v0 = {bits, 0},

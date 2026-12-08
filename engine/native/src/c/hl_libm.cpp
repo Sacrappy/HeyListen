@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Sacrappy
+// Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
 // HeyListen native engine: the C surface (hl/c/hl_libm.h) over hl/math/Libm.h.
 #include "hl/c/hl_libm.h"

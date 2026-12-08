@@ -1,4 +1,5 @@
 // Copyright (C) 2026 Sacrappy
+// Additional terms under GNU GPL v3 section 7(b): see ADDITIONAL-TERMS.md
 
 /* (HeyListen native engine) The register-level bodies of the libm units (docs/native-engine/libm1.md): what a gate does to the
    guest's Ctx for one call, written without the engine so that a test harness can run the very same code over the lifted text.
