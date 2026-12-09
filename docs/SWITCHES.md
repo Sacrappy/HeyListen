@@ -4419,7 +4419,7 @@ Forced late job, Kakariko standing still, order thread on, no pacing: 65 delays,
 
 #### `RX_VK_RB_EARLY_STALL_MS` - developer
 
-(ORDER2) RX_VK_RB_EARLY_STALL_MS=<ms> (0 off): a read whose own copy is not there within that time (the replay stalled behind uploads or a long job, a zone's load) takes the range's previous copy at once instead of waiting: one frame of last frame's culling results against a hitch of tens of ms.
+(ORDER2) RX_VK_RB_EARLY_STALL_MS=<ms> (default 8 since GATE3, owner's OK on 9 Dec: 3 to 7 times fewer read-back hitches over 50 ms on the warp tour, at the price of about 3 one-frame lighting steps per tour at zone arrivals; 0 off): a read whose own copy is not there within that time (the replay stalled behind uploads or a long job, a zone's load) takes the range's previous copy at once instead of waiting: one frame of last frame's culling results against a hitch of tens of ms.
 
 **Values:** a whole number. **Default:** the engine's own value.
 
