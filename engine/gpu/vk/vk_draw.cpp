@@ -586,16 +586,20 @@ struct RecordingRes {
     struct UbSnap { uint64_t addr, n, view; VkBuffer buf; uint64_t at; };
     std::unordered_map<uint64_t, UbSnap> ub_snap;
 };
-// (a recording's first stream: one for each of the kRecordings slots. RX_VK_STREAM_MB=<n>: that size, 2 by default; a recording
-// that needs more is given a bigger stream for the rest of it (RX_VK_STREAM_GROW_OFF=1: draws are skipped instead, and the default
-// is 24 MB as before); the most a recording used is logged: "the recording streams")
+// (a recording's first stream: one for each of the kRecordings slots. RX_VK_STREAM_KB=<n>: that size in KB, 512 by default (or
+// RX_VK_STREAM_MB=<n> in MB); a recording that needs more is given a bigger stream for the rest of it (RX_VK_STREAM_GROW_OFF=1:
+// draws are skipped instead, and the default is 24 MB as before); the most a recording used is logged: "the recording streams")
 bool stream_grow_off() {
     static const bool off = getenv("RX_VK_STREAM_GROW_OFF") != nullptr;
     return off;
 }
-const uint64_t kStream = (getenv("RX_VK_STREAM_MB") ? (uint64_t)std::max(1, atoi(getenv("RX_VK_STREAM_MB"))) : stream_grow_off() ? 24u : 1u) << 20;   // (longshot 382a3d675: 1 MB, not 2: the most a recording held was 339-453 KB at 1080p and 1440p in
-// Castle Town and Hyrule Field, and the 48 streams are host-visible VRAM where the card has resizable BAR: 48 MB given back to the
-// textures. A recording that needs more is given a bigger stream; RX_VK_STREAM_MB=2: as before)
+// (longshot 382a3d675: 1 MB, not 2: the most a recording held was 339-453 KB at 1080p and 1440p in Castle Town and Hyrule
+// Field, and the 48 streams are host-visible VRAM where the card has resizable BAR. longshot de091ae29: 512 KB, not 1 MB:
+// 418-433 KB in every zone of five-zone tours (thousands of lines, none made on demand); 24 MB given back to the textures.
+// A recording that needs more is given a bigger stream; RX_VK_STREAM_MB=2: as before)
+const uint64_t kStream = getenv("RX_VK_STREAM_KB") ? (uint64_t)std::max(64, atoi(getenv("RX_VK_STREAM_KB"))) << 10
+                         : getenv("RX_VK_STREAM_MB") ? (uint64_t)std::max(1, atoi(getenv("RX_VK_STREAM_MB"))) << 20
+                                                     : stream_grow_off() ? 24u << 20 : 512ull << 10;
 std::atomic<uint64_t> stream_peak{0}, stream_extra{0}, stream_grown{0};
 std::deque<RecordingRes> res;   // (a deque: a recording thread keeps its own in place while another is added)
 thread_local RecordingRes* cur = nullptr;
@@ -660,8 +664,8 @@ bool stream_next(uint64_t need) {
         stream_extra += s.size, stream_grown++;
         static int logged;
         if (logged++ < 8)
-            logf("vk: a recording needed more than its %llu MB stream: one of %llu MB made (%llu MB of them in all)",
-                 (unsigned long long)(r.size >> 20), (unsigned long long)(s.size >> 20), (unsigned long long)(stream_extra.load() >> 20));
+            logf("vk: a recording needed more than its %llu KB stream: one of %llu MB made (%llu MB of them in all)",
+                 (unsigned long long)(r.size >> 10), (unsigned long long)(s.size >> 20), (unsigned long long)(stream_extra.load() >> 20));
         // (one made while the old ones stay: a bigger one that fits here goes before the smaller ones kept after it)
         r.streams.insert(r.streams.begin() + (ptrdiff_t)++r.si, s);
     }
@@ -6683,9 +6687,9 @@ void draw_begin_recording(int slot, VkCommandBuffer cmd, uint64_t value) {
     static std::atomic<size_t> c1_peak{0};   // (hookshot: the most c1 stages a recording uploaded: c1_at's size before its reset)
     if (r.c1_at.size() > c1_peak.load(std::memory_order_relaxed)) c1_peak.store(r.c1_at.size(), std::memory_order_relaxed);
     if (++begun % 3000 == 0)
-        logf("vk: the recording streams: %zu of %llu MB, the most one held %llu KB; %llu made on demand (%llu MB kept now); "
+        logf("vk: the recording streams: %zu of %llu KB, the most one held %llu KB; %llu made on demand (%llu MB kept now); "
              "c1 stages: at most %zu a recording; %llu slots' descriptor pools made whole after one ran out", res.size(),
-             (unsigned long long)(kStream >> 20), (unsigned long long)(stream_peak.load(std::memory_order_relaxed) >> 10),
+             (unsigned long long)(kStream >> 10), (unsigned long long)(stream_peak.load(std::memory_order_relaxed) >> 10),
              (unsigned long long)stream_grown.load(), (unsigned long long)(stream_extra.load() >> 20),
              c1_peak.load(std::memory_order_relaxed), (unsigned long long)pools_grown.load(std::memory_order_relaxed));
     r.used = 0, r.before = 0;

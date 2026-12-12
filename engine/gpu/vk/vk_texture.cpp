@@ -2555,6 +2555,20 @@ bool upload_unswizzle_gpu(Texture& tex, uint64_t total, const Ranges* dirty) {
     default: return false;
     }
     if (!unswizzle_ready()) return false;
+    // (longshot de091ae29, RX_VK_UNSWIZZLE_IMPORT_MB) Below RX_VK_UNSWIZZLE_IMPORT_MB (64 unless set; 0: always), a texture
+    // whose pool is not imported yet goes the CPU's way: gpu_buffer would import it first, which took 15-26 ms for 12-21 MB
+    // terrain arrays at area loads (the driver locks the pages), where the CPU unswizzles them in about 2 ms
+    static const uint64_t import_below = [] {
+        const char* e = getenv("RX_VK_UNSWIZZLE_IMPORT_MB");
+        return (uint64_t)(e ? std::max(0, atoi(e)) : 64) << 20;
+    }();
+    if (total < import_below && tex.gpu < (1ull << 40) && !memory_guest_imported(tex.gpu, tex.gpu + total)) {
+        static std::atomic<int> logged{0};
+        if (logged++ < 20)
+            logf("vk: unswizzle on the CPU, pool not imported: %ux%u x%u NVN %#x, %.1f MB", tex.width, tex.height, tex.layers,
+                 tex.nvn_format, total / 1048576.0);
+        return false;
+    }
     const BufferRef src = gpu_buffer(tex.gpu, total, kGpuBufferUnswizzle);
     const uint64_t align = std::max<uint64_t>(dev.props.limits.minStorageBufferOffsetAlignment, 16);
     if (!src || (src.offset % align)) return false;
@@ -2925,6 +2939,58 @@ bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool wid
     const uint8_t* p = host->gpu_ptr(tex.gpu, &avail);
     if (!p || avail < total) return false;
     const auto t0 = std::chrono::steady_clock::now();
+#if defined(_WIN32)
+    // (longshot de091ae29, RX_VK_ZERO_UNTOUCHED) Windows has no holes to seek: a committed page nothing touched reads as
+    // zero, but reading it gives it a physical page, zeroed (private memory has no shared zero page). The 12288 x 12288 D16
+    // shadow map's check read 288 MB at the first Hyrule Field load (31-51 ms) and left ~284 MB of zeroed pages in the
+    // working set. A page is skipped only when four things say it holds nothing: it is not in the working set
+    // (QueryWorkingSetEx, Valid), no page stands behind its entry anywhere, no write was ever stamped on it (memory_written_runs
+    // from generation 0), and it is in no GPU import. RX_VK_ZERO_UNTOUCHED=0 reads them all as before; =2 reads them all and
+    // says how many of the ones it would skip were not zero.
+    std::vector<uint8_t> page_keep;   // (per 4 KB page of total: 1 reads it, 0 skips; empty: read all)
+    {
+        static const int mode = [] { const char* e = getenv("RX_VK_ZERO_UNTOUCHED"); return e ? atoi(e) : 1; }();
+        if (mode && tex.gpu < (1ull << 40) && total >= 4096) {
+            const uint64_t pages = total >> 12;
+            std::vector<PSAPI_WORKING_SET_EX_INFORMATION> ws(pages);
+            for (uint64_t i = 0; i < pages; i++) ws[i].VirtualAddress = (PVOID)(p + (i << 12));
+            if (K32QueryWorkingSetEx(GetCurrentProcess(), ws.data(), (DWORD)(pages * sizeof ws[0]))) {
+                page_keep.assign(pages, 0);
+                for (uint64_t i = 0; i < pages; i++) {
+                    const ULONG_PTR f = ws[i].VirtualAttributes.Flags;
+                    if ((f & 1) || ((f >> 22) & 3) != 0) page_keep[i] = 1;
+                }
+                std::vector<std::pair<uint64_t, uint64_t>> ever;
+                memory_written_runs(tex.gpu, total, 0, ever);
+                for (const auto& [a, b] : ever)
+                    for (uint64_t i = a >> 12; i < ((b + 4095) >> 12) && i < pages; i++) page_keep[i] = 1;
+                for (uint64_t i = 0; i < pages;) {   // (a run of pages to skip inside an import: read)
+                    if (page_keep[i]) { i++; continue; }
+                    uint64_t j = i;
+                    while (j < pages && !page_keep[j]) j++;
+                    if (memory_guest_imported(tex.gpu + (i << 12), tex.gpu + (j << 12)))
+                        std::fill(page_keep.begin() + i, page_keep.begin() + j, 1);
+                    i = j;
+                }
+                if (mode == 2) {
+                    const double asked_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                    uint64_t skipped = 0, dirty = 0;
+                    for (uint64_t i = 0; i < pages; i++) {
+                        if (page_keep[i]) continue;
+                        skipped++;
+                        uint64_t acc = 0, w;
+                        for (uint64_t k = 0; k < 4096; k += 8) std::memcpy(&w, p + (i << 12) + k, 8), acc |= w;
+                        dirty += acc != 0;
+                    }
+                    logf("vk: zero check (RX_VK_ZERO_UNTOUCHED=2): %llu MB it would skip of %llu, %llu pages of them not zero "
+                         "(asked in %.2f ms)", (unsigned long long)(skipped * 4096 >> 20), (unsigned long long)(total >> 20),
+                         (unsigned long long)dirty, asked_ms);
+                    page_keep.assign(pages, 1);
+                }
+            }
+        }
+    }
+#endif
     std::atomic<bool> found{false};
     const uint32_t nthreads = std::clamp(std::thread::hardware_concurrency() / 2, 1u, 8u);
     const uint64_t per = ((total / nthreads) + 4095) & ~4095ull;
@@ -2932,6 +2998,14 @@ bool upload_all_zero(Texture& tex, uint64_t total, const Ranges* dirty, bool wid
         const uint64_t a = std::min<uint64_t>(total, (uint64_t)t * per), b = std::min<uint64_t>(total, a + per);
         for (uint64_t at = a; at < b && !found.load(std::memory_order_relaxed); at += 65536) {
             const uint64_t end = std::min<uint64_t>(b, at + 65536);
+#if defined(_WIN32)
+            if (!page_keep.empty()) {   // (RX_VK_ZERO_UNTOUCHED: a chunk of pages nothing touched holds)
+                bool all_untouched = true;
+                for (uint64_t q = at >> 12; q < (end + 4095) >> 12; q++)
+                    if (q < page_keep.size() && page_keep[q]) { all_untouched = false; break; }
+                if (all_untouched) continue;
+            }
+#endif
             uint64_t acc = 0;
             uint64_t k = at;
             for (; k + 8 <= end; k += 8) {
@@ -3537,6 +3611,18 @@ Texture* create(const Key& key, const nvn_tex* t, VkFormat vf, bool astc, int bw
         while (!x.sparse && astc && x.skip + 1 < x.levels && bytes_at(x.skip) > skip_from &&
                (std::max(x.width, x.height) >> x.skip) > max_dim)
             x.skip++;
+        // (longshot de091ae29, RX_VK_BC_NATIVE_MIPS) the game's own BC textures under the same rule, from 1 MB, sampled ones
+        // only (not made as a render target or a copy's destination): wider than max_dim, RX_VK_TEX_MAX_DIM set - Longshot also
+        // does it on cards of small VRAM (low_vram_texture_mips/six_gb_texture_mips), which is not ported here. Most of the wide
+        // ones have a single level (2048 arrays, 649 MB on the PC; past 2048, 521 MB), which this leaves whole; the others gave
+        // 116 MB less of textures on average in a five-zone tour at RX_VK_TEX_MAX_DIM=1024, frames as smooth, and no write view
+        // of a native BC texture was made in it. RX_VK_BC_NATIVE_MIPS=0: they keep every level
+        static const bool native_mips = [] { const char* e = getenv("RX_VK_BC_NATIVE_MIPS"); return !e || atoi(e) != 0; }();
+        if (native_mips && is_bc(x.format) && !astc && !as_target && !depth && getenv("RX_VK_TEX_MAX_DIM") &&
+            (d.target == NVN_TEXTURE_TARGET_2D || d.target == NVN_TEXTURE_TARGET_2D_ARRAY))
+            while (!x.sparse && x.skip + 1 < x.levels && bytes_at(x.skip) > (1ull << 20) &&
+                   (std::max(x.width, x.height) >> x.skip) > max_dim)
+                x.skip++;
         while (!x.sparse && x.skip + 1 < x.levels && bytes_at(x.skip) > max_bytes) x.skip++;
         if (x.skip) {
             static int logged;
@@ -6540,6 +6626,19 @@ uint64_t dead_min_unused_presents() {
     static const uint64_t n = getenv("RX_VK_DEAD_MIN_UNUSED") ? (uint64_t)std::max(1, atoi(getenv("RX_VK_DEAD_MIN_UNUSED"))) : 1;
     return n;
 }
+// (longshot de091ae29, #3259) The dead render targets' own switches. RX_VK_TARGET_LAYERS_OVER=0: a target of several layers
+// goes only one of one layer does (an eighth of one layer drawn over); on, seven eighths of one let the whole go
+bool target_layers_over_on() {
+    static const bool on = !getenv("RX_VK_TARGET_LAYERS_OVER") || atoi(getenv("RX_VK_TARGET_LAYERS_OVER")) != 0;
+    return on;
+}
+// (longshot de091ae29, #3259) RX_VK_STALE_ALIAS=0: a texture the GPU never drew stays while within the budget; on, a
+// render target from the same start drawing over all of its storage after its last use lets it go (the game's 4096 x 4096
+// R32F view of its D32F shadow target, 64 MB, uploaded once at the start and never used again)
+bool stale_alias_on() {
+    static const bool on = !getenv("RX_VK_STALE_ALIAS") || atoi(getenv("RX_VK_STALE_ALIAS")) != 0;
+    return on;
+}
 uint64_t st_dead_swept, st_dead_swept_bytes;   // (let go by dead_targets_sweep so far)
 /// (longshot #1255) Between the eviction's passes (dead_targets.h): the render targets another target was drawn over from another
 /// start since their last use (target_overlap.h), unused for RX_VK_DEAD_MIN_UNUSED presents and done with by the GPU, let go as that
@@ -6560,14 +6659,15 @@ void dead_targets_sweep(uint64_t completed) {
         Texture* tex = kv.second.get();
         if (!tex->gpu_written || !tex->first_render_frame || !tex->guest_size ||
             !dead_targets::candidate(frame_no, tex->last_frame, need, tex->last_value, completed,
-                                     tex->levels == 1 && tex->layers == 1 && tex->depth <= 1))
+                                     tex->levels == 1 && (tex->layers == 1 || target_layers_over_on()) &&
+                                     tex->depth <= 1))
             continue;
         const uint64_t lo = tex->gpu, hi = tex->gpu + tex->guest_size;
         auto it = std::lower_bound(by_start.begin(), by_start.end(), lo > longest ? lo - longest : 0,
                                    [](const Texture* t, uint64_t g) { return t->gpu < g; });
         for (; it != by_start.end() && (*it)->gpu < hi; ++it)
             if (*it != tex && target_overlap::shifted_over(lo, hi, tex->last_frame, (*it)->gpu, (*it)->gpu + (*it)->guest_size,
-                                                           (*it)->last_written)) {
+                                                           (*it)->last_written, target_layers_over_on() && tex->layers > 1)) {
                 gone.insert(tex);
                 break;
             }
@@ -7477,24 +7577,26 @@ void texture_frame(uint64_t completed) {
     // goes like any other. Kept, they were 3.6 GB of 4.5 GB rendered, VRAM near the driver's limit, and the
     // driver's paging made submissions of seconds (5-9 fps for a minute)
     const auto drawn_over = [&](const Texture* tex) {
-        if (!tex->gpu_written) return false;
+        if (!tex->gpu_written && !stale_alias_on()) return false;
         auto [a, e] = by_gpu.equal_range(tex->gpu);
-        for (auto o = a; o != e; ++o)
-            if (o->second != tex && o->second->last_written > tex->last_frame) return true;
+        for (auto o = a; o != e; ++o)   // (one never drawn: by a target over all of its storage, RX_VK_STALE_ALIAS)
+            if (o->second != tex && o->second->last_written > tex->last_frame &&
+                (tex->gpu_written || (o->second->gpu_written && o->second->guest_size >= tex->guest_size)))
+                return true;
         return false;
     };
     // (hookshot-amd) a render target of one level and layer whose storage another render target drew over from another start
     // after its last use (target_overlap.h): the transient targets above. Its texels are gone from that memory on the console too
     const auto drawn_over_shifted = [&](const Texture* tex) {
         if (!dead_targets || !tex->gpu_written || !tex->first_render_frame || !tex->guest_size || tex->levels != 1 ||
-            tex->layers != 1 || tex->depth > 1)
+            (tex->layers != 1 && !target_layers_over_on()) || tex->depth > 1)
             return false;
         const uint64_t lo = tex->gpu, hi = tex->gpu + tex->guest_size;
         auto it = std::lower_bound(by_start.begin(), by_start.end(), lo > longest ? lo - longest : 0,
                                    [](const Texture* t, uint64_t g) { return t->gpu < g; });
         for (; it != by_start.end() && (*it)->gpu < hi; ++it)
             if (*it != tex && target_overlap::shifted_over(lo, hi, tex->last_frame, (*it)->gpu, (*it)->gpu + (*it)->guest_size,
-                                                           (*it)->last_written))
+                                                           (*it)->last_written, target_layers_over_on() && tex->layers > 1))
                 return true;
         return false;
     };
