@@ -287,6 +287,8 @@ ARGS = {
     "nx2/test_coop_spirv.py": ["--headers", "{spirv_headers}", "--spirv-val", "{spirv_val}"],
     "nx2/test_spirv_struct_identity.py": ["--headers", "{spirv_headers}", "--spirv-val", "{spirv_val}"],
     "tests/test_astc_bc_policy.py": ["--cxx", "g++"],
+    "tests/test_astc_opaque.py": ["--cxx", "{cxx}"],
+    "tests/test_astc_kinds_file.py": ["--cxx", "{cxx}"],
     "tests/test_pseudo_fold_semantics.py": ["--cxx", "{cxx}"],
     "tests/test_dce_convergent_ops.py": ["--cxx", "{cxx}"],
     "tests/test_tex_low.py": ["--cxx", "{cxx}"],

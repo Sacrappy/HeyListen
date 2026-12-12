@@ -305,6 +305,16 @@ void copy_t2t(VkCommandBuffer cmd, NvnState& st, const nvn_p_copy_tt& p) {
     }
     s.layers = d.layers = std::min(s.layers, d.layers);
     end_pass(cmd);
+    // (Longshot de091ae29 port, RX_VK_ASTC_BC1/BC5: one kept so is made BC7 first where the copy writes it, reads it into
+    // another BC image (BC1's or BC5's blocks are not BC7's), or reads BC5, whose raw blocks give red and green, not its
+    // sampled views' gray: texture_for_copy makes it BC7 of its guest memory's ASTC and uploads it whole)
+    const bool d_ready = !d.tex->bc || texture_for_copy(d.tex);
+    const bool s_ready = !s.tex->bc || (!d.tex->bc && !s.tex->image_empty && s.tex->format != VK_FORMAT_BC5_UNORM_BLOCK) ||
+                         texture_for_copy(s.tex);
+    if (!d_ready || !s_ready) {
+        warn(10, "texture copy into or out of a BC-kept ASTC texture it cannot make: skipped");
+        return;
+    }
     GprofSpan gp(cmd, "xfer copy texture->texture (with its barriers)");
     full_barrier(cmd);
     const bool same_size = s.w == d.w && s.h == d.h && s.d == d.d;

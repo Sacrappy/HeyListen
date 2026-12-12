@@ -99,9 +99,14 @@ def wiring():
         need(frame.index("pool_trim();") < gate, "the pool is trimmed before the gate, every present")
     sweep = block(tex, "void dead_targets_sweep(uint64_t completed)")
     for part in ("dead_min_unused_presents()", "dead_targets::candidate(frame_no, tex->last_frame, need, tex->last_value, completed,",
-                 "tex->levels == 1 && tex->layers == 1 && tex->depth <= 1", "target_overlap::shifted_over(lo, hi, tex->last_frame,",
+                 "tex->levels == 1 && (tex->layers == 1 || target_layers_over_on()) &&", "target_overlap::shifted_over(lo, hi, tex->last_frame,",
                  "(*it)->last_written", "destroy_later(*tex);", "forget_gpu(tex);", "remade.erase(tex);", "textures.erase(it)"):
         need(part in sweep, "the sweep: " + part)
+    need("target_layers_over_on() && tex->layers > 1" in sweep, "the sweep asks shifted_over for seven eighths of a layered target")
+    # (Longshot de091ae29: the two new switches, on unless =0)
+    for name, envname in (("target_layers_over_on", "RX_VK_TARGET_LAYERS_OVER"), ("stale_alias_on", "RX_VK_STALE_ALIAS")):
+        blk = block(tex, "bool " + name + "()")
+        need('getenv("' + envname + '")' in blk and "!= 0" in blk, name + " reads " + envname + ", on unless =0")
     for part in ("flush_textures", "flush_texture(", "readback"):
         need(part not in sweep, "the sweep writes nothing back (%s)" % part)
     every = block(tex, "uint64_t dead_every_presents()")
