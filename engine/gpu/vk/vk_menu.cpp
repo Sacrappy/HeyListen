@@ -1231,8 +1231,9 @@ Row rows[] = {
      hn_speed},
     {TAB_GAMEPLAY, "Text speed", &opts.text_speed, 0, 3, 1, tx_text_speed,
      "How fast the letters of dialogue and other messages appear.", hn_text_speed},
-    {TAB_GAMEPLAY, "Volume", &opts.volume, 0, 100, 5, tx_percent,   // (after Hookshot 2c87e357: host/nn_audio.c, HL_OPT_VOLUME)
-     "The game's sound: music, effects and voices together. 0% mutes it.", nullptr, false, true},
+    {TAB_GAMEPLAY, "Volume", &opts.volume, 0, 200, 5, tx_percent,   // (after Hookshot 2c87e357: host/nn_audio.c, HL_OPT_VOLUME)
+     "The game's sound: music, effects and voices together. 0% mutes it. Above 100% it is louder (200% is four times the "
+     "amplitude, +12 dB): what passes full scale saturates softly instead of clipping.", nullptr, false, true},  // (issue #146)
     {TAB_GAMEPLAY, "Audio output", &opts.audio_output, 0, 2, 1, tx_audio_output,
      "The speakers the game mixes its sound for. Applies after a restart.", hn_audio_output, true, true},
     {TAB_GAMEPLAY, "Microphone", &opts.mic, 0, 2 + kMaxMics, 1, tx_mic,
@@ -3025,7 +3026,7 @@ void menu_init() {
             logf("vk: options: the saved Upscaler was DLAA or FSR 4's Native AA: now the Upscaler %s with Render resolution %s",
                  opts.dlss == ur::FSR4 ? "AMD FSR 4" : "NVIDIA DLSS", opts.dlss == ur::FSR4 ? "Native AA" : "DLAA (native)");
         opts.rumble = rumble_step(opts.rumble);   // (a hand-edited 60: 50, on the arrows' steps)
-        opts.volume = opts.volume / 5 * 5;   // (a hand-edited 63: 60; the row is clamped to 0..100 above; host/nn_audio.c)
+        opts.volume = opts.volume / 5 * 5;   // (a hand-edited 63: 60; the row is clamped to 0..200, and host/nn_audio.c clamps what it hears)
         // (Game speed is Real time by default now: Per frame played at half speed at 30 fps, the "slow motion" players
         // reported. An options file from before kept the old default whether chosen or not: Real time for it too)
         if (!v2) opts.realtime = 1;

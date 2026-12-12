@@ -712,10 +712,17 @@ static void render_frame(int16_t *pcm, int channels) {   /* 240 frames of the de
             for (int ch = 0; ch < nch; ch++) out[ch][i] *= lim_in * lim_env * lim_out;
         }
     /* (after Hookshot 2c87e357) the Insert menu's Volume, in percent, after the limiter: heard at once, squared so its steps sound
-       even (50% is about a quarter of the power, -12 dB). Ramped over the frame: a change makes no click; 100% is 1.0 */
+       even (50% is about a quarter of the power, -12 dB). Ramped over the frame: a change makes no click; 100% is 1.0; 200% is a
+       4.0 gain in amplitude (four times the amplitude, +12 dB, sixteen times the power), with what passes full scale saturated
+       softly instead of clipped square (issue #146). */
     static float volume_gain = 1.0f;
     int percent = rx_option(HL_OPT_VOLUME, 100);
-    percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    percent = percent < 0 ? 0 : percent > 200 ? 200 : percent;
+    static int volume_shown = -1;
+    if (percent != volume_shown) {   // (issue #146: once per change, so a run's log shows the volume it mixed at)
+        volume_shown = percent;
+        hos_log("audio: volume %d%%%s", percent, percent > 100 ? " (above 100%: peaks saturate softly)" : "");
+    }
     const float want_volume = (float)percent * (float)percent / 10000.0f;
     const float volume_from = volume_gain, volume_step = (want_volume - volume_from) / FRAME;
     volume_gain = want_volume;
@@ -723,8 +730,12 @@ static void render_frame(int16_t *pcm, int channels) {   /* 240 frames of the de
         for (int ch = 0; ch < nch; ch++) {
             float a = out[ch][i] * (volume_from + volume_step * (float)(i + 1)) * 32767.0f;
             if (a != a) a = 0;   /* (NaN) */
-            if (a > 32767) a = 32767;
-            if (a < -32768) a = -32768;
+            /* (issue #146: the saturation knee, per the PR 165 review - below 0.8 of full scale the sample passes; above it,
+               tanh on the excess, scaled so value and slope match at the knee and the output tends to full scale; the
+               negative side mirrors it. Continuous and monotonic across full scale, and inside int16: -32767 at the most) */
+            const float T = 0.8f * 32767.0f, R = 32767.0f - T;
+            if (a > T) a = T + R * tanhf((a - T) / R);
+            else if (a < -T) a = -(T + R * tanhf((-a - T) / R));
             pcm[i * nch + ch] = (int16_t)a;
         }
 }

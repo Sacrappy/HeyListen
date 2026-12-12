@@ -2820,11 +2820,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2864
+     "line": 2865
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2868
+     "line": 2869
     }
    ],
    "default": "off (unset)",
@@ -2845,7 +2845,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2860
+     "line": 2861
     }
    ],
    "default": "0 (unset)",
@@ -2866,7 +2866,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2849
+     "line": 2850
     }
    ],
    "default": "unset",
@@ -7040,7 +7040,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1174
+     "line": 1185
     }
    ],
    "default": "off (unset)",
@@ -7061,7 +7061,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1099
+     "line": 1110
     }
    ],
    "default": "unset",
@@ -7082,7 +7082,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 854
+     "line": 865
     }
    ],
    "default": "unset",
@@ -7103,11 +7103,11 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 982
+     "line": 993
     },
     {
      "path": "host/nn_audio.c",
-     "line": 1129
+     "line": 1140
     }
    ],
    "default": "unset",
@@ -7128,7 +7128,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1163
+     "line": 1174
     }
    ],
    "default": "unset",
@@ -7149,7 +7149,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1486
+     "line": 1497
     }
    ],
    "default": "off (unset)",
@@ -7170,7 +7170,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 772
+     "line": 783
     }
    ],
    "default": "off (unset)",
@@ -7275,7 +7275,7 @@
    "files": [
     {
      "path": "host/nn_audio.c",
-     "line": 1968
+     "line": 1979
     }
    ],
    "default": "unset",
@@ -7728,7 +7728,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3055
+     "line": 3056
     }
    ],
    "default": "0 (unset)",
@@ -7896,11 +7896,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3065
+     "line": 3066
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3073
+     "line": 3074
     },
     {
      "path": "host/nn_vi.c",
@@ -7975,11 +7975,11 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3065
+     "line": 3066
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3073
+     "line": 3074
     },
     {
      "path": "host/nn_vi.c",
@@ -8344,7 +8344,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3177
+     "line": 3178
     },
     {
      "path": "host/display.c",
@@ -9087,7 +9087,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3329
+     "line": 3330
     },
     {
      "path": "host/nn_hid.c",
@@ -10793,7 +10793,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2947
+     "line": 2948
     }
    ],
    "default": "unset",
@@ -10814,7 +10814,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2950
+     "line": 2951
     },
     {
      "path": "host/hos_main.c",
@@ -10923,7 +10923,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3056
+     "line": 3057
     },
     {
      "path": "host/nn_applet.c",
@@ -11476,7 +11476,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3054
+     "line": 3055
     }
    ],
    "default": "0 (unset)",
@@ -22661,7 +22661,7 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3047
+     "line": 3048
     }
    ],
    "default": "unset",
@@ -24523,7 +24523,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2805
+     "line": 2806
     }
    ],
    "default": "unset",
@@ -24900,7 +24900,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3041
+     "line": 3042
     }
    ],
    "default": "0 (unset)",
@@ -25847,7 +25847,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3043
+     "line": 3044
     }
    ],
    "default": "unset",
@@ -27892,7 +27892,7 @@
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3035
+     "line": 3036
     }
    ],
    "default": "2",
@@ -28106,7 +28106,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3386
+     "line": 3387
     }
    ],
    "default": "unset",
@@ -31005,7 +31005,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3042
+     "line": 3043
     }
    ],
    "default": "0 (unset)",
@@ -33755,7 +33755,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3049
+     "line": 3050
     }
    ],
    "default": "0 (unset)",
@@ -34480,11 +34480,11 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3402
+     "line": 3403
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3407
+     "line": 3408
     },
     {
      "path": "gpu/vk/vk_replay.cpp",
@@ -36380,15 +36380,15 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2913
+     "line": 2914
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2924
+     "line": 2925
     },
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3048
+     "line": 3049
     }
    ],
    "default": "unset",
@@ -36430,7 +36430,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 2912
+     "line": 2913
     }
    ],
    "default": "off (unset)",
@@ -36957,7 +36957,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3358
+     "line": 3359
     }
    ],
    "default": "unset",
@@ -37125,7 +37125,7 @@
    "files": [
     {
      "path": "gpu/vk/vk_menu.cpp",
-     "line": 3051
+     "line": 3052
     }
    ],
    "default": "0 (unset)",
