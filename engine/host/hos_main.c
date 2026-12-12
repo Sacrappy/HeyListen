@@ -211,6 +211,7 @@ static int reserve_guest(void) {
         int usable = 0;
         {
             const int u = open("/dev/udmabuf", O_RDWR | O_CLOEXEC);
+            const int oe = errno;   /* (issue 166) why it failed, for the line below */
             if (u >= 0) {
                 close(u);
                 /* (issue 1135) usable whatever size_limit_mb says: the renderer reads the limit itself and takes udmabuf's
@@ -223,9 +224,17 @@ static int reserve_guest(void) {
                     hos_log("mem: udmabuf's size_limit_mb cannot be read (in a container?): its default, 64 MB, assumed");
                 usable = 1;
             }
-            if (!usable && !e)
-                hos_log("mem: guest memory stays host-pointer imports for the GPU (slow submissions on AMD): "
-                        "/dev/udmabuf cannot be opened");
+            if (!usable && !e) {
+                /* (issue 166) the reason and its fix on the line itself: on a stock distro the device is root:kvm 0660 and
+                   no player is in the kvm group, and "cannot be opened" alone gives them nothing to act on. The renderer
+                   names the same causes (gpu/vk/vk_memory.cpp import_dma_buf); this is the host's own summary line */
+                const char *why = oe == ENOENT
+                        ? "/dev/udmabuf is missing: the udmabuf kernel module is not loaded (sudo modprobe udmabuf)"
+                        : (oe == EACCES || oe == EPERM)
+                          ? "/dev/udmabuf is not open to this user (sudo usermod -aG kvm $USER, then log out and back in)"
+                          : "/dev/udmabuf cannot be opened";
+                hos_log("mem: guest memory stays host-pointer imports for the GPU (slow submissions on AMD): %s", why);
+            }
         }
         /* RX_VK_NO_DMABUF (set: the renderer makes no dma-bufs, gpu/vk/vk_memory.cpp import_dma_buf): anonymous memory, so
            its pools can be the host-pointer imports that switch asks for. Over the memfd they were no imports at all, every
