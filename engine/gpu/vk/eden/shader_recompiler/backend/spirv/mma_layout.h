@@ -24,6 +24,11 @@ inline bool mma_software_quad = false;
 // through bloom/blur/downsample averages into glowing blocks (OoT's flowers on AMD, Hookshot issue 606). On for every
 // card but NVIDIA (vk_coopmat.cpp coopmat_init); RX_VK_NO_NAN_GUARD=1 turns it off. Idea from NX2navi patch 0027.
 inline bool frag_nan_guard = false;
+// ((heylisten-arc, from Triforce-arc) the guard's upper clamp of colour output i is specialization constant kFragClampSpecId + i,
+// by default the float of bits kFragClampDefaultBits + i (about 1e30, the clamp before; each its own value). vk_draw.cpp
+// build_graphics sets it from the pipeline's target formats)
+inline constexpr unsigned kFragClampSpecId = 200;
+inline constexpr unsigned kFragClampDefaultBits = 0x7149F2CAu;
 // (amd-fix) gl_Position decorated Invariant (vertex and mesh outputs): the game draws a depth pre-pass, then the colour
 // pass again with depth EQUAL; Maxwell computes the same position in both, AMD's compiler may not without Invariant, and
 // the colour pass is then rejected in spots: holes showing the bright sky, blown up by bloom (the glowing flowers).

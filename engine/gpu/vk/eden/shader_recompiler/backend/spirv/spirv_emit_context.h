@@ -388,6 +388,9 @@ public:
     std::array<Id, 30> patches{};
 
     std::array<Id, 8> frag_color{};
+    // (heylisten-arc) the colour outputs' upper clamp, a specialization constant a pipeline sets by its target's format
+    // (mma_layout.h kFragClampSpecId): made at the first write of each output
+    std::array<Id, 8> frag_color_max{};
     Id sample_mask{};
     Id frag_depth{};
 

@@ -233,6 +233,10 @@ public:
     /// Returns a null constant value.
     Id ConstantNull(Id result_type);
 
+    /// Returns a numeric scalar specialization constant (heylisten-arc: the colour outputs' clamp, set per pipeline). Decorate
+    /// it with SpecId; give each one a default of its own, or the declarations' dedup may make two of them one id.
+    Id SpecConstant(Id result_type, const Literal& literal);
+
     // Function
 
     /// Declares a function.

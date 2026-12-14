@@ -2355,6 +2355,31 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
     const Shader::Info& vs = *vertex_info(p);
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<VkPipelineShaderStageCreateInfo> stages;
+    // ((heylisten-arc, from Triforce-arc 1934db1) the colour outputs' clamp by target format (mma_layout.h kFragClampSpecId): a
+    // small float target's largest finite value, where 1e30 became +inf on Intel and OoT's bloom spread it over the picture.
+    // Other formats keep the default (1e30, as before). Constant ids a module has not are ignored. RX_VK_FRAG_CLAMP=0: none set)
+    static const bool frag_clamp = !getenv("RX_VK_FRAG_CLAMP") || atoi(getenv("RX_VK_FRAG_CLAMP")) != 0;
+    VkSpecializationMapEntry clamp_map[8];
+    float clamp_max[8];
+    uint32_t clamp_n = 0;
+    if (frag_clamp && Shader::Backend::SPIRV::frag_nan_guard)
+        for (int i = 0; i < at.n && i < 8; i++) {
+            float m = 0.0f;
+            switch (at.color_format[i]) {
+            case VK_FORMAT_B10G11R11_UFLOAT_PACK32: m = 64512.0f; break;   // (B's 10 bits: 64512; R and G's 11: 65024)
+            case VK_FORMAT_R16_SFLOAT:
+            case VK_FORMAT_R16G16_SFLOAT:
+            case VK_FORMAT_R16G16B16_SFLOAT:
+            case VK_FORMAT_R16G16B16A16_SFLOAT: m = 65504.0f; break;
+            default: break;
+            }
+            if (m == 0.0f) continue;
+            clamp_max[clamp_n] = m;
+            clamp_map[clamp_n] = {Shader::Backend::SPIRV::kFragClampSpecId + (uint32_t)i, (uint32_t)(clamp_n * sizeof(float)),
+                                  sizeof(float)};
+            clamp_n++;
+        }
+    const VkSpecializationInfo clamp_info{clamp_n, clamp_map, clamp_n * sizeof(float), clamp_max};
     for (const Stage& st : p.stages) {
         // (hookshot: the fallback's dispatches are not graphics stages. Only a fallback program's: with native mesh shaders
         // the task and mesh stages are the pipeline's own, and a mesh program built without them was a fragment stage
@@ -2365,6 +2390,7 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
         si.stage = st.vk_stage;
         si.module = st.module;
         si.pName = "main";
+        if (clamp_n && st.vk_stage == VK_SHADER_STAGE_FRAGMENT_BIT) si.pSpecializationInfo = &clamp_info;
         pin_subgroup(si);
         stages.push_back(si);
     }

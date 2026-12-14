@@ -40,6 +40,11 @@ Id Module::ConstantSampler(Id result_type, spv::SamplerAddressingMode addressing
                          << normalized << filter_mode << EndOp{};
 }
 
+Id Module::SpecConstant(Id result_type, const Literal& literal) {
+    declarations->Reserve(3 + 2);
+    return *declarations << OpId{spv::Op::OpSpecConstant, result_type} << literal << EndOp{};
+}
+
 Id Module::ConstantNull(Id result_type) {
     declarations->Reserve(3);
     return *declarations << OpId{spv::Op::OpConstantNull, result_type} << EndOp{};

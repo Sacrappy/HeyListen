@@ -493,8 +493,19 @@ void EmitSetFragColor(EmitContext& ctx, u32 index, u32 component, Id value) {
     const AttributeType type{ctx.runtime_info.color_output_types[index]};
     if (type == AttributeType::Float) {
         const Id pointer{ctx.OpAccessChain(ctx.output_f32, ctx.frag_color.at(index), component_id)};
-        if (frag_nan_guard) {   // (amd-fix, mma_layout.h) NaN -> 0, the rest clamped to +-1e30
-            const Id clamped{ctx.OpNMin(ctx.F32[1], ctx.OpNMax(ctx.F32[1], value, ctx.Const(-1e30f)), ctx.Const(1e30f))};
+        if (frag_nan_guard) {   // (amd-fix, mma_layout.h) NaN -> 0, the rest clamped to +-max
+            // ((heylisten-arc, from Triforce-arc 1934db1) max: a specialization constant, 1e30 unless the pipeline sets it from
+            // its target's format (vk_draw.cpp build_graphics): the largest finite value of a small float target (R11G11B10F,
+            // RGBA16F). 1e30 is no clamp there: written to those formats it is +inf on Intel's Arc 140V, and OoT's bloom spread it
+            // over the whole picture (Kokiri white, MSI Claw 8 AI+). NVIDIA's GPUs keep the largest finite value, which is what
+            // the constant makes everywhere)
+            Id& max{ctx.frag_color_max.at(index)};
+            if (!Sirit::ValidId(max)) {
+                // (each its own default: see sirit.h SpecConstant)
+                max = ctx.SpecConstant(ctx.F32[1], std::bit_cast<f32>(u32{kFragClampDefaultBits + index}));
+                ctx.Decorate(max, spv::Decoration::SpecId, kFragClampSpecId + index);
+            }
+            const Id clamped{ctx.OpNMin(ctx.F32[1], ctx.OpNMax(ctx.F32[1], value, ctx.OpFNegate(ctx.F32[1], max)), max)};
             value = ctx.OpSelect(ctx.F32[1], ctx.OpIsNan(ctx.U1, value), ctx.Const(0.0f), clamped);
         }
         ctx.OpStore(pointer, value);
