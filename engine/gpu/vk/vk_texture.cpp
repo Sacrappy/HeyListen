@@ -4363,6 +4363,11 @@ bool upload_defer(Texture& tex) {
     static const int64_t budget_ns = (int64_t)(getenv("RX_VK_UPLOAD_BUDGET_MS") ? atof(getenv("RX_VK_UPLOAD_BUDGET_MS")) : 40.0) * 1000000;
     static const bool summed = getenv("RX_VK_UPLOAD_BUDGET_SUM") && atoi(getenv("RX_VK_UPLOAD_BUDGET_SUM")) != 0;
     if (!upload_defer_ok || tex.uploaded || !tex.astc || tex.gpu_written) return false;
+    // ((heylisten-arc, from Lichii-arc's ASTC deferral) no texture is held back for more than RX_VK_UPLOAD_DEFER_MAX presents (30
+    // by default, about a second; 0: no limit, as before): on the MSI Claw 8 AI+ (Arc 140V) every present's budget went to newer
+    // ASTC uploads and some textures waited 142 s, their draws left out all that time (Link, Saria and Kokiri's trees in pieces))
+    static const uint64_t defer_max = getenv("RX_VK_UPLOAD_DEFER_MAX") ? (uint64_t)std::max(0, atoi(getenv("RX_VK_UPLOAD_DEFER_MAX"))) : 30;
+    if (defer_max && tex.defer_frame && frame_no - tex.defer_frame >= defer_max) return false;
     if (!bcd_hold(tex)) {   // (TEXCACHE: held anyway while its blocks are read from the disk cache)
         if (!budget_ns) return false;
         const int64_t spent = summed ? frame_upload_ns.load(std::memory_order_relaxed) : tl_upload_frame == frame_no ? tl_upload_ns : 0;
