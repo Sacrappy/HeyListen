@@ -84,6 +84,10 @@ struct Library {
     PfnFfxDispatch dispatch = nullptr;
     uint64_t version_id = 0;
     VkDeviceContext device_context{};
+    // (HeyListen, Claude 15/12) a community Vulkan FSR 4 build (fsr4-vk, as Lichii's INT8 one) and not AMD's signed runtime:
+    // its upscalers are named "4.x.y Vulkan ...". It wants the older backend description, an exposure and descriptor
+    // buffers on Windows too, as the Linux path gives it
+    bool community = false;
 };
 // (lib() and st() are never destroyed: Hookshot leaves through ExitProcess / exit() with the device alive, and a destructor
 // then would call into AMD's library after its DLL_PROCESS_DETACH, or under a render thread still recording with it)
@@ -97,9 +101,7 @@ Library& lib() {
 struct Context {
     ffxCreateBackendVKDesc backend{};
     ffxOverrideVersion version{};
-#ifndef _WIN32
-    ffxCreateBackendVKDesc_DEPRECATED legacy_backend{};   // (linux) the backend description a Vulkan FSR 4 build like fsr4-vk reads
-#endif
+    ffxCreateBackendVKDesc_DEPRECATED legacy_backend{};   // (a Vulkan FSR 4 build like fsr4-vk reads this one: linux, and Windows with l.community)
     ffxCreateContextDescUpscale upscale{};
     ffxContext context = nullptr;
     uint32_t width = 0, height = 0;   // (its output, which is also the most the render size can be)
@@ -241,7 +243,9 @@ bool load() {
         logf("vk: AMD FSR 4: no FSR 4 for this GPU (AMD's library has: %s)", listed.c_str());
         return no(FSR_NO_MODEL);
     }
-    logf("vk: AMD FSR 4: upscalers %s; using %u.%u.%u", listed.c_str(), best[0], best[1], best[2]);
+    l.community = listed.find(" Vulkan") != std::string::npos;
+    logf("vk: AMD FSR 4: upscalers %s; using %u.%u.%u%s", listed.c_str(), best[0], best[1], best[2],
+         l.community ? " (a community Vulkan build: the older backend description, an exposure and descriptor buffers)" : "");
     l.ok = true;
     g_why = FSR_OK;
     return true;
@@ -257,7 +261,10 @@ std::shared_ptr<Context> make_context(uint32_t w, uint32_t h, bool hdr) {
     c->version.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
     c->version.versionId = l.version_id;
     c->backend.header.pNext = &c->version.header;
-#ifndef _WIN32
+#ifdef _WIN32
+    if (l.community)
+#endif
+    {
     // (linux) fsr4-vk looks for the SDK's older backend description, not ffxCreateBackendVKDesc: without it, it finds no device
     // and creation returns FFX_API_RETURN_ERROR_PARAMETER. Both stay chained
     c->legacy_backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_DEPRECATED;
@@ -265,7 +272,7 @@ std::shared_ptr<Context> make_context(uint32_t w, uint32_t h, bool hdr) {
     c->legacy_backend.vkPhysicalDevice = l.device_context.vkPhysicalDevice;
     c->legacy_backend.vkDeviceProcAddr = l.device_context.vkDeviceProcAddr;
     c->version.header.pNext = &c->legacy_backend.header;
-#endif
+    }
     c->upscale.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
     c->upscale.header.pNext = &c->backend.header;
     // (the chain's colour is tonemapped and square-root encoded already: LDR, perceptual, no auto exposure; depth not
@@ -322,7 +329,6 @@ void barriers(VkCommandBuffer cmd, const VkImageMemoryBarrier2* b, uint32_t n) {
     vkCmdPipelineBarrier2(cmd, &di);
 }
 
-#ifndef _WIN32
 /// (linux) a Vulkan FSR 4 build takes no frame without an exposure, and the chain's colour is tonemapped already: a 1x1 R32F of 1
 bool unit_exposure(VkCommandBuffer cmd, TemporalImage& out) {
     static VkImage image = VK_NULL_HANDLE;
@@ -349,7 +355,6 @@ bool unit_exposure(VkCommandBuffer cmd, TemporalImage& out) {
     }
     return true;
 }
-#endif
 
 // ---- the engine (vk_temporal.h TemporalEngine) ----
 
@@ -388,10 +393,11 @@ int prepare(VkCommandBuffer, uint32_t rw, uint32_t rh, uint32_t ow, uint32_t oh,
 bool evaluate(VkCommandBuffer cmd, const TemporalFrame& f) {
     State& s = st();
     Library& l = lib();
-#ifndef _WIN32
     TemporalImage exposure{};
-    if (!unit_exposure(cmd, exposure)) return false;
+#ifdef _WIN32
+    if (l.community)
 #endif
+    if (!unit_exposure(cmd, exposure)) return false;
     const auto now = std::chrono::steady_clock::now();
     const float frame_ms = s.evals ? std::chrono::duration<float, std::milli>(now - s.last).count() : 1000.0f / 30.0f;
     s.last = now;
@@ -411,10 +417,11 @@ bool evaluate(VkCommandBuffer cmd, const TemporalFrame& f) {
     d.depth = resource(f.depth, VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     d.motionVectors = resource(f.motion, VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
     d.output = resource(f.output, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
-#ifndef _WIN32
+#ifdef _WIN32
+    if (l.community)
+#endif
     if (!s.context->hdr)   // (an HDR context works out its own exposure: FFX_UPSCALE_ENABLE_AUTO_EXPOSURE)
         d.exposure = resource(exposure, VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
-#endif
     d.jitterOffset = {f.jitter[0], f.jitter[1]};   // (render pixels, as the projection was offset: the same as DLSS's)
     d.motionVectorScale = {1.0f, 1.0f};             // (render pixels already, towards the frame before)
     d.renderSize = {f.render_w, f.render_h};
@@ -473,6 +480,12 @@ std::vector<std::string> fsr_library_dirs() { return library_dirs(); }
 
 bool fsr4_wants_descriptor_buffer() {
 #ifdef _WIN32
+    // (HeyListen) a loader with no amd_fidelityfx_upscaler_vk.dll beside it: a community Vulkan FSR 4 build (fsr4-vk), which
+    // records with descriptor buffers. AMD's own runtime always has the upscaler DLL beside its loader
+    if (fsr4_why() == FSR_ENV_OFF) return false;
+    for (const std::string& dir : library_dirs())
+        if (GetFileAttributesA((dir + "\\" + kLoader).c_str()) != INVALID_FILE_ATTRIBUTES)
+            return GetFileAttributesA((dir + "\\amd_fidelityfx_upscaler_vk.dll").c_str()) == INVALID_FILE_ATTRIBUTES;
     return false;
 #else
     if (fsr4_why() == FSR_ENV_OFF) return false;

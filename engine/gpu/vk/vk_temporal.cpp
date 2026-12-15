@@ -63,6 +63,7 @@
 #include "fsr3_math.h"   // (hookshot: FSR 3.1's depth constants from the projection)
 #include "vk_fsr3.h"   // (fsr3_wanted: AMD FSR 3.1 upscales with inputs of its own; fsr3_engine: on this chain)
 #include "vk_fsr4.h"
+#include "vk_xess.h"   // (HeyListen, Claude 15/12: Intel XeSS in FSR 4's slot, RX_VK_XESS=1)
 #include "vk_menu.h"
 #include "vk_texture.h"
 
@@ -86,13 +87,18 @@ int env_switch(const char* name) {   // (-1: unset)
 
 namespace {
 int env_dlss() { static const int v = env_switch("RX_VK_DLSS"); return v; }   // (read at the first ask, as the others)
-int env_fsr4() { static const int v = env_switch("RX_VK_FSR4"); return v; }
+int env_fsr4() {   // (RX_VK_XESS=1 asks for FSR 4's slot too, where XeSS then draws)
+    static const int v = env_switch("RX_VK_FSR4") > 0 ? env_switch("RX_VK_FSR4") : xess_requested() ? 1 : env_switch("RX_VK_FSR4");
+    return v;
+}
+/// FSR 4's slot can draw: FSR 4 runs here, or XeSS takes it (vk_xess.h)
+bool fsr4_slot_ok() { return xess_active() || fsr4_why() == FSR_OK; }
 }  // namespace
 
 bool temporal_env_chosen() {
     // (only where the engine asked for runs: else a saved FSR 3.1 stays, not the game's own. DLSS before FSR 4, as below)
     if (env_dlss() > 0) return dlss_why() == DLSS_OK;
-    return env_fsr4() > 0 && fsr4_why() == FSR_OK;
+    return env_fsr4() > 0 && fsr4_slot_ok();
 }
 
 int temporal_mode() {
@@ -111,7 +117,7 @@ int temporal_mode() {
     if (!ur::is_dlss(v) && !ur::is_fsr4(v)) return ur::GAME;
     if (fsr3_wanted()) return ur::GAME;
     if (ur::is_dlss(v) && dlss_why() != DLSS_OK) return ur::GAME;
-    if (ur::is_fsr4(v) && fsr4_why() != FSR_OK) return ur::GAME;
+    if (ur::is_fsr4(v) && !fsr4_slot_ok()) return ur::GAME;
     return v;
 }
 bool upscaler_off() {
@@ -291,15 +297,15 @@ Engine& engine_of(int mode) {
     State& s = st();
     const int slot = ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : 0;
     Engine& k = s.engines[slot];
-    if (!k.e) k.e = slot == 1 ? fsr4_engine() : slot == 2 ? fsr3_engine() : dlss_engine();
+    if (!k.e) k.e = slot == 1 ? (xess_active() ? xess_engine() : fsr4_engine()) : slot == 2 ? fsr3_engine() : dlss_engine();
     return k;
 }
 const char* name_of(int mode) {
     switch (mode) {
     case ur::DLSS: return "NVIDIA DLSS";
     case ur::DLAA: return "NVIDIA DLAA";
-    case ur::FSR4: return "AMD FSR 4";
-    case ur::FSR4_AA: return "AMD FSR 4 Native AA";
+    case ur::FSR4: return xess_active() ? "Intel XeSS" : "AMD FSR 4";
+    case ur::FSR4_AA: return xess_active() ? "Intel XeSS Native AA" : "AMD FSR 4 Native AA";
     case ur::FSR3: return "AMD FSR 3.1";
     default: return "the game's own";
     }

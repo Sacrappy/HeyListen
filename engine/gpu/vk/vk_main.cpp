@@ -35,6 +35,7 @@
 #include "report_info.h"
 #include "vk_dlss.h"
 #include "vk_fsr4.h"
+#include "vk_xess.h"   // (HeyListen, Claude 15/12: Intel XeSS, RX_VK_XESS=1)
 #include "vk_reflex.h"
 #include "vk_gpu_clock.h"
 #include "vk_progress.h"
@@ -572,6 +573,7 @@ bool create_device() {
     bool fsr_descriptor_buffer = false;   // (hookshot, linux: only with a Vulkan FSR 4 library beside the game, vk_fsr4.cpp)
     if (fsr4_wants_descriptor_buffer()) optional(VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME, fsr_descriptor_buffer);
     reflex_device_extensions(want, exts);   // (hookshot: NVIDIA Reflex's, vk_reflex.cpp)
+    xess_device_extensions(want, exts);     // (HeyListen: Intel XeSS's, vk_xess.cpp; only with RX_VK_XESS=1)
 
     // the queue: one family for graphics, compute and transfer
     vkGetPhysicalDeviceQueueFamilyProperties(dev.physical, &n, nullptr);
@@ -877,6 +879,7 @@ bool create_device() {
         }
     }
 #endif
+    ci.pNext = xess_device_features(ci.pNext);   // (HeyListen: XeSS patches its features into the chain; RX_VK_XESS=1 only)
     const VkResult created = vkCreateDevice(dev.physical, &ci, nullptr, &dev.device);
     if (created != VK_SUCCESS) {
         logf("vk: vkCreateDevice failed");

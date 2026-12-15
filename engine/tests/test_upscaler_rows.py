@@ -137,7 +137,9 @@ def main():
         raise SystemExit("set_row: a row's change is not saved to the ini at once")
     temporal = (ROOT / "gpu" / "vk" / "vk_temporal.cpp").read_text(encoding="utf-8")
     mode = function(temporal, "int temporal_mode() {")
-    if "dlss_why() != DLSS_OK" not in mode or "fsr4_why() != FSR_OK" not in mode:
+    # (HeyListen: FSR 4's slot runs FSR 4 or, with RX_VK_XESS=1, Intel XeSS: fsr4_slot_ok asks vk_fsr4.cpp, or vk_xess.cpp)
+    slot_ok = "bool fsr4_slot_ok() { return xess_active() || fsr4_why() == FSR_OK; }" in temporal
+    if "dlss_why() != DLSS_OK" not in mode or ("fsr4_why() != FSR_OK" not in mode and not (slot_ok and "!fsr4_slot_ok()" in mode)):
         raise SystemExit("temporal_mode asks for an engine where it cannot run (DLAA or FSR 4's native AA would hold the 3D at "
                          "full scale for nothing)")
     if "std::clamp(" in mode:
@@ -167,7 +169,7 @@ def main():
     if "return env > 0 || (env != 0 && scene_tonemap_on());" not in function(fsr3, "bool fsr3_on_chain() {"):
         raise SystemExit("fsr3_on_chain: FSR 3.1 is not on the chain exactly while PsychoV35 is on (RX_VK_FSR3_CHAIN over it)")
     chosen = function(temporal, "bool temporal_env_chosen() {")
-    if "dlss_why() == DLSS_OK" not in chosen or "fsr4_why() == FSR_OK" not in chosen:
+    if "dlss_why() == DLSS_OK" not in chosen or ("fsr4_why() == FSR_OK" not in chosen and not (slot_ok and "fsr4_slot_ok()" in chosen)):
         raise SystemExit("temporal_env_chosen: a switch for an engine that cannot run here leaves the game's own, not the saved FSR 3.1")
     # FSR 3.1 and FSR 4 are offered where they run, and the row steps over what does not run here
     available = function(menu, "unsigned upscalers_available() {")
