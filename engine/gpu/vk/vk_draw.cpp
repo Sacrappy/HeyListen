@@ -3252,6 +3252,36 @@ void ubo_memo_compare(const VkDescriptorBufferInfo& memo, const VkDescriptorBuff
              (unsigned long long)bad.load());
 }
 
+/// Whether uniform buffers are copied into the stream as submitted (RX_VK_UB_SNAPSHOT; the reason in uniform_range). Asked by
+/// bind_descriptors too: the snapshot's copies are shared within a recording (RX_VK_UB_SNAPSHOT_REUSE), so a draw's uniform writes
+/// can look unchanged against the last push while the push state no longer holds them
+static bool ub_snapshot_on() {
+    static const bool snapshot = [] {
+        const char* e = getenv("RX_VK_UB_SNAPSHOT");
+        const bool on = e ? !env_value_off(e)
+                          : !pools_mirrored() && (dev.props.vendorID == 0x8086 ||
+                                                  dev.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
+        logf("vk: uniform buffers %s (RX_VK_UB_SNAPSHOT=%d)", on ? "copied as submitted" : "bound in place", on ? 1 : 0);
+        return on;
+    }();
+    return snapshot;
+}
+
+/// (arc, Longshot 7d803be6 #952 / 0cab3548 #446) With the snapshot's copies shared, every uniform buffer write is pushed at every
+/// draw; textures and storage buffers still only when changed. Left out as unchanged, Intel drew objects with other objects'
+/// matrices: OoT's depth prepass put the Kokiri ground elsewhere, the depth stayed far, the colour passes' EQUAL failed and the
+/// fog painted sky over the ground, which the bloom burnt white (the Claw's Arc 140V, dump 1571: the prepass and colour passes
+/// draw the same meshlets). RX_VK_UB_REPUSH=0: only when changed, as before
+static bool ub_repush_on() {
+    static const bool on = [] {
+        const char* e = getenv("RX_VK_UB_REPUSH");
+        const bool v = e ? !env_value_off(e) : ub_snapshot_on();
+        logf("vk: uniform buffer writes pushed at every draw: %d (RX_VK_UB_REPUSH)", (int)v);
+        return v;
+    }();
+    return on;
+}
+
 VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_t index) {
     VkDescriptorBufferInfo bi{VK_NULL_HANDLE, 0, VK_WHOLE_SIZE};
     const uint64_t align = std::max<uint64_t>(dev.props.limits.minUniformBufferOffsetAlignment, 16);
@@ -3398,14 +3428,7 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         // write-back never came) where 0 of ~25 did with the copy; the copy's cost there is ~1 fps (Hookshot #1795). A mirror
         // is made at the submission and does not see the rewrite. Discrete GPUs with no mirror (GCN, RX_VK_MIRROR=0) keep the
         // default off until it is measured there. RX_VK_UB_SNAPSHOT=0: off)
-        static const bool snapshot = [] {
-            const char* e = getenv("RX_VK_UB_SNAPSHOT");
-            const bool on = e ? !env_value_off(e)
-                              : !pools_mirrored() && (dev.props.vendorID == 0x8086 ||
-                                                      dev.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
-            logf("vk: uniform buffers %s (RX_VK_UB_SNAPSHOT=%d)", on ? "copied as submitted" : "bound in place", on ? 1 : 0);
-            return on;
-        }();
+        static const bool snapshot = ub_snapshot_on();
         BufferRef b = snapshot ? BufferRef{} : gpu_buffer_bind(u.addr, n, false);
         if (b && b.offset % align == 0) return direct = true, VkDescriptorBufferInfo{b.buffer, b.offset, n};
         static const bool snap_reuse = [] {   // (unset: on; set, as env_on reads it)
@@ -4465,6 +4488,7 @@ bool bind_descriptors(VkCommandBuffer cmd, VkPipelineBindPoint bp, const Program
             for (size_t i = 0; i < wr.writes.size(); i++) {
                 write_words(wr.writes[i], words);
                 if (words != ps.writes[i]) changed.push_back(wr.writes[i]), ps.writes[i].swap(words);
+                else if (ub_repush_on() && wr.writes[i].descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) changed.push_back(wr.writes[i]);
             }
         } else {   // (the same layout, so the same count of words in each write: compared and kept in place)
             for (size_t i = 0; i < wr.writes.size(); i++) {
@@ -4474,7 +4498,8 @@ bool bind_descriptors(VkCommandBuffer cmd, VkPipelineBindPoint bp, const Program
                     ps.cmd = VK_NULL_HANDLE;
                     return bind_descriptors(cmd, bp, p);
                 }
-                if (!same) changed.push_back(wr.writes[i]);
+                if (!same || (ub_repush_on() && wr.writes[i].descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER))
+                    changed.push_back(wr.writes[i]);
             }
         }
         if (!changed.empty()) {
