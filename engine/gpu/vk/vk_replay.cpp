@@ -6953,6 +6953,7 @@ uint32_t shot_dimension(const char* text, uint32_t fallback) {
     }
     return value;
 }
+static std::atomic<bool> pad_shot_wanted{false};   // (arc: L3+R3, a shot at the next present)
 const uint32_t kShotW = shot_dimension(getenv("RX_VK_SHOT_W"), 1280),
                kShotH = shot_dimension(getenv("RX_VK_SHOT_H"), 720);
 VkImage shot_image = VK_NULL_HANDLE;
@@ -8161,6 +8162,8 @@ void do_present(const nvn_tex* t, const int crop[4]) {
             static const int64_t shot_from = getenv("RX_VK_SHOT_FROM") ? atoll(getenv("RX_VK_SHOT_FROM")) : -1;
             static const int64_t shot_to = getenv("RX_VK_SHOT_TO") ? atoll(getenv("RX_VK_SHOT_TO")) : -1;
             shot = shots && (presents % shot_every == 0 || (presents >= shot_from && presents <= shot_to));
+            // (arc: L3+R3 on the controller asked for a shot at the last present, pad_shot_wanted below)
+            if (shots && pad_shot_wanted.exchange(false, std::memory_order_relaxed)) shot = true;
             // (RX_VK_SHOT_GO=<file>: every present while that file is there too, a test's run of frames)
             static const char* shot_go = getenv("RX_VK_SHOT_GO");
             if (shots && shot_go && !shot) {
@@ -8285,6 +8288,28 @@ void do_present(const nvn_tex* t, const int crop[4]) {
             }
         }
         if (presents % 300 == 0) pipeline_cache_save(false), shader_key_commit();
+        {   // (arc, a handheld without a keyboard: the MSI Claw) L3 and R3 pressed together: a marker in the log with the present
+            // and texture frame, the passes of that frame (pass_traces_log), a PNG of the shown picture (RX_VK_SHOTS' folder, at
+            // RX_VK_SHOT_W x RX_VK_SHOT_H) and, with RX_VK_PAD_DUMP=<frames>, every step of the next frame(s) (RX_VK_DUMP's dump),
+            // 40 times a run at most. RX_VK_PAD_SHOT=0: off
+            static const bool pad_on = !getenv("RX_VK_PAD_SHOT") || atoi(getenv("RX_VK_PAD_SHOT")) != 0;
+            static const int pad_dump = getenv("RX_VK_PAD_DUMP") ? std::max(0, atoi(getenv("RX_VK_PAD_DUMP"))) : 0;
+            static bool pad_was;
+            static int pad_left = 40, pad_dumps_left = 4;
+            const uint32_t raw = pad_on && host && host->pad_raw ? host->pad_raw() : 0;
+            const uint32_t chord = 1u << HOS_PAD_LSTICK | 1u << HOS_PAD_RSTICK;
+            const bool down = (raw & chord) == chord;
+            if (down && !pad_was && pad_left > 0) {
+                pad_left--;
+                const uint64_t tf = texture_frame_no();
+                logf("vk: MARK L3+R3 #%d at present %lld (texture frame %llu)%s", 40 - pad_left, (long long)presents,
+                     (unsigned long long)tf, shots ? "" : " (no RX_VK_SHOTS: no picture)");
+                pad_shot_wanted.store(true, std::memory_order_relaxed);
+                pass_traces_log(tf > 0 ? tf - 1 : 0, tf);
+                if (pad_dump > 0 && pad_dumps_left > 0) pad_dumps_left--, dump_request(presents + 1, pad_dump);
+            }
+            pad_was = down;
+        }
         {   // (RX_VK_DUMP_KEY: F9 dumps the next frame, 8 times at most)
             static const bool dump_key = getenv("RX_VK_DUMP_KEY") != nullptr;
             static bool was_down;
