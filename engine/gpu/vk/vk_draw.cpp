@@ -4098,10 +4098,18 @@ void build_descriptors(const NvnState& s, const Program& p) {
                 }
                 if (addr && plausible && !b) {   // (a storage buffer that could not be bound: the program reads zeros from it)
                     static std::atomic<int> unbound{0};
-                    if (unbound++ < 40)
+                    if (unbound++ < 40) {
+                        // (arc: why: the guest address behind it, how much of it the host maps, the end of its pool, and the
+                        // descriptor's count, for the white haze over Kokiri on Lunar Lake, program da7a7ab28b8e73d9 c5+0)
+                        uint64_t avail = 0;
+                        const bool mapped = addr >= (1ull << 40) ? host->gpu_ptr(addr, &avail) != nullptr : true;
                         logf("vk: storage buffer NOT bound (reads zeros): program %016llx stage %d c%u+%#x addr %#llx size "
-                             "%#llx%s", (unsigned long long)p.key, ns, (unsigned)d.cbuf_index, off,
-                             (unsigned long long)addr, (unsigned long long)size, d.is_written ? " (written)" : "");
+                             "%#llx%s; guest %#llx, host map %s (%#llx), pool end %#llx, n %#llx, count %u, bare %d",
+                             (unsigned long long)p.key, ns, (unsigned)d.cbuf_index, off,
+                             (unsigned long long)addr, (unsigned long long)size, d.is_written ? " (written)" : "",
+                             (unsigned long long)host->gpu_guest(addr), mapped ? "yes" : "NO", (unsigned long long)avail,
+                             (unsigned long long)gpu_pool_end(base), (unsigned long long)n, (unsigned)d.count, (int)bare);
+                    }
                 }
                 if (!b && d.is_written && !(d.count == 1 && d.cbuf_index == 0 && d.cbuf_offset == 0xff0))
                     null_write_note(p, ns, d.cbuf_index, off, k, d.count, addr, size,
