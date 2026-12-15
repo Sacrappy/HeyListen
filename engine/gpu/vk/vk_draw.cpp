@@ -2449,6 +2449,10 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
     ia.topology = topo;
     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+    // (arc: NVN's -1..1 depth mapped by the pipeline, not converted in the programs: vk_shader.cpp native_ndc)
+    VkPipelineViewportDepthClipControlCreateInfoEXT ndc{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_DEPTH_CLIP_CONTROL_CREATE_INFO_EXT};
+    ndc.negativeOneToOne = VK_TRUE;
+    if (native_ndc() && host->depth_minus_w() != 0) vp.pNext = &ndc;
     VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
     // (dynamic: left out, or each value of them would be another library)
     rs.depthClampEnable = !dev.eds3_clamp && s.depth_clamp;

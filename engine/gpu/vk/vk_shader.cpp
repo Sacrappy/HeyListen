@@ -656,6 +656,26 @@ static bool intel_parity() {
     return on;
 }
 
+/// (arc) Native -1..1 depth through VK_EXT_depth_clip_control, as Lichii (support_native_ndc = IsExtDepthClipControlSupported):
+/// the pipeline maps NVN's depth, and no program converts it with its own (z + w) / 2. On Intel's Windows driver two programs
+/// converting the same position did not give the same depth to the last bit, and OoT's colour passes test EQUAL against the
+/// depth prepass: the ground and the leaves kept the sky (burnt white by the bloom). Lichii draws the same mesh programs right on
+/// the same Arc 140V and driver with native depth. Default on Intel's Windows driver when the device has depthClipControl;
+/// RX_VK_NATIVE_NDC=0 as before, 1 on any GPU that has it. vk_draw.cpp build_graphics sets the pipeline's negativeOneToOne
+bool native_ndc() {
+    static const bool on = [] {
+        if (!dev.depth_clip_control) return false;
+        if (const char* e = getenv("RX_VK_NATIVE_NDC")) return atoi(e) != 0;
+        VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv};
+        vkGetPhysicalDeviceProperties2(dev.physical, &p2);
+        return drv.driverID == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS;
+    }();
+    static bool said;
+    if (!said) said = true, logf("vk: native -1..1 depth (depth clip control, no shader depth conversion): %d (RX_VK_NATIVE_NDC, device has it: %d)", (int)on, (int)dev.depth_clip_control);
+    return on;
+}
+
 Shader::Profile make_profile(bool wide) {
     Shader::Profile p{};
     p.supported_spirv = 0x00010600;
@@ -686,7 +706,7 @@ Shader::Profile make_profile(bool wide) {
     // word as before; an RX_VK_NATIVE* switch, so the program cache stamp follows it)
     p.support_native_narrow_global_store = !(getenv("RX_VK_NATIVE_NARROW") && atoi(getenv("RX_VK_NATIVE_NARROW")) == 0);
     p.support_derivative_control = true;
-    p.support_native_ndc = false;   // (the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
+    p.support_native_ndc = native_ndc();   // (otherwise the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
     p.support_scaled_attributes = false;   // (*_UI2F / *_I2F read as integers, converted in the shader: R32 has no scaled format)
     p.support_multi_viewport = true;
     p.support_sampled_image_array_nonuniform_indexing = true;
@@ -1528,7 +1548,7 @@ uint64_t disk_stamp() {
     {   // (arc: Intel translation parity and the vendor fixes, Longshot #2457: added only when on, so other stamps are what they were)
         using namespace Shader::Backend::SPIRV;
         const uint32_t arc = (intel_parity() ? 1u : 0u) | (fetch_bounds ? 2u : 0u) | (fetch_bounds_buffers ? 4u : 0u) |
-                             (nan_bits ? 8u : 0u) | (fetch_gather_offset() ? 16u : 0u);
+                             (nan_bits ? 8u : 0u) | (fetch_gather_offset() ? 16u : 0u) | (native_ndc() ? 32u : 0u);
         if (arc) {
             const uint32_t tag = 0x61726331u ^ arc;   // ("arc1")
             add(&tag, sizeof tag);

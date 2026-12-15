@@ -184,6 +184,7 @@ inline uint64_t storage_binding_align() {
 /// them the translator lowers the game's f16 math to 32 bits and the cooperative-matrix networks are left out (vk_draw.cpp's
 /// stand-ins draw their upscale)
 bool float16_shaders();
+bool native_ndc();   // (arc: vk_shader.cpp, NVN's -1..1 depth through depth clip control, RX_VK_NATIVE_NDC)
 
 /// (longshot #252) Windows Intel's compiler (igvk64, UHD and Arc) faults when two threads hand it shaders at once: an Arc A750
 /// froze the PC on four compute pipelines, and an Intel UHD read address 0x170 inside igvk64 during the first scene's compiles.
