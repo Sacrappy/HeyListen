@@ -662,7 +662,7 @@ static bool intel_parity() {
 /// depth prepass: the ground and the leaves kept the sky (burnt white by the bloom). Lichii draws the same mesh programs right on
 /// the same Arc 140V and driver with native depth. Default on Intel's Windows driver when the device has depthClipControl;
 /// RX_VK_NATIVE_NDC=0 as before, 1 on any GPU that has it. vk_draw.cpp build_graphics sets the pipeline's negativeOneToOne
-bool native_ndc() {
+static bool native_ndc_on() {
     static const bool on = [] {
         if (!dev.depth_clip_control) return false;
         if (const char* e = getenv("RX_VK_NATIVE_NDC")) return atoi(e) != 0;
@@ -706,7 +706,7 @@ Shader::Profile make_profile(bool wide) {
     // word as before; an RX_VK_NATIVE* switch, so the program cache stamp follows it)
     p.support_native_narrow_global_store = !(getenv("RX_VK_NATIVE_NARROW") && atoi(getenv("RX_VK_NATIVE_NARROW")) == 0);
     p.support_derivative_control = true;
-    p.support_native_ndc = native_ndc();   // (otherwise the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
+    p.support_native_ndc = native_ndc_on();   // (otherwise the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
     p.support_scaled_attributes = false;   // (*_UI2F / *_I2F read as integers, converted in the shader: R32 has no scaled format)
     p.support_multi_viewport = true;
     p.support_sampled_image_array_nonuniform_indexing = true;
@@ -820,6 +820,7 @@ VkShaderModule make_module(const std::vector<uint32_t>& spirv_in) {
 }
 
 } // namespace
+bool native_ndc() { return native_ndc_on(); }   // (vk_internal.h: vk_draw.cpp build_graphics)
 
 /// A word of a stage's constant bank: c0 / c2 the driver's banks, c1 its own constants, c3.. its uniform buffers
 uint32_t stage_cbuf_word(const NvnState& s, const Stage& st, uint32_t index, uint32_t offset) {
@@ -1548,7 +1549,7 @@ uint64_t disk_stamp() {
     {   // (arc: Intel translation parity and the vendor fixes, Longshot #2457: added only when on, so other stamps are what they were)
         using namespace Shader::Backend::SPIRV;
         const uint32_t arc = (intel_parity() ? 1u : 0u) | (fetch_bounds ? 2u : 0u) | (fetch_bounds_buffers ? 4u : 0u) |
-                             (nan_bits ? 8u : 0u) | (fetch_gather_offset() ? 16u : 0u) | (native_ndc() ? 32u : 0u);
+                             (nan_bits ? 8u : 0u) | (fetch_gather_offset() ? 16u : 0u) | (native_ndc_on() ? 32u : 0u);
         if (arc) {
             const uint32_t tag = 0x61726331u ^ arc;   // ("arc1")
             add(&tag, sizeof tag);
