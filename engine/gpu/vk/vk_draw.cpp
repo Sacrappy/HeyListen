@@ -3271,11 +3271,13 @@ static bool ub_snapshot_on() {
 /// draw; textures and storage buffers still only when changed. Left out as unchanged, Intel drew objects with other objects'
 /// matrices: OoT's depth prepass put the Kokiri ground elsewhere, the depth stayed far, the colour passes' EQUAL failed and the
 /// fog painted sky over the ground, which the bloom burnt white (the Claw's Arc 140V, dump 1571: the prepass and colour passes
-/// draw the same meshlets). RX_VK_UB_REPUSH=0: only when changed, as before
+/// draw the same meshlets). On Intel also with the uniforms bound in place (RX_VK_MIRROR=1, the snapshot off): the delta push
+/// broke the prepass there too (as Longshot #446 saw on the B580 with mirrors, fixed by RX_VK_PUSH_ALL). RX_VK_UB_REPUSH=0: only
+/// when changed, as before
 static bool ub_repush_on() {
     static const bool on = [] {
         const char* e = getenv("RX_VK_UB_REPUSH");
-        const bool v = e ? !env_value_off(e) : ub_snapshot_on();
+        const bool v = e ? !env_value_off(e) : ub_snapshot_on() || dev.props.vendorID == 0x8086;
         logf("vk: uniform buffer writes pushed at every draw: %d (RX_VK_UB_REPUSH)", (int)v);
         return v;
     }();
