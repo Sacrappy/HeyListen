@@ -631,6 +631,31 @@ bool handle_tables_on() {
     return on;
 }
 
+/// (arc, Longshot #2457) the gathers' 1/512-texel nudge on AMD's drivers too (Eden's and Lichii's choice). RX_VK_GATHER_OFFSET=0 or 1
+static bool fetch_gather_offset() {
+    static const bool on = [] {
+        if (const char* e = getenv("RX_VK_GATHER_OFFSET")) return atoi(e) != 0;
+        return dev.props.vendorID == 0x1002;
+    }();
+    return on;
+}
+/// (arc) Intel's Windows driver: the translation settings Eden, yuzu and Lichii give it (Lichii renders OoT's native mesh draws right
+/// on the same Arc 140V and driver): SClamp/UClamp as min and max (its OpSClamp/OpUClamp are broken), the gathers' 1/512-texel
+/// nudge (its gathers pick other texels than the console's at texel edges), and no barrier inside conditional control flow
+/// (ConditionalBarrierPass). RX_VK_INTEL_PARITY=0: as before, 1: on any GPU
+static bool intel_parity() {
+    static const bool on = [] {
+        if (const char* e = getenv("RX_VK_INTEL_PARITY")) return atoi(e) != 0;
+        VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv};
+        vkGetPhysicalDeviceProperties2(dev.physical, &p2);
+        return drv.driverID == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS;
+    }();
+    static bool said;
+    if (!said) said = true, logf("vk: Intel translation parity (broken clamp, gather nudge, no conditional barriers): %d (RX_VK_INTEL_PARITY)", (int)on);
+    return on;
+}
+
 Shader::Profile make_profile(bool wide) {
     Shader::Profile p{};
     p.supported_spirv = 0x00010600;
@@ -670,6 +695,8 @@ Shader::Profile make_profile(bool wide) {
     p.need_declared_frag_colors = false;
     p.max_subgroup_size = wide ? dev.warp_lanes : 32;
     p.min_ssbo_alignment = storage_binding_align();   // (at least 16: vk_internal.h)
+    if (intel_parity()) p.has_broken_spirv_clamp = true, p.need_gather_subpixel_offset = true;   // (arc: intel_parity above)
+    else if (fetch_gather_offset()) p.need_gather_subpixel_offset = true;
     return p;
 }
 
@@ -685,6 +712,7 @@ Shader::HostTranslateInfo host_info() {
     h.min_ssbo_alignment = storage_binding_align();
     h.support_geometry_shader_passthrough = false;
     h.support_conditional_barrier = true;   // (barriers in loops kept: see the WebGPU renderer's 4f5e3e6)
+    if (intel_parity()) h.support_conditional_barrier = false;   // (arc: Intel's Windows driver, as Eden and Lichii)
     return h;
 }
 
@@ -1496,6 +1524,15 @@ uint64_t disk_stamp() {
         add(mma_order_a.data(), sizeof(uint32_t) * mma_order_a.size());
         add(mma_order_b.data(), sizeof(uint32_t) * mma_order_b.size());
         add(mma_order_c.data(), sizeof(uint32_t) * mma_order_c.size());
+    }
+    {   // (arc: Intel translation parity and the vendor fixes, Longshot #2457: added only when on, so other stamps are what they were)
+        using namespace Shader::Backend::SPIRV;
+        const uint32_t arc = (intel_parity() ? 1u : 0u) | (fetch_bounds ? 2u : 0u) | (fetch_bounds_buffers ? 4u : 0u) |
+                             (nan_bits ? 8u : 0u) | (fetch_gather_offset() ? 16u : 0u);
+        if (arc) {
+            const uint32_t tag = 0x61726331u ^ arc;   // ("arc1")
+            add(&tag, sizeof tag);
+        }
     }
     // (longshot #2306: and whether a float add is the GPU's own atomic (make_profile): a program made with OpAtomicFAddEXT is no use
     // to a GPU without it. Added only when it is, so that the stamp of every GPU that keeps the loop is what it was)

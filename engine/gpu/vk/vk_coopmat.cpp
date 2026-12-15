@@ -528,6 +528,15 @@ void coopmat_init() {
     Shader::Backend::SPIRV::frag_nan_guard = !std::getenv("RX_VK_NO_NAN_GUARD");
     if (Shader::Backend::SPIRV::frag_nan_guard) logf("vk: colour outputs NaN-guarded");
     Shader::Backend::SPIRV::position_invariant = dev.props.vendorID != 0x10DE && !std::getenv("RX_VK_NO_INVARIANT");
+    {   // (arc, Longshot fce53453 #2457) out-of-bounds texel fetches answer 0 on every card but NVIDIA (whose GPUs answer 0 themselves);
+        // texel buffers only without robustBufferAccess2. NaN tests on bits only where asked (AMD's older Windows compiler)
+        const auto sw = [](const char* n, bool d) { const char* e = std::getenv(n); return e ? std::atoi(e) != 0 : d; };
+        Shader::Backend::SPIRV::fetch_bounds = sw("RX_VK_FETCH_BOUNDS", dev.props.vendorID != 0x10DE);
+        Shader::Backend::SPIRV::fetch_bounds_buffers = Shader::Backend::SPIRV::fetch_bounds && !dev.features.robustBufferAccess;
+        Shader::Backend::SPIRV::nan_bits = sw("RX_VK_NAN_BITS", false);
+        logf("vk: vendor fixes: out-of-bounds texel fetches 0 %d (buffers %d), NaN tests by bits %d", (int)Shader::Backend::SPIRV::fetch_bounds,
+             (int)Shader::Backend::SPIRV::fetch_bounds_buffers, (int)Shader::Backend::SPIRV::nan_bits);
+    }
     if (Shader::Backend::SPIRV::position_invariant) logf("vk: positions invariant (not an NVIDIA card)");
     // (hookshot) RX_VK_MMA_SOFTWARE=1: HMMA_nx2 in a shader function on subgroup shuffles, no cooperative matrices
     // (emit_spirv_warp.cpp, from Lichii): the lowering still gives HMMA_nx2 (dev.native_mma)

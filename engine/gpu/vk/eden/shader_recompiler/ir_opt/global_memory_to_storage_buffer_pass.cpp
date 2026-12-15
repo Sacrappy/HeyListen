@@ -488,8 +488,14 @@ std::optional<StorageBufferAddr> Track(const IR::Value& value, const Bias* bias,
     }};
     // (hookshot, from Lichii) A pointer loaded from memory is a new address, not an offset into the buffer that supplied it: its
     // load is not followed back to that buffer's own constant-buffer descriptor.
+    // (arc, Longshot f886c407 #2939) Nor is a truth value: a comparison, or a select's condition, carries no pointer. The far rock
+    // wall of Gerudo Valley (cddf4f2cc7c3d037) built its index with a select on c0[0x790] < x and took c0[0x790] for the base; on
+    // the Arc 140V Kokiri's foliage program da7a7ab28b8e73d9 bound c5+0 (the words 0x200 and 16.0f) as a buffer address, read zeros
+    // and drew the plants white. A select's values are still searched. RX_VK_TRACK_BOOL=0: as before
+    static const bool stop_bool = [] { const char* e = std::getenv("RX_VK_TRACK_BOOL"); return !e || std::atoi(e) != 0; }();
     const auto stop_at_memory = [](IR::Value operand) {
-        if (!operand.IsImmediate() && IsGlobalMemory(*operand.InstRecursive())) {
+        if (!operand.IsImmediate() && (IsGlobalMemory(*operand.InstRecursive()) ||
+                                       (stop_bool && operand.InstRecursive()->Type() == IR::Type::U1))) {
             return IR::Value{u32{0}};
         }
         return operand;

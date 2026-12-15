@@ -34,5 +34,12 @@ inline constexpr unsigned kFragClampDefaultBits = 0x7149F2CAu;
 // the colour pass is then rejected in spots: holes showing the bright sky, blown up by bloom (the glowing flowers).
 // On for every card but NVIDIA (vk_coopmat.cpp); RX_VK_NO_INVARIANT=1 off. From NX2navi patch 0007.
 inline bool position_invariant = false;
+// (hookshot, Longshot fce53453 #2457) An out-of-bounds texel fetch answers zero, as NVIDIA's GPUs answer it, rather than
+// whatever the host's does (EmitImageFetch). Every card but NVIDIA (vk_coopmat.cpp); RX_VK_FETCH_BOUNDS=0 or 1
+inline bool fetch_bounds = false;
+// (and texel buffers' fetches too: only when robustBufferAccess2 is off)
+inline bool fetch_bounds_buffers = false;
+// (isnan tested on the value's bits, for AMD's older Windows shader compiler; RX_VK_NAN_BITS=0 or 1)
+inline bool nan_bits = false;
 
 } // namespace Shader::Backend::SPIRV

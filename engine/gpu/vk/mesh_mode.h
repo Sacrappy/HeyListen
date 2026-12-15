@@ -86,12 +86,6 @@ inline bool automatic_is_compute(bool linux_os, uint32_t vendor_id, uint32_t dev
 /// The mode a device runs: the choice, with Automatic made Compute where automatic_is_compute says so. why: for the log, the
 /// choice's own reason, or the rule that made Automatic Compute
 inline Choice effective(Choice c, bool linux_os, uint32_t vendor_id, uint32_t device_id) {
-    // (heylisten-arc) Intel Lunar Lake (0x64xx, Arc 140V / 130V) on Windows: the native task and mesh path drew Kokiri's foliage as
-    // white cut-outs and parts of the scene as large flat polygons (MSI Claw 8 AI+, driver 101.9261; Sacrappy/HeyListen#149 saw
-    // Saria and the Deku Tree half drawn on a 256V), as RADV's does on RDNA 3.5 (issue 81). Automatic picks Compute there;
-    // RX_VK_MESH_SHADERS=native keeps them
-    if (c.mode == 0 && !linux_os && vendor_id == 0x8086u && (device_id & 0xFF00u) == 0x6400u)
-        return {2, "the default on Intel Lunar Lake (heylisten-arc: the native mesh path drew foliage white and scenes as flat polygons; RX_VK_MESH_SHADERS=native keeps them)"};
     if (c.mode != 0 || !automatic_is_compute(linux_os, vendor_id, device_id)) return c;
     if (cyan_skillfish_extra(device_id))
         return {2, "the default on Linux AMD BC-250 / Cyan Skillfish (RADV's mesh shaders draw foliage and glows white, issue 67; RX_VK_MESH_SHADERS=native keeps them)"};

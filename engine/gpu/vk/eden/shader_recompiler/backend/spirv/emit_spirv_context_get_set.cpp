@@ -506,7 +506,7 @@ void EmitSetFragColor(EmitContext& ctx, u32 index, u32 component, Id value) {
                 ctx.Decorate(max, spv::Decoration::SpecId, kFragClampSpecId + index);
             }
             const Id clamped{ctx.OpNMin(ctx.F32[1], ctx.OpNMax(ctx.F32[1], value, ctx.OpFNegate(ctx.F32[1], max)), max)};
-            value = ctx.OpSelect(ctx.F32[1], ctx.OpIsNan(ctx.U1, value), ctx.Const(0.0f), clamped);
+            value = ctx.OpSelect(ctx.F32[1], IsNan(ctx, value, 32), ctx.Const(0.0f), clamped);
         }
         ctx.OpStore(pointer, value);
     } else if (type == AttributeType::UnsignedInt) {
