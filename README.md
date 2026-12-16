@@ -9,7 +9,7 @@
   <a href="#install"><b>Install</b></a> ·
   <a href="#what-it-fixes"><b>What it fixes</b></a> ·
   <a href="#recommended-settings-for-the-claw"><b>Settings</b></a> ·
-  <a href="https://github.com/nitramvi/HeyListen/releases"><b>Releases</b></a> ·
+  <a href="arc/"><b>Downloads</b></a> ·
   <a href="#credits-for-the-arc-work"><b>Credits</b></a>
 </p>
 
@@ -64,8 +64,8 @@ the [upstream guide](docs/USER_GUIDE.md).
 
 1. Install and build **HeyListen v0.4.4** once with the official Builder, so you have its tools folder:
    `%LOCALAPPDATA%\HeyListenBuilder\versions\v0.4.4\HookshotBuilder\tools`.
-2. Download `heylisten-arc-v0.4.4.patch` from the [latest release](https://github.com/nitramvi/HeyListen/releases) and
-   apply it in that tools folder: `git apply -p2 heylisten-arc-v0.4.4.patch`.
+2. Download [`arc/heylisten-arc-v0.4.4.patch`](arc/heylisten-arc-v0.4.4.patch) (also in the
+   [releases](https://github.com/nitramvi/HeyListen/releases)) and apply it in that tools folder: `git apply -p2 heylisten-arc-v0.4.4.patch`.
 3. From that folder, build the game with FSR support:
    `python\python.exe -I nx2\make_game.py --update "C:\path\to\your\HeyListen" --fsr`
    (about 25 minutes on the Claw; keep it plugged in).
@@ -76,7 +76,7 @@ the [upstream guide](docs/USER_GUIDE.md).
    RX_VK_MIRROR=1
    RX_VK_GPL=1
    ```
-6. Optional, for fewer first-visit stutters: put the release's `hookshot_pipeline_states_shipped.bin` (unpack the `.xz`)
+6. Optional, for fewer first-visit stutters: put [`arc/hookshot_pipeline_states_shipped.bin.xz`](arc/hookshot_pipeline_states_shipped.bin.xz), unpacked,
    in the game folder, in place of the one there. The first start then prepares many more pipelines: it can take
    hours, once. Leave it plugged in and do not close the game halfway; later starts are fast. Updating the Intel
    driver clears its cache, and the preparation runs again.

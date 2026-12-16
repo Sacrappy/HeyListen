@@ -1,0 +1,2772 @@
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_context_get_set.cpp b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_context_get_set.cpp
+index 6917884..38b1409 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_context_get_set.cpp
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_context_get_set.cpp
+@@ -493,9 +493,20 @@ void EmitSetFragColor(EmitContext& ctx, u32 index, u32 component, Id value) {
+     const AttributeType type{ctx.runtime_info.color_output_types[index]};
+     if (type == AttributeType::Float) {
+         const Id pointer{ctx.OpAccessChain(ctx.output_f32, ctx.frag_color.at(index), component_id)};
+-        if (frag_nan_guard) {   // (amd-fix, mma_layout.h) NaN -> 0, the rest clamped to +-1e30
+-            const Id clamped{ctx.OpNMin(ctx.F32[1], ctx.OpNMax(ctx.F32[1], value, ctx.Const(-1e30f)), ctx.Const(1e30f))};
+-            value = ctx.OpSelect(ctx.F32[1], ctx.OpIsNan(ctx.U1, value), ctx.Const(0.0f), clamped);
++        if (frag_nan_guard) {   // (amd-fix, mma_layout.h) NaN -> 0, the rest clamped to +-max
++            // ((heylisten-arc, from Triforce-arc 1934db1) max: a specialization constant, 1e30 unless the pipeline sets it from
++            // its target's format (vk_draw.cpp build_graphics): the largest finite value of a small float target (R11G11B10F,
++            // RGBA16F). 1e30 is no clamp there: written to those formats it is +inf on Intel's Arc 140V, and OoT's bloom spread it
++            // over the whole picture (Kokiri white, MSI Claw 8 AI+). NVIDIA's GPUs keep the largest finite value, which is what
++            // the constant makes everywhere)
++            Id& max{ctx.frag_color_max.at(index)};
++            if (!Sirit::ValidId(max)) {
++                // (each its own default: see sirit.h SpecConstant)
++                max = ctx.SpecConstant(ctx.F32[1], std::bit_cast<f32>(u32{kFragClampDefaultBits + index}));
++                ctx.Decorate(max, spv::Decoration::SpecId, kFragClampSpecId + index);
++            }
++            const Id clamped{ctx.OpNMin(ctx.F32[1], ctx.OpNMax(ctx.F32[1], value, ctx.OpFNegate(ctx.F32[1], max)), max)};
++            value = ctx.OpSelect(ctx.F32[1], IsNan(ctx, value, 32), ctx.Const(0.0f), clamped);
+         }
+         ctx.OpStore(pointer, value);
+     } else if (type == AttributeType::UnsignedInt) {
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_convert.cpp b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_convert.cpp
+index 9fa84cc..5258f03 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_convert.cpp
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_convert.cpp
+@@ -155,7 +155,7 @@ Id EmitConvertF16F32(EmitContext& ctx, Id value) {
+     return ctx.OpFConvert(ctx.F16[1], value);
+ #else
+     const auto result = ctx.OpFConvert(ctx.F16[1], value);
+-    const auto isOverflowing = ctx.OpIsNan(ctx.U1, result);
++    const auto isOverflowing = IsNan(ctx, result, 16);   // (hookshot: mma_layout.h nan_bits)
+     return ctx.OpSelect(ctx.F16[1], isOverflowing, ctx.Constant(ctx.F16[1], 0), result);
+ #endif
+ }
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_floating_point.cpp b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_floating_point.cpp
+index 9ce375c..5d04e2e 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_floating_point.cpp
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_floating_point.cpp
+@@ -4,6 +4,7 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include "shader_recompiler/backend/spirv/emit_spirv_instructions.h"
++#include "shader_recompiler/backend/spirv/mma_layout.h"
+ #include "shader_recompiler/backend/spirv/spirv_emit_context.h"
+ #include "shader_recompiler/frontend/ir/modifiers.h"
+ 
+@@ -381,16 +382,40 @@ Id EmitFPUnordGreaterThanEqual64(EmitContext& ctx, Id lhs, Id rhs) {
+     return FPUnordCompare(&EmitContext::OpFUnordGreaterThanEqual, ctx, lhs, rhs);
+ }
+ 
++// (hookshot) isnan of a scalar float of that many bits. With nan_bits (mma_layout.h: AMD's older Windows shader compiler) it is
++// a test of the value's bits, a NaN being an exponent of all ones and a mantissa that is not 0, which no float-mode setting of the
++// compiler can fold away; else OpIsNan, as before
++Id IsNan(EmitContext& ctx, Id value, u32 bits) {
++    if (!nan_bits) {
++        return ctx.OpIsNan(ctx.U1, value);
++    }
++    if (bits == 64) {
++        const Id words{ctx.OpBitcast(ctx.U32[2], value)};
++        const Id high{ctx.OpBitwiseAnd(ctx.U32[1], ctx.OpCompositeExtract(ctx.U32[1], words, 1U),
++                                       ctx.Const(0x7fffffffu))};
++        const Id low{ctx.OpCompositeExtract(ctx.U32[1], words, 0U)};
++        const Id infinity{ctx.Const(0x7ff00000u)};
++        return ctx.OpLogicalOr(ctx.U1, ctx.OpUGreaterThan(ctx.U1, high, infinity),
++                               ctx.OpLogicalAnd(ctx.U1, ctx.OpIEqual(ctx.U1, high, infinity),
++                                                ctx.OpINotEqual(ctx.U1, low, ctx.u32_zero_value)));
++    }
++    if (bits == 16) {
++        value = ctx.OpFConvert(ctx.F32[1], value);   // (exact: a NaN stays a NaN, and nothing else becomes one)
++    }
++    const Id magnitude{ctx.OpBitwiseAnd(ctx.U32[1], ctx.OpBitcast(ctx.U32[1], value), ctx.Const(0x7fffffffu))};
++    return ctx.OpUGreaterThan(ctx.U1, magnitude, ctx.Const(0x7f800000u));
++}
++
+ Id EmitFPIsNan16(EmitContext& ctx, Id value) {
+-    return ctx.OpIsNan(ctx.U1, value);
++    return IsNan(ctx, value, 16);
+ }
+ 
+ Id EmitFPIsNan32(EmitContext& ctx, Id value) {
+-    return ctx.OpIsNan(ctx.U1, value);
++    return IsNan(ctx, value, 32);
+ }
+ 
+ Id EmitFPIsNan64(EmitContext& ctx, Id value) {
+-    return ctx.OpIsNan(ctx.U1, value);
++    return IsNan(ctx, value, 64);
+ }
+ 
+ } // namespace Shader::Backend::SPIRV
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_image.cpp b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_image.cpp
+index a9c0fee..f326deb 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_image.cpp
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_image.cpp
+@@ -9,6 +9,7 @@
+ #include "common/settings.h"
+ #include "shader_recompiler/backend/spirv/emit_spirv.h"
+ #include "shader_recompiler/backend/spirv/emit_spirv_instructions.h"
++#include "shader_recompiler/backend/spirv/mma_layout.h"
+ #include "shader_recompiler/backend/spirv/spirv_emit_context.h"
+ #include "shader_recompiler/frontend/ir/modifiers.h"
+ 
+@@ -445,9 +446,10 @@ Id ImageGatherSubpixelOffset(EmitContext& ctx, const IR::TextureInstInfo& info,
+     case TextureType::Color2DRect:
+         return calculate_coords(2);
+     case TextureType::ColorArray2D:
+-    case TextureType::ColorCube:
+         return calculate_coords(3);
+     default:
++        // (hookshot) a cube's coordinates are a direction: no texel to nudge by, and its size query has two components, not
++        // three (the cube case here made invalid SPIR-V: OpImageQuerySizeLod's result of three components on a cube)
+         return coords;
+     }
+ }
+@@ -488,6 +490,64 @@ void AddOffsetToCoordinates(EmitContext& ctx, const IR::TextureInstInfo& info, I
+     }
+     coords = ctx.OpIAdd(result_type, coords, offset);
+ }
++// (hookshot, mma_layout.h fetch_bounds) Whether a texel fetch of image at coords (with its level, or its sample, when it has one)
++// is inside the image, as U1; coords, lod and sample are made ones that are (a coordinate out of range 0, a level or sample past
++// the last 0), so that the fetch itself never leaves the image, and the caller answers zero for it. NVIDIA's GPUs answer an
++// out-of-bounds fetch with zero (measured on an RTX 3090 with robustness off: every texture type, past each edge, past the last
++// level and the last sample; the alpha of a format without one is 1 there, as in range, and 0 here: the translation does not
++// know the format). Vulkan leaves such a fetch undefined without robustImageAccess, and on AMD the ground fog's depth reads at
++// points projected off screen took the other branch: a pale box at the screen's edges (found by Ocarina of Lain's author on
++// an RX 9070). Id{}: a type left as it was: a texel buffer while robustBufferAccess2 is on (on by default: the Robust buffers
++// row), which answers its out-of-bounds reads with zero already (fetch_bounds_buffers), and the cube types, which no fetch reads
++Id FetchInBounds(EmitContext& ctx, const IR::TextureInstInfo& info, Id image, Id& coords, Id& lod, Id& sample) {
++    u32 dims{};
++    switch (info.type) {
++    case TextureType::Buffer:
++        if (!fetch_bounds_buffers) {
++            return Id{};
++        }
++        dims = 1;
++        break;
++    case TextureType::Color1D:
++        dims = 1;
++        break;
++    case TextureType::ColorArray1D:
++    case TextureType::Color2D:
++    case TextureType::Color2DRect:
++        dims = 2;
++        break;
++    case TextureType::ColorArray2D:
++    case TextureType::Color3D:
++        dims = 3;
++        break;
++    default:
++        return Id{};
++    }
++    const Id size_type{ctx.U32[dims]};
++    Id level_ok{};
++    Id size{};
++    if (Sirit::ValidId(lod)) {
++        const Id levels{ctx.OpImageQueryLevels(ctx.U32[1], image)};
++        level_ok = ctx.OpULessThan(ctx.U1, lod, levels);
++        lod = ctx.OpSelect(ctx.U32[1], level_ok, lod, ctx.u32_zero_value);
++        size = ctx.OpImageQuerySizeLod(size_type, image, lod);
++    } else {
++        size = ctx.OpImageQuerySize(size_type, image);   // (a texel buffer, or a multisampled image)
++    }
++    // (unsigned: a negative coordinate is past the end too)
++    const Id inside{ctx.OpULessThan(dims == 1 ? ctx.U1 : ctx.TypeVector(ctx.U1, dims), coords, size)};
++    coords = ctx.OpSelect(size_type, inside, coords, ctx.ConstantNull(size_type));
++    Id in_bounds{dims == 1 ? inside : ctx.OpAll(ctx.U1, inside)};
++    if (Sirit::ValidId(level_ok)) {
++        in_bounds = ctx.OpLogicalAnd(ctx.U1, in_bounds, level_ok);
++    }
++    if (Sirit::ValidId(sample)) {
++        const Id sample_ok{ctx.OpULessThan(ctx.U1, sample, ctx.OpImageQuerySamples(ctx.U32[1], image))};
++        sample = ctx.OpSelect(ctx.U32[1], sample_ok, sample, ctx.u32_zero_value);
++        in_bounds = ctx.OpLogicalAnd(ctx.U1, in_bounds, sample_ok);
++    }
++    return in_bounds;
++}
+ } // Anonymous namespace
+ 
+ Id EmitBindlessImageSampleImplicitLod(EmitContext&) {
+@@ -724,6 +784,17 @@ Id EmitImageFetch(EmitContext& ctx, IR::Inst* inst, const IR::Value& index, Id c
+         // This image is multisampled, lod must be implicit
+         lod = Id{};
+     }
++    if (fetch_bounds) {   // (hookshot: FetchInBounds)
++        const Id image{TextureImage(ctx, info, index)};
++        const Id in_bounds{FetchInBounds(ctx, info, image, coords, lod, ms)};
++        const ImageOperands operands(lod, ms);
++        Id color{Emit(&EmitContext::OpImageSparseFetch, &EmitContext::OpImageFetch, ctx, inst,
++                      result_type, image, coords, operands.MaskOptional(), operands.Span())};
++        if (Sirit::ValidId(in_bounds)) {
++            color = ctx.OpSelect(result_type, in_bounds, color, ctx.ConstantNull(result_type));
++        }
++        return is_integer ? ctx.OpBitcast(ctx.F32[4], color) : color;
++    }
+     const ImageOperands operands(lod, ms);
+     const Id color{Emit(&EmitContext::OpImageSparseFetch, &EmitContext::OpImageFetch, ctx, inst,
+                         result_type, TextureImage(ctx, info, index), coords,
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_instructions.h b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_instructions.h
+index 4898b02..b9c3087 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_instructions.h
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/emit_spirv_instructions.h
+@@ -645,4 +645,7 @@ Id EmitDPdyFine(EmitContext& ctx, Id op_a);
+ Id EmitDPdxCoarse(EmitContext& ctx, Id op_a);
+ Id EmitDPdyCoarse(EmitContext& ctx, Id op_a);
+ 
++// (hookshot) Helpers the emitters share, not IR instructions
++Id IsNan(EmitContext& ctx, Id value, u32 bits);   // (OpIsNan, or a test of the bits: mma_layout.h nan_bits)
++
+ } // namespace Shader::Backend::SPIRV
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/mma_layout.h b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/mma_layout.h
+index cf50e4f..d453c6e 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/mma_layout.h
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/mma_layout.h
+@@ -24,10 +24,22 @@ inline bool mma_software_quad = false;
+ // through bloom/blur/downsample averages into glowing blocks (OoT's flowers on AMD, Hookshot issue 606). On for every
+ // card but NVIDIA (vk_coopmat.cpp coopmat_init); RX_VK_NO_NAN_GUARD=1 turns it off. Idea from NX2navi patch 0027.
+ inline bool frag_nan_guard = false;
++// ((heylisten-arc, from Triforce-arc) the guard's upper clamp of colour output i is specialization constant kFragClampSpecId + i,
++// by default the float of bits kFragClampDefaultBits + i (about 1e30, the clamp before; each its own value). vk_draw.cpp
++// build_graphics sets it from the pipeline's target formats)
++inline constexpr unsigned kFragClampSpecId = 200;
++inline constexpr unsigned kFragClampDefaultBits = 0x7149F2CAu;
+ // (amd-fix) gl_Position decorated Invariant (vertex and mesh outputs): the game draws a depth pre-pass, then the colour
+ // pass again with depth EQUAL; Maxwell computes the same position in both, AMD's compiler may not without Invariant, and
+ // the colour pass is then rejected in spots: holes showing the bright sky, blown up by bloom (the glowing flowers).
+ // On for every card but NVIDIA (vk_coopmat.cpp); RX_VK_NO_INVARIANT=1 off. From NX2navi patch 0007.
+ inline bool position_invariant = false;
++// (hookshot, Longshot fce53453 #2457) An out-of-bounds texel fetch answers zero, as NVIDIA's GPUs answer it, rather than
++// whatever the host's does (EmitImageFetch). Every card but NVIDIA (vk_coopmat.cpp); RX_VK_FETCH_BOUNDS=0 or 1
++inline bool fetch_bounds = false;
++// (and texel buffers' fetches too: only when robustBufferAccess2 is off)
++inline bool fetch_bounds_buffers = false;
++// (isnan tested on the value's bits, for AMD's older Windows shader compiler; RX_VK_NAN_BITS=0 or 1)
++inline bool nan_bits = false;
+ 
+ } // namespace Shader::Backend::SPIRV
+diff --git a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/spirv_emit_context.h b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/spirv_emit_context.h
+index 46272e8..797251e 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/backend/spirv/spirv_emit_context.h
++++ b/engine/gpu/vk/eden/shader_recompiler/backend/spirv/spirv_emit_context.h
+@@ -388,6 +388,9 @@ public:
+     std::array<Id, 30> patches{};
+ 
+     std::array<Id, 8> frag_color{};
++    // (heylisten-arc) the colour outputs' upper clamp, a specialization constant a pipeline sets by its target's format
++    // (mma_layout.h kFragClampSpecId): made at the first write of each output
++    std::array<Id, 8> frag_color_max{};
+     Id sample_mask{};
+     Id frag_depth{};
+ 
+diff --git a/engine/gpu/vk/eden/shader_recompiler/ir_opt/global_memory_to_storage_buffer_pass.cpp b/engine/gpu/vk/eden/shader_recompiler/ir_opt/global_memory_to_storage_buffer_pass.cpp
+index 0402c36..b0d6092 100644
+--- a/engine/gpu/vk/eden/shader_recompiler/ir_opt/global_memory_to_storage_buffer_pass.cpp
++++ b/engine/gpu/vk/eden/shader_recompiler/ir_opt/global_memory_to_storage_buffer_pass.cpp
+@@ -488,8 +488,14 @@ std::optional<StorageBufferAddr> Track(const IR::Value& value, const Bias* bias,
+     }};
+     // (hookshot, from Lichii) A pointer loaded from memory is a new address, not an offset into the buffer that supplied it: its
+     // load is not followed back to that buffer's own constant-buffer descriptor.
++    // (arc, Longshot f886c407 #2939) Nor is a truth value: a comparison, or a select's condition, carries no pointer. The far rock
++    // wall of Gerudo Valley (cddf4f2cc7c3d037) built its index with a select on c0[0x790] < x and took c0[0x790] for the base; on
++    // the Arc 140V Kokiri's foliage program da7a7ab28b8e73d9 bound c5+0 (the words 0x200 and 16.0f) as a buffer address, read zeros
++    // and drew the plants white. A select's values are still searched. RX_VK_TRACK_BOOL=0: as before
++    static const bool stop_bool = [] { const char* e = std::getenv("RX_VK_TRACK_BOOL"); return !e || std::atoi(e) != 0; }();
+     const auto stop_at_memory = [](IR::Value operand) {
+-        if (!operand.IsImmediate() && IsGlobalMemory(*operand.InstRecursive())) {
++        if (!operand.IsImmediate() && (IsGlobalMemory(*operand.InstRecursive()) ||
++                                       (stop_bool && operand.InstRecursive()->Type() == IR::Type::U1))) {
+             return IR::Value{u32{0}};
+         }
+         return operand;
+diff --git a/engine/gpu/vk/perf_report.cpp b/engine/gpu/vk/perf_report.cpp
+index 507fa79..d4f8c75 100644
+--- a/engine/gpu/vk/perf_report.cpp
++++ b/engine/gpu/vk/perf_report.cpp
+@@ -299,7 +299,7 @@ double vram_total_gb() {
+ }
+ 
+ const char* upscaler_name(int v) {
+-    static const char* const t[] = {"Game network", "DLSS", "DLAA", "FSR 3.1", "FSR 4", "FSR 4 AA", "Off"};
++    static const char* const t[] = {"Game network", "DLSS", "DLAA", "FSR 3.1", "FSR 4", "FSR 4 AA", "Off", "XeSS", "XeSS AA"};
+     static_assert(sizeof t / sizeof t[0] == upscaler_rows::kUpscalers, "a name for each upscaler");
+     return v >= 0 && v < upscaler_rows::kUpscalers ? t[v] : "other";
+ }
+diff --git a/engine/gpu/vk/sirit/include/sirit/sirit.h b/engine/gpu/vk/sirit/include/sirit/sirit.h
+index be4b3ce..ac62504 100644
+--- a/engine/gpu/vk/sirit/include/sirit/sirit.h
++++ b/engine/gpu/vk/sirit/include/sirit/sirit.h
+@@ -233,6 +233,10 @@ public:
+     /// Returns a null constant value.
+     Id ConstantNull(Id result_type);
+ 
++    /// Returns a numeric scalar specialization constant (heylisten-arc: the colour outputs' clamp, set per pipeline). Decorate
++    /// it with SpecId; give each one a default of its own, or the declarations' dedup may make two of them one id.
++    Id SpecConstant(Id result_type, const Literal& literal);
++
+     // Function
+ 
+     /// Declares a function.
+diff --git a/engine/gpu/vk/sirit/src/instructions/constant.cpp b/engine/gpu/vk/sirit/src/instructions/constant.cpp
+index 612049c..62086a9 100644
+--- a/engine/gpu/vk/sirit/src/instructions/constant.cpp
++++ b/engine/gpu/vk/sirit/src/instructions/constant.cpp
+@@ -40,6 +40,11 @@ Id Module::ConstantSampler(Id result_type, spv::SamplerAddressingMode addressing
+                          << normalized << filter_mode << EndOp{};
+ }
+ 
++Id Module::SpecConstant(Id result_type, const Literal& literal) {
++    declarations->Reserve(3 + 2);
++    return *declarations << OpId{spv::Op::OpSpecConstant, result_type} << literal << EndOp{};
++}
++
+ Id Module::ConstantNull(Id result_type) {
+     declarations->Reserve(3);
+     return *declarations << OpId{spv::Op::OpConstantNull, result_type} << EndOp{};
+diff --git a/engine/gpu/vk/upscaler_rows.h b/engine/gpu/vk/upscaler_rows.h
+index 2d45814..bdc9674 100644
+--- a/engine/gpu/vk/upscaler_rows.h
++++ b/engine/gpu/vk/upscaler_rows.h
+@@ -17,8 +17,12 @@ inline bool psychov35_compatibility(int setting) { return setting != 0; }
+ /// shader sources: gpu/vk/vk_fsr3.cpp), AMD FSR 4 and its native anti-aliasing (AMD's library, a build with FSR 4:
+ /// gpu/vk/vk_fsr4.cpp), and Off: no upscaling network at all, the 3D stretched to the output (vk_draw.cpp off_stand_in). The
+ /// saved values keep their meaning: each came after the ones before, so a saved 1 or 2 is still DLSS or DLAA, a saved 3
+-/// FSR 3.1 and a saved 6 Off. The row steps in this order: Off comes last, then the game's own again
+-enum { GAME = 0, DLSS = 1, DLAA = 2, FSR3 = 3, FSR4 = 4, FSR4_AA = 5, OFF = 6, kUpscalers = 7 };
++/// FSR 3.1 and a saved 6 Off. (HeyListen, Claude 16/12) Intel XeSS (gpu/vk/vk_xess.cpp, Intel's libxess.dll beside the game)
++/// came after Off: 7, and its native anti-aliasing 8 (the chain's mode at the Render resolution's native choice, as FSR 4's).
++/// The row steps in kRowOrder's order: Off comes last, then the game's own again
++enum { GAME = 0, DLSS = 1, DLAA = 2, FSR3 = 3, FSR4 = 4, FSR4_AA = 5, OFF = 6, XESS = 7, XESS_AA = 8, kUpscalers = 9 };
++constexpr int kRowOrder[] = {GAME, DLSS, FSR3, FSR4, XESS, OFF};
++constexpr int kRowStops = sizeof kRowOrder / sizeof kRowOrder[0];
+ /// DLAA and FSR 4's native AA are not choices of the Upscaler row any more: they are the Render resolution's native choice
+ /// (kNativeAa) of DLSS and of FSR 4, with the Upscaler on DLSS or FSR 4. The values 2 and 5 stay as the modes the chain runs
+ /// (what temporal_mode returns, RX_VK_DLSS=2 and RX_VK_FSR4=2 give) and as the numbers an options file from before saved
+@@ -31,21 +35,24 @@ inline unsigned dlss_bits(bool dlss_ok) { return dlss_ok ? bit(DLSS) : 0u; }
+ inline unsigned fsr4_bits(bool fsr4_ok) { return fsr4_ok ? bit(FSR4) : 0u; }
+ inline bool is_dlss(int upscaler) { return upscaler == DLSS || upscaler == DLAA; }
+ inline bool is_fsr4(int upscaler) { return upscaler == FSR4 || upscaler == FSR4_AA; }
++inline bool is_xess(int upscaler) { return upscaler == XESS || upscaler == XESS_AA; }
++/// XeSS's bit, the same way (xess_ok: vk_xess.h xess_active)
++inline unsigned xess_bits(bool xess_ok) { return xess_ok ? bit(XESS) : 0u; }
+ /// No upscaling network. The Render resolution row applies as with the game's own (the 3D is drawn at that share), and so does
+ /// Sharpness (it works on the present, whatever made the picture)
+ inline bool is_off(int upscaler) { return upscaler == OFF; }
+ /// The engines that take Native PsychoV35's RGBA16F scene unless RX_VK_PSYCHOV35_DLSS=0 (vk_temporal.cpp temporal_scene_format):
+ /// those the frame chain gives linear light in HDR: DLSS / DLAA, FSR 4 / its native AA and FSR 3.1 on the shared chain (HeyListen: while PsychoV35 is on, vk_fsr3.cpp fsr3_on_chain).
+ /// FSR 3.1's legacy own-input route is not a chain mode; the game's network and Off are separate paths.
+-inline bool takes_psychov35(int upscaler) { return is_dlss(upscaler) || is_fsr4(upscaler) || upscaler == FSR3; }
++inline bool takes_psychov35(int upscaler) { return is_dlss(upscaler) || is_fsr4(upscaler) || is_xess(upscaler) || upscaler == FSR3; }
+ /// The 3D drawn at full size, the upscaler anti-aliasing alone (DLAA, FSR 4's native AA): the modes the chain runs for the
+ /// Render resolution's native choice
+-inline bool full_scale(int upscaler) { return upscaler == DLAA || upscaler == FSR4_AA; }
++inline bool full_scale(int upscaler) { return upscaler == DLAA || upscaler == FSR4_AA || upscaler == XESS_AA; }
+ /// The Upscaler row's choice for a mode the chain runs: DLAA is DLSS drawing at the native choice, FSR 4's native AA is FSR 4
+-inline int engine(int mode) { return mode == DLAA ? DLSS : mode == FSR4_AA ? FSR4 : mode; }
++inline int engine(int mode) { return mode == DLAA ? DLSS : mode == FSR4_AA ? FSR4 : mode == XESS_AA ? XESS : mode; }
+ /// FSR 3.1 and FSR 4 scale from a smaller 3D at the shares DLSS's modes use: Quality 1.5x (67%), Balanced 1.7x (58%),
+ /// Performance 2x (50%) and Ultra Performance 3x (33%) per axis, AMD's own ratios too
+-inline bool scales_by_mode(int upscaler) { return upscaler == DLSS || upscaler == FSR3 || upscaler == FSR4; }
++inline bool scales_by_mode(int upscaler) { return upscaler == DLSS || upscaler == FSR3 || upscaler == FSR4 || upscaler == XESS; }
+ 
+ /// opts.resolution: 0 Auto (the game's dynamic resolution), else a share of the output in percent. 1 to 4 are the values from
+ /// before (100, 75, 67, 50: saved options keep their meaning); 5 and 6 came with DLSS's Balanced and Ultra Performance. Each
+@@ -57,12 +64,13 @@ constexpr int kPercent[] = {0, 100, 75, 67, 50, 58, 33, 100};
+ constexpr int kValues = sizeof kPercent / sizeof kPercent[0];
+ inline int percent(int v) { return v > 0 && v < kValues ? kPercent[v] : 0; }
+ /// The Upscalers with a native choice in their Render resolution: DLSS (DLAA) and FSR 4 (its Native AA)
+-inline bool has_native_aa(int upscaler) { return engine(upscaler) == DLSS || engine(upscaler) == FSR4; }
++inline bool has_native_aa(int upscaler) { return engine(upscaler) == DLSS || engine(upscaler) == FSR4 || engine(upscaler) == XESS; }
+ /// The mode the chain runs for the Upscaler row's choice and the Render resolution's value: DLAA for DLSS at the native choice,
+ /// FSR 4's native AA for FSR 4 at it; the choice itself otherwise
+ inline int mode_for(int upscaler, int resolution) {
+     if (resolution == kNativeAa && engine(upscaler) == DLSS) return DLAA;
+     if (resolution == kNativeAa && engine(upscaler) == FSR4) return FSR4_AA;
++    if (resolution == kNativeAa && engine(upscaler) == XESS) return XESS_AA;
+     return upscaler;
+ }
+ /// An options file from before: a saved Upscaler of DLAA (2) or FSR 4's native AA (5) is DLSS or FSR 4 with the native choice
+@@ -70,6 +78,7 @@ inline int mode_for(int upscaler, int resolution) {
+ inline bool migrate(int& upscaler, int& resolution) {
+     if (upscaler == DLAA) return upscaler = DLSS, resolution = kNativeAa, true;
+     if (upscaler == FSR4_AA) return upscaler = FSR4, resolution = kNativeAa, true;
++    if (upscaler == XESS_AA) return upscaler = XESS, resolution = kNativeAa, true;
+     return false;
+ }
+ 
+@@ -136,12 +145,14 @@ inline int snap(int upscaler, int v) {
+ /// native AA are not stops (a mode the chain runs is its engine's choice: engine)
+ inline int step_upscaler(int v, int dir, unsigned available) {
+     available |= bit(GAME) | bit(OFF);
+-    available &= ~(bit(DLAA) | bit(FSR4_AA));
++    available &= ~(bit(DLAA) | bit(FSR4_AA) | bit(XESS_AA));
+     v = v >= 0 && v < kUpscalers ? engine(v) : v;
+-    int at = v < 0 || v >= kUpscalers || !(available & bit(v)) ? GAME : v;
+-    for (int i = 0; i < kUpscalers; i++) {
+-        at = (at + (dir > 0 ? 1 : kUpscalers - 1)) % kUpscalers;
+-        if (available & bit(at)) return at;
++    const int at = v < 0 || v >= kUpscalers || !(available & bit(v)) ? GAME : v;
++    int pos = 0;
++    while (pos < kRowStops && kRowOrder[pos] != at) pos++;
++    for (int i = 0; i < kRowStops; i++) {
++        pos = (pos + (dir > 0 ? 1 : kRowStops - 1)) % kRowStops;
++        if (available & bit(kRowOrder[pos])) return kRowOrder[pos];
+     }
+     return GAME;
+ }
+diff --git a/engine/gpu/vk/vk_coopmat.cpp b/engine/gpu/vk/vk_coopmat.cpp
+index d755136..0a2e4e1 100644
+--- a/engine/gpu/vk/vk_coopmat.cpp
++++ b/engine/gpu/vk/vk_coopmat.cpp
+@@ -528,6 +528,15 @@ void coopmat_init() {
+     Shader::Backend::SPIRV::frag_nan_guard = !std::getenv("RX_VK_NO_NAN_GUARD");
+     if (Shader::Backend::SPIRV::frag_nan_guard) logf("vk: colour outputs NaN-guarded");
+     Shader::Backend::SPIRV::position_invariant = dev.props.vendorID != 0x10DE && !std::getenv("RX_VK_NO_INVARIANT");
++    {   // (arc, Longshot fce53453 #2457) out-of-bounds texel fetches answer 0 on every card but NVIDIA (whose GPUs answer 0 themselves);
++        // texel buffers only without robustBufferAccess2. NaN tests on bits only where asked (AMD's older Windows compiler)
++        const auto sw = [](const char* n, bool d) { const char* e = std::getenv(n); return e ? std::atoi(e) != 0 : d; };
++        Shader::Backend::SPIRV::fetch_bounds = sw("RX_VK_FETCH_BOUNDS", dev.props.vendorID != 0x10DE);
++        Shader::Backend::SPIRV::fetch_bounds_buffers = Shader::Backend::SPIRV::fetch_bounds && !dev.features.robustBufferAccess;
++        Shader::Backend::SPIRV::nan_bits = sw("RX_VK_NAN_BITS", false);
++        logf("vk: vendor fixes: out-of-bounds texel fetches 0 %d (buffers %d), NaN tests by bits %d", (int)Shader::Backend::SPIRV::fetch_bounds,
++             (int)Shader::Backend::SPIRV::fetch_bounds_buffers, (int)Shader::Backend::SPIRV::nan_bits);
++    }
+     if (Shader::Backend::SPIRV::position_invariant) logf("vk: positions invariant (not an NVIDIA card)");
+     // (hookshot) RX_VK_MMA_SOFTWARE=1: HMMA_nx2 in a shader function on subgroup shuffles, no cooperative matrices
+     // (emit_spirv_warp.cpp, from Lichii): the lowering still gives HMMA_nx2 (dev.native_mma)
+diff --git a/engine/gpu/vk/vk_draw.cpp b/engine/gpu/vk/vk_draw.cpp
+index 163d929..5ef7325 100644
+--- a/engine/gpu/vk/vk_draw.cpp
++++ b/engine/gpu/vk/vk_draw.cpp
+@@ -982,6 +982,62 @@ bool pcache_misses_only() {
+ // size: data the cache took in since. The pipeline creation feedback cannot tell the new ones apart: NVIDIA's driver reports
+ // most precompiled pipelines as not found in the app's cache (~460 of ~12,900 here), which it then serves from its own.
+ std::atomic<size_t> pcache_saved_size{0};
++// (CRASH1, issue 55) Intel's Windows driver faults inside vkGetPipelineCacheData (igvk64.dll, a read through a null object: +0x170,
++// +0x258, +0x2f8; 25 of the reports of v0.4.2 to v0.4.4, UHD 610/620/730/750 and Iris Xe, always on the precompile's thread, in
++// pcache_save_mapped, as the precompile ends and the cache is written for the first time): the process ends at the title, and the
++// next start does the same, so the player never gets the cache or a long session. The fetch is made under a Windows exception
++// guard on Intel's Windows driver (RX_VK_PCACHE_GUARD=1: on any GPU, =0: off): a fault is logged, the cache is not used again
++// (a driver that faulted inside it may hold its lock: builds go on with no cache, and nothing more is fetched), and a note beside
++// the cache file, with the driver's version, tells the next starts of the same driver to leave the save out. The game goes on;
++// what the driver compiled is compiled again at each start, as it was for these players, who never got a saved cache.
++std::atomic<bool> pcache_fetch_faulted{false};   // (no fetch: a fault now, or at an earlier start of this driver)
++std::atomic<bool> pcache_poisoned{false};       // (a fault now: no build is given the cache either)
++bool pcache_guard_on() {
++    static const bool on = [] {
++        const char* e = getenv("RX_VK_PCACHE_GUARD");
++#ifdef _WIN32
++        return e ? atoi(e) != 0 : dev.props.vendorID == 0x8086;
++#else
++        (void)e;
++        return false;
++#endif
++    }();
++    return on;
++}
++std::string pcache_fault_note_path() { return pcache_path + ".fetch-fault"; }
++#ifdef _WIN32
++__declspec(noinline) VkResult guarded_cache_data(VkPipelineCache cache, size_t* n, void* data, unsigned long* fault) {
++    __try {
++        return vkGetPipelineCacheData(dev.device, cache, n, data);
++    } __except (1) {
++        *fault = GetExceptionCode();
++        return (VkResult)-77;
++    }
++}
++#endif
++/// Every fetch of the cache's data goes through here. A fetch refused after a fault answers -77 (as a failed one)
++VkResult pcache_get_data(size_t* n, void* data) {
++#ifdef _WIN32
++    if (pcache_guard_on()) {
++        if (pcache_fetch_faulted.load(std::memory_order_acquire)) return (VkResult)-77;
++        unsigned long fault = 0;
++        const VkResult r = guarded_cache_data(pcache, n, data, &fault);
++        if (!fault) return r;
++        pcache_poisoned.store(true, std::memory_order_release);
++        pcache_fetch_faulted.store(true, std::memory_order_release);
++        logf("vk: the driver faulted fetching the pipeline cache's data (exception %#lx): the cache is left alone from now on and its "
++             "save is left out of the next starts of this driver (RX_VK_PCACHE_GUARD=0: not guarded)", fault);
++        if (FILE* f = fopen(pcache_fault_note_path().c_str(), "wb")) {
++            fprintf(f, "%u\n", (unsigned)dev.props.driverVersion);
++            fclose(f);
++        }
++        return (VkResult)-77;
++    }
++#endif
++    return vkGetPipelineCacheData(dev.device, pcache, n, data);
++}
++/// The cache a build is given: none once a fetch faulted in this session
++VkPipelineCache pcache_usable() { return pcache_poisoned.load(std::memory_order_acquire) ? VK_NULL_HANDLE : pcache; }
+ void pcache_init() {
+     if (pcache) return;
+     char exe[MAX_PATH];
+@@ -989,6 +1045,16 @@ void pcache_init() {
+     std::string dir(exe, n);
+     dir = dir.substr(0, dir.find_last_of("\\/") + 1);
+     pcache_path = dir + "mkw_vk_pipelines.bin";
++    if (pcache_guard_on())   // (a fault in an earlier start, with this driver's version: no fetch, no save)
++        if (FILE* f = fopen(pcache_fault_note_path().c_str(), "rb")) {
++            unsigned version = 0;
++            if (fscanf(f, "%u", &version) == 1 && version == (unsigned)dev.props.driverVersion) {
++                pcache_fetch_faulted = true;
++                logf("vk: the driver faulted fetching the pipeline cache's data at an earlier start (driver %#x): the cache is not fetched "
++                     "or saved (delete %s to try again)", version, pcache_fault_note_path().c_str());
++            }
++            fclose(f);
++        }
+     std::vector<uint8_t> data = pcache_file_data(pcache_path);
+     VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+     ci.initialDataSize = data.size();
+@@ -1001,7 +1067,7 @@ void pcache_init() {
+     if (!pcache_loaded && shader_key_on()) ledger_drop_all();   // (what the ledger lists was built into a cache that is not this one)
+     // (what it holds as read: a save of data that size has nothing to add to the file)
+     size_t held = 0;
+-    if (pcache && vkGetPipelineCacheData(dev.device, pcache, &held, nullptr) == VK_SUCCESS) pcache_saved_size = held;
++    if (pcache && !pcache_fetch_faulted && pcache_get_data(&held, nullptr) == VK_SUCCESS) pcache_saved_size = held;
+     logf("vk: pipeline cache %s (%zu KB)", pcache_path.c_str(), data.size() >> 10);
+     // (FOOT3) the play file, read now for the cache the release makes after the precompile: it holds what play met last time
+     if (pcache_release_wanted()) {
+@@ -1268,13 +1334,13 @@ VkResult note_out_of_memory(VkResult r) {
+ }
+ VkResult guarded_graphics_held(VkPipelineCache cache, const VkGraphicsPipelineCreateInfo* ci, VkPipeline* pl) {
+     const PcacheSwapHold swap;   // (FOOT3: the release's swap waits for this build; the only cache passed here is pcache, read now)
+-    if (cache) cache = pcache;
++    if (cache) cache = pcache_usable();
+     PcacheUse use(cache);
+     return note_out_of_memory(guarded_graphics(cache, ci, pl));
+ }
+ VkResult guarded_compute_held(VkPipelineCache cache, const VkComputePipelineCreateInfo* ci, VkPipeline* pl) {
+     const PcacheSwapHold swap;
+-    if (cache) cache = pcache;
++    if (cache) cache = pcache_usable();
+     PcacheUse use(cache);
+     return note_out_of_memory(guarded_compute(cache, ci, pl));
+ }
+@@ -2289,6 +2355,31 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
+     const Shader::Info& vs = *vertex_info(p);
+     const auto t0 = std::chrono::steady_clock::now();
+     std::vector<VkPipelineShaderStageCreateInfo> stages;
++    // ((heylisten-arc, from Triforce-arc 1934db1) the colour outputs' clamp by target format (mma_layout.h kFragClampSpecId): a
++    // small float target's largest finite value, where 1e30 became +inf on Intel and OoT's bloom spread it over the picture.
++    // Other formats keep the default (1e30, as before). Constant ids a module has not are ignored. RX_VK_FRAG_CLAMP=0: none set)
++    static const bool frag_clamp = !getenv("RX_VK_FRAG_CLAMP") || atoi(getenv("RX_VK_FRAG_CLAMP")) != 0;
++    VkSpecializationMapEntry clamp_map[8];
++    float clamp_max[8];
++    uint32_t clamp_n = 0;
++    if (frag_clamp && Shader::Backend::SPIRV::frag_nan_guard)
++        for (int i = 0; i < at.n && i < 8; i++) {
++            float m = 0.0f;
++            switch (at.color_format[i]) {
++            case VK_FORMAT_B10G11R11_UFLOAT_PACK32: m = 64512.0f; break;   // (B's 10 bits: 64512; R and G's 11: 65024)
++            case VK_FORMAT_R16_SFLOAT:
++            case VK_FORMAT_R16G16_SFLOAT:
++            case VK_FORMAT_R16G16B16_SFLOAT:
++            case VK_FORMAT_R16G16B16A16_SFLOAT: m = 65504.0f; break;
++            default: break;
++            }
++            if (m == 0.0f) continue;
++            clamp_max[clamp_n] = m;
++            clamp_map[clamp_n] = {Shader::Backend::SPIRV::kFragClampSpecId + (uint32_t)i, (uint32_t)(clamp_n * sizeof(float)),
++                                  sizeof(float)};
++            clamp_n++;
++        }
++    const VkSpecializationInfo clamp_info{clamp_n, clamp_map, clamp_n * sizeof(float), clamp_max};
+     for (const Stage& st : p.stages) {
+         // (hookshot: the fallback's dispatches are not graphics stages. Only a fallback program's: with native mesh shaders
+         // the task and mesh stages are the pipeline's own, and a mesh program built without them was a fragment stage
+@@ -2299,6 +2390,7 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
+         si.stage = st.vk_stage;
+         si.module = st.module;
+         si.pName = "main";
++        if (clamp_n && st.vk_stage == VK_SHADER_STAGE_FRAGMENT_BIT) si.pSpecializationInfo = &clamp_info;
+         pin_subgroup(si);
+         stages.push_back(si);
+     }
+@@ -2357,6 +2449,10 @@ VkPipeline build_graphics(const Program& p, const NvnState& s, const Targets& at
+     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+     ia.topology = topo;
+     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
++    // (arc: NVN's -1..1 depth mapped by the pipeline, not converted in the programs: vk_shader.cpp native_ndc)
++    VkPipelineViewportDepthClipControlCreateInfoEXT ndc{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_DEPTH_CLIP_CONTROL_CREATE_INFO_EXT};
++    ndc.negativeOneToOne = VK_TRUE;
++    if (native_ndc() && host->depth_minus_w() != 0) vp.pNext = &ndc;
+     VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+     // (dynamic: left out, or each value of them would be another library)
+     rs.depthClampEnable = !dev.eds3_clamp && s.depth_clamp;
+@@ -3156,6 +3252,38 @@ void ubo_memo_compare(const VkDescriptorBufferInfo& memo, const VkDescriptorBuff
+              (unsigned long long)bad.load());
+ }
+ 
++/// Whether uniform buffers are copied into the stream as submitted (RX_VK_UB_SNAPSHOT; the reason in uniform_range). Asked by
++/// bind_descriptors too: the snapshot's copies are shared within a recording (RX_VK_UB_SNAPSHOT_REUSE), so a draw's uniform writes
++/// can look unchanged against the last push while the push state no longer holds them
++static bool ub_snapshot_on() {
++    static const bool snapshot = [] {
++        const char* e = getenv("RX_VK_UB_SNAPSHOT");
++        const bool on = e ? !env_value_off(e)
++                          : !pools_mirrored() && (dev.props.vendorID == 0x8086 ||
++                                                  dev.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
++        logf("vk: uniform buffers %s (RX_VK_UB_SNAPSHOT=%d)", on ? "copied as submitted" : "bound in place", on ? 1 : 0);
++        return on;
++    }();
++    return snapshot;
++}
++
++/// (arc, Longshot 7d803be6 #952 / 0cab3548 #446) With the snapshot's copies shared, every uniform buffer write is pushed at every
++/// draw; textures and storage buffers still only when changed. Left out as unchanged, Intel drew objects with other objects'
++/// matrices: OoT's depth prepass put the Kokiri ground elsewhere, the depth stayed far, the colour passes' EQUAL failed and the
++/// fog painted sky over the ground, which the bloom burnt white (the Claw's Arc 140V, dump 1571: the prepass and colour passes
++/// draw the same meshlets). On Intel also with the uniforms bound in place (RX_VK_MIRROR=1, the snapshot off): the delta push
++/// broke the prepass there too (as Longshot #446 saw on the B580 with mirrors, fixed by RX_VK_PUSH_ALL). RX_VK_UB_REPUSH=0: only
++/// when changed, as before
++static bool ub_repush_on() {
++    static const bool on = [] {
++        const char* e = getenv("RX_VK_UB_REPUSH");
++        const bool v = e ? !env_value_off(e) : ub_snapshot_on() || dev.props.vendorID == 0x8086;
++        logf("vk: uniform buffer writes pushed at every draw: %d (RX_VK_UB_REPUSH)", (int)v);
++        return v;
++    }();
++    return on;
++}
++
+ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_t index) {
+     VkDescriptorBufferInfo bi{VK_NULL_HANDLE, 0, VK_WHOLE_SIZE};
+     const uint64_t align = std::max<uint64_t>(dev.props.limits.minUniformBufferOffsetAlignment, 16);
+@@ -3302,14 +3430,7 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
+         // write-back never came) where 0 of ~25 did with the copy; the copy's cost there is ~1 fps (Hookshot #1795). A mirror
+         // is made at the submission and does not see the rewrite. Discrete GPUs with no mirror (GCN, RX_VK_MIRROR=0) keep the
+         // default off until it is measured there. RX_VK_UB_SNAPSHOT=0: off)
+-        static const bool snapshot = [] {
+-            const char* e = getenv("RX_VK_UB_SNAPSHOT");
+-            const bool on = e ? !env_value_off(e)
+-                              : !pools_mirrored() && (dev.props.vendorID == 0x8086 ||
+-                                                      dev.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU);
+-            logf("vk: uniform buffers %s (RX_VK_UB_SNAPSHOT=%d)", on ? "copied as submitted" : "bound in place", on ? 1 : 0);
+-            return on;
+-        }();
++        static const bool snapshot = ub_snapshot_on();
+         BufferRef b = snapshot ? BufferRef{} : gpu_buffer_bind(u.addr, n, false);
+         if (b && b.offset % align == 0) return direct = true, VkDescriptorBufferInfo{b.buffer, b.offset, n};
+         static const bool snap_reuse = [] {   // (unset: on; set, as env_on reads it)
+@@ -4006,10 +4127,18 @@ void build_descriptors(const NvnState& s, const Program& p) {
+                 }
+                 if (addr && plausible && !b) {   // (a storage buffer that could not be bound: the program reads zeros from it)
+                     static std::atomic<int> unbound{0};
+-                    if (unbound++ < 40)
++                    if (unbound++ < 40) {
++                        // (arc: why: the guest address behind it, how much of it the host maps, the end of its pool, and the
++                        // descriptor's count, for the white haze over Kokiri on Lunar Lake, program da7a7ab28b8e73d9 c5+0)
++                        uint64_t avail = 0;
++                        const bool mapped = addr >= (1ull << 40) ? host->gpu_ptr(addr, &avail) != nullptr : true;
+                         logf("vk: storage buffer NOT bound (reads zeros): program %016llx stage %d c%u+%#x addr %#llx size "
+-                             "%#llx%s", (unsigned long long)p.key, ns, (unsigned)d.cbuf_index, off,
+-                             (unsigned long long)addr, (unsigned long long)size, d.is_written ? " (written)" : "");
++                             "%#llx%s; guest %#llx, host map %s (%#llx), pool end %#llx, n %#llx, count %u, bare %d",
++                             (unsigned long long)p.key, ns, (unsigned)d.cbuf_index, off,
++                             (unsigned long long)addr, (unsigned long long)size, d.is_written ? " (written)" : "",
++                             (unsigned long long)host->gpu_guest(addr), mapped ? "yes" : "NO", (unsigned long long)avail,
++                             (unsigned long long)gpu_pool_end(base), (unsigned long long)n, (unsigned)d.count, (int)bare);
++                    }
+                 }
+                 if (!b && d.is_written && !(d.count == 1 && d.cbuf_index == 0 && d.cbuf_offset == 0xff0))
+                     null_write_note(p, ns, d.cbuf_index, off, k, d.count, addr, size,
+@@ -4361,6 +4490,7 @@ bool bind_descriptors(VkCommandBuffer cmd, VkPipelineBindPoint bp, const Program
+             for (size_t i = 0; i < wr.writes.size(); i++) {
+                 write_words(wr.writes[i], words);
+                 if (words != ps.writes[i]) changed.push_back(wr.writes[i]), ps.writes[i].swap(words);
++                else if (ub_repush_on() && wr.writes[i].descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) changed.push_back(wr.writes[i]);
+             }
+         } else {   // (the same layout, so the same count of words in each write: compared and kept in place)
+             for (size_t i = 0; i < wr.writes.size(); i++) {
+@@ -4370,7 +4500,8 @@ bool bind_descriptors(VkCommandBuffer cmd, VkPipelineBindPoint bp, const Program
+                     ps.cmd = VK_NULL_HANDLE;
+                     return bind_descriptors(cmd, bp, p);
+                 }
+-                if (!same) changed.push_back(wr.writes[i]);
++                if (!same || (ub_repush_on() && wr.writes[i].descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER))
++                    changed.push_back(wr.writes[i]);
+             }
+         }
+         if (!changed.empty()) {
+@@ -12512,7 +12643,7 @@ bool pcache_save_mapped(const std::string& tmp, size_t n) {
+     HANDLE m = CreateFileMappingA(f, nullptr, PAGE_READWRITE, (DWORD)((uint64_t)n >> 32), (DWORD)n, nullptr);
+     void* view = m ? MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, n) : nullptr;
+     size_t got = n;
+-    if (view && vkGetPipelineCacheData(dev.device, pcache, &got, view) == VK_SUCCESS && got <= n) ok = true;
++    if (view && pcache_get_data(&got, view) == VK_SUCCESS && got <= n) ok = true;
+     if (ok)
+         pcache_log_save("mapped file", got, before, pcache_private_mb(),
+                         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+@@ -12657,7 +12788,7 @@ void pcache_play_save(bool force) {
+             {
+                 PcacheFetch lock(force ? -1 : kFetchPollMs, force);
+                 had = lock.held();
+-                if (!had || vkGetPipelineCacheData(dev.device, pcache, &n, nullptr) != VK_SUCCESS || !n) return put_off();
++                if (!had || pcache_get_data(&n, nullptr) != VK_SUCCESS || !n) return put_off();
+             }
+             if (n == pcache_play_known_bytes.load()) {   // (nothing the file lacks)
+                 pcache_play_saved_at_s = std::chrono::duration_cast<std::chrono::seconds>(
+@@ -12668,7 +12799,7 @@ void pcache_play_save(bool force) {
+             {
+                 PcacheFetch lock(force ? -1 : kFetchPollMs, force);
+                 had = lock.held();
+-                if (!had || vkGetPipelineCacheData(dev.device, pcache, &n, data.data()) != VK_SUCCESS) return put_off();
++                if (!had || pcache_get_data(&n, data.data()) != VK_SUCCESS) return put_off();
+             }
+             const auto t0 = std::chrono::steady_clock::now();
+             const uint64_t private_before = pcache_private_mb();
+@@ -12706,7 +12837,7 @@ void pipeline_cache_save(bool force) {
+     // (RX_VK_PCACHE_SAVE_ALWAYS=1, for measurements: every save asked in play goes ahead to the gate even with fewer than 32
+     // pipelines built since the last one, as play with many new pipelines would have it)
+     static const bool always = getenv("RX_VK_PCACHE_SAVE_ALWAYS") && atoi(getenv("RX_VK_PCACHE_SAVE_ALWAYS")) != 0;
+-    if (!pcache) return;
++    if (!pcache || pcache_fetch_faulted.load(std::memory_order_acquire)) return;   // (CRASH1: no fetch after a fault of the driver's)
+     // (FOOT3) after the release the file is not this cache's: what play builds goes to the play file
+     if (pcache_released.load()) return pcache_play_save(force);
+     if (!force && !between && !always && pcache_built_since_save < 32) return;
+@@ -12774,7 +12905,7 @@ void pipeline_cache_save(bool force) {
+         auto fetch = [&](size_t* n, void* data) {
+             PcacheFetch lock(wait_ms, queue);
+             had = lock.held();
+-            return had && vkGetPipelineCacheData(dev.device, pcache, n, data) == VK_SUCCESS;
++            return had && pcache_get_data(n, data) == VK_SUCCESS;
+         };
+         const auto put_off_now = [&] {
+             const int times = ++put_off;
+diff --git a/engine/gpu/vk/vk_fsr4.cpp b/engine/gpu/vk/vk_fsr4.cpp
+index 672c2b0..e0fcda8 100644
+--- a/engine/gpu/vk/vk_fsr4.cpp
++++ b/engine/gpu/vk/vk_fsr4.cpp
+@@ -84,6 +84,10 @@ struct Library {
+     PfnFfxDispatch dispatch = nullptr;
+     uint64_t version_id = 0;
+     VkDeviceContext device_context{};
++    // (HeyListen, Claude 15/12) a community Vulkan FSR 4 build (fsr4-vk, as Lichii's INT8 one) and not AMD's signed runtime:
++    // its upscalers are named "4.x.y Vulkan ...". It wants the older backend description, an exposure and descriptor
++    // buffers on Windows too, as the Linux path gives it
++    bool community = false;
+ };
+ // (lib() and st() are never destroyed: Hookshot leaves through ExitProcess / exit() with the device alive, and a destructor
+ // then would call into AMD's library after its DLL_PROCESS_DETACH, or under a render thread still recording with it)
+@@ -97,9 +101,7 @@ Library& lib() {
+ struct Context {
+     ffxCreateBackendVKDesc backend{};
+     ffxOverrideVersion version{};
+-#ifndef _WIN32
+-    ffxCreateBackendVKDesc_DEPRECATED legacy_backend{};   // (linux) the backend description a Vulkan FSR 4 build like fsr4-vk reads
+-#endif
++    ffxCreateBackendVKDesc_DEPRECATED legacy_backend{};   // (a Vulkan FSR 4 build like fsr4-vk reads this one: linux, and Windows with l.community)
+     ffxCreateContextDescUpscale upscale{};
+     ffxContext context = nullptr;
+     uint32_t width = 0, height = 0;   // (its output, which is also the most the render size can be)
+@@ -241,7 +243,9 @@ bool load() {
+         logf("vk: AMD FSR 4: no FSR 4 for this GPU (AMD's library has: %s)", listed.c_str());
+         return no(FSR_NO_MODEL);
+     }
+-    logf("vk: AMD FSR 4: upscalers %s; using %u.%u.%u", listed.c_str(), best[0], best[1], best[2]);
++    l.community = listed.find(" Vulkan") != std::string::npos;
++    logf("vk: AMD FSR 4: upscalers %s; using %u.%u.%u%s", listed.c_str(), best[0], best[1], best[2],
++         l.community ? " (a community Vulkan build: the older backend description, an exposure and descriptor buffers)" : "");
+     l.ok = true;
+     g_why = FSR_OK;
+     return true;
+@@ -257,7 +261,10 @@ std::shared_ptr<Context> make_context(uint32_t w, uint32_t h, bool hdr) {
+     c->version.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
+     c->version.versionId = l.version_id;
+     c->backend.header.pNext = &c->version.header;
+-#ifndef _WIN32
++#ifdef _WIN32
++    if (l.community)
++#endif
++    {
+     // (linux) fsr4-vk looks for the SDK's older backend description, not ffxCreateBackendVKDesc: without it, it finds no device
+     // and creation returns FFX_API_RETURN_ERROR_PARAMETER. Both stay chained
+     c->legacy_backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK_DEPRECATED;
+@@ -265,7 +272,7 @@ std::shared_ptr<Context> make_context(uint32_t w, uint32_t h, bool hdr) {
+     c->legacy_backend.vkPhysicalDevice = l.device_context.vkPhysicalDevice;
+     c->legacy_backend.vkDeviceProcAddr = l.device_context.vkDeviceProcAddr;
+     c->version.header.pNext = &c->legacy_backend.header;
+-#endif
++    }
+     c->upscale.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+     c->upscale.header.pNext = &c->backend.header;
+     // (the chain's colour is tonemapped and square-root encoded already: LDR, perceptual, no auto exposure; depth not
+@@ -322,7 +329,6 @@ void barriers(VkCommandBuffer cmd, const VkImageMemoryBarrier2* b, uint32_t n) {
+     vkCmdPipelineBarrier2(cmd, &di);
+ }
+ 
+-#ifndef _WIN32
+ /// (linux) a Vulkan FSR 4 build takes no frame without an exposure, and the chain's colour is tonemapped already: a 1x1 R32F of 1
+ bool unit_exposure(VkCommandBuffer cmd, TemporalImage& out) {
+     static VkImage image = VK_NULL_HANDLE;
+@@ -349,7 +355,6 @@ bool unit_exposure(VkCommandBuffer cmd, TemporalImage& out) {
+     }
+     return true;
+ }
+-#endif
+ 
+ // ---- the engine (vk_temporal.h TemporalEngine) ----
+ 
+@@ -388,10 +393,11 @@ int prepare(VkCommandBuffer, uint32_t rw, uint32_t rh, uint32_t ow, uint32_t oh,
+ bool evaluate(VkCommandBuffer cmd, const TemporalFrame& f) {
+     State& s = st();
+     Library& l = lib();
+-#ifndef _WIN32
+     TemporalImage exposure{};
+-    if (!unit_exposure(cmd, exposure)) return false;
++#ifdef _WIN32
++    if (l.community)
+ #endif
++    if (!unit_exposure(cmd, exposure)) return false;
+     const auto now = std::chrono::steady_clock::now();
+     const float frame_ms = s.evals ? std::chrono::duration<float, std::milli>(now - s.last).count() : 1000.0f / 30.0f;
+     s.last = now;
+@@ -411,10 +417,11 @@ bool evaluate(VkCommandBuffer cmd, const TemporalFrame& f) {
+     d.depth = resource(f.depth, VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
+     d.motionVectors = resource(f.motion, VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
+     d.output = resource(f.output, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+-#ifndef _WIN32
++#ifdef _WIN32
++    if (l.community)
++#endif
+     if (!s.context->hdr)   // (an HDR context works out its own exposure: FFX_UPSCALE_ENABLE_AUTO_EXPOSURE)
+         d.exposure = resource(exposure, VK_IMAGE_USAGE_SAMPLED_BIT, FFX_API_RESOURCE_STATE_COMPUTE_READ);
+-#endif
+     d.jitterOffset = {f.jitter[0], f.jitter[1]};   // (render pixels, as the projection was offset: the same as DLSS's)
+     d.motionVectorScale = {1.0f, 1.0f};             // (render pixels already, towards the frame before)
+     d.renderSize = {f.render_w, f.render_h};
+@@ -473,6 +480,12 @@ std::vector<std::string> fsr_library_dirs() { return library_dirs(); }
+ 
+ bool fsr4_wants_descriptor_buffer() {
+ #ifdef _WIN32
++    // (HeyListen) a loader with no amd_fidelityfx_upscaler_vk.dll beside it: a community Vulkan FSR 4 build (fsr4-vk), which
++    // records with descriptor buffers. AMD's own runtime always has the upscaler DLL beside its loader
++    if (fsr4_why() == FSR_ENV_OFF) return false;
++    for (const std::string& dir : library_dirs())
++        if (GetFileAttributesA((dir + "\\" + kLoader).c_str()) != INVALID_FILE_ATTRIBUTES)
++            return GetFileAttributesA((dir + "\\amd_fidelityfx_upscaler_vk.dll").c_str()) == INVALID_FILE_ATTRIBUTES;
+     return false;
+ #else
+     if (fsr4_why() == FSR_ENV_OFF) return false;
+diff --git a/engine/gpu/vk/vk_internal.h b/engine/gpu/vk/vk_internal.h
+index 0c86a9c..f207318 100644
+--- a/engine/gpu/vk/vk_internal.h
++++ b/engine/gpu/vk/vk_internal.h
+@@ -184,6 +184,7 @@ inline uint64_t storage_binding_align() {
+ /// them the translator lowers the game's f16 math to 32 bits and the cooperative-matrix networks are left out (vk_draw.cpp's
+ /// stand-ins draw their upscale)
+ bool float16_shaders();
++bool native_ndc();   // (arc: vk_shader.cpp, NVN's -1..1 depth through depth clip control, RX_VK_NATIVE_NDC)
+ 
+ /// (longshot #252) Windows Intel's compiler (igvk64, UHD and Arc) faults when two threads hand it shaders at once: an Arc A750
+ /// froze the PC on four compute pipelines, and an Intel UHD read address 0x170 inside igvk64 during the first scene's compiles.
+diff --git a/engine/gpu/vk/vk_main.cpp b/engine/gpu/vk/vk_main.cpp
+index c3041d4..856eda6 100644
+--- a/engine/gpu/vk/vk_main.cpp
++++ b/engine/gpu/vk/vk_main.cpp
+@@ -35,6 +35,7 @@
+ #include "report_info.h"
+ #include "vk_dlss.h"
+ #include "vk_fsr4.h"
++#include "vk_xess.h"   // (HeyListen, Claude 15/12: Intel XeSS, RX_VK_XESS=1)
+ #include "vk_reflex.h"
+ #include "vk_gpu_clock.h"
+ #include "vk_progress.h"
+@@ -572,6 +573,7 @@ bool create_device() {
+     bool fsr_descriptor_buffer = false;   // (hookshot, linux: only with a Vulkan FSR 4 library beside the game, vk_fsr4.cpp)
+     if (fsr4_wants_descriptor_buffer()) optional(VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME, fsr_descriptor_buffer);
+     reflex_device_extensions(want, exts);   // (hookshot: NVIDIA Reflex's, vk_reflex.cpp)
++    xess_device_extensions(want, exts);     // (HeyListen: Intel XeSS's, vk_xess.cpp; only with RX_VK_XESS=1)
+ 
+     // the queue: one family for graphics, compute and transfer
+     vkGetPhysicalDeviceQueueFamilyProperties(dev.physical, &n, nullptr);
+@@ -877,6 +879,7 @@ bool create_device() {
+         }
+     }
+ #endif
++    ci.pNext = xess_device_features(ci.pNext);   // (HeyListen: XeSS patches its features into the chain; RX_VK_XESS=1 only)
+     const VkResult created = vkCreateDevice(dev.physical, &ci, nullptr, &dev.device);
+     if (created != VK_SUCCESS) {
+         logf("vk: vkCreateDevice failed");
+diff --git a/engine/gpu/vk/vk_menu.cpp b/engine/gpu/vk/vk_menu.cpp
+index 956c058..6084af5 100644
+--- a/engine/gpu/vk/vk_menu.cpp
++++ b/engine/gpu/vk/vk_menu.cpp
+@@ -53,6 +53,7 @@
+ #include "vk_fsr4.h"
+ #include "vk_fsr4fg.h"
+ #include "vk_temporal.h"
++#include "vk_xess.h"
+ #include "vk_reflex.h"
+ #include "upscaler_rows.h"
+ #include "menu_rows.h"   // (which dependent rows show: row_shown)
+@@ -222,7 +223,7 @@ namespace ur = upscaler_rows;
+ /// One bit per upscaler that runs here (upscaler_rows.h bit). Each backend caches its own answer, so this costs nothing
+ unsigned upscalers_available() {
+     return ur::bit(ur::GAME) | ur::bit(ur::OFF) | ur::dlss_bits(dlss_why() == DLSS_OK) |
+-           (fsr3::supported() ? ur::bit(ur::FSR3) : 0u) | ur::fsr4_bits(fsr4_why() == FSR_OK);
++           (fsr3::supported() ? ur::bit(ur::FSR3) : 0u) | ur::fsr4_bits(fsr4_why() == FSR_OK) | ur::xess_bits(xess_active());
+ }
+ /// The Upscaler row's choice that runs (FSR 3.1 has inputs of its own; DLSS and FSR 4 run on the frame chain they share,
+ /// temporal_mode; Off draws no network, vk_draw.cpp off_stand_in). DLAA and FSR 4's native AA are those engines at the Render
+@@ -235,7 +236,7 @@ bool native_aa_now() { return !upscaler_off() && !fsr3_wanted() && ur::full_scal
+ const char* tx_upscaler(int) {
+     // (DLAA and FSR 4's native AA are not choices: the Render resolution's native choice, with DLSS or FSR 4)
+     static const char* t[ur::kUpscalers] = {"Game's own", "NVIDIA DLSS", "NVIDIA DLSS", "AMD FSR 3.1", "AMD FSR 4",
+-                                            "AMD FSR 4", "Off"};
++                                            "AMD FSR 4", "Off", "Intel XeSS", "Intel XeSS"};
+     return t[std::clamp(upscaler(), 0, ur::kUpscalers - 1)];
+ }
+ /// Whether a file (a path with /) is in the game folder: NVIDIA's DLSS runtime and AMD's FSR 4 loader, which a game built without
+@@ -266,6 +267,10 @@ const char* hn_upscaler(int v, int variant) {
+         "in Render resolution).",
+         "No upscaling network: the 3D drawn at the Render resolution and stretched to the output, no anti-aliasing. For GPUs "
+         "where the game's own network shows glitches.",
++        "Intel's machine-learned upscaler, from a smaller 3D, or at full size with its edges smoothed (Native AA, in Render "
++        "resolution), with Intel's libxess.dll beside the game. Fastest on Intel Arc (XMX).",
++        "Intel's machine-learned upscaler, the 3D at full size with its edges smoothed (Native AA: choose XeSS, then Native AA "
++        "in Render resolution).",
+     };
+     static const char* const dlss_no[DLSS_WHY_COUNT] = {
+         nullptr,
+@@ -424,7 +429,7 @@ const char* tx_resolution(int v) {
+     static char b[48];
+     const int up = upscaler();
+     v = ur::snap(up, v);   // (the saved choice, as the Upscaler shown draws it: ur::snap)
+-    if (v == ur::kNativeAa) return up == ur::FSR4 ? "Native AA (FSR 4)" : "DLAA (native)";
++    if (v == ur::kNativeAa) return up == ur::FSR4 ? "Native AA (FSR 4)" : up == ur::XESS ? "Native AA (XeSS)" : "DLAA (native)";
+     if (!ur::percent(v)) return "Auto (dynamic)";
+     if (const char* mode = ur::scales_by_mode(up) ? ur::dlss_mode_name(v) : nullptr) {
+         snprintf(b, sizeof b, "%s (%d%%)", mode, ur::percent(v));
+@@ -444,6 +449,7 @@ const char* hn_resolution(int v, int variant) {
+     if (v == ur::kNativeAa && up == ur::DLSS)
+         return "DLAA: the 3D at full size with DLSS's anti-aliasing, the sharpest and the slowest. Set Sharpness to around 80%.";
+     if (v == ur::kNativeAa && up == ur::FSR4) return "Native AA: the 3D at full size with FSR 4's anti-aliasing, the slowest.";
++    if (v == ur::kNativeAa && up == ur::XESS) return "Native AA: the 3D at full size with XeSS's anti-aliasing, the slowest.";
+     if (up == ur::DLSS) {
+         switch (p) {
+         case 0: return "The game lowers it when the GPU is busy, and DLSS follows. Set Sharpness to around 80%.";
+@@ -454,6 +460,16 @@ const char* hn_resolution(int v, int variant) {
+         default: return nullptr;   // (not one of DLSS's steps: the row moves to one)
+         }
+     }
++    if (up == ur::XESS) {   // (DLSS's shares: XeSS's own Quality is 1.5x too)
++        switch (p) {
++        case 0: return "The game lowers it when the GPU is busy, and XeSS follows.";
++        case 67: return "XeSS's Quality mode, 1.5x: its sharpest.";
++        case 58: return "XeSS's Balanced mode, 1.7x.";
++        case 50: return "XeSS's Performance mode, 2x: faster, and softer.";
++        case 33: return "XeSS's Ultra Performance mode, 3x: its fastest, and its softest.";
++        default: return nullptr;
++        }
++    }
+     if (up == ur::FSR3 || up == ur::FSR4) {   // (the same modes, AMD's ratios)
+         switch (p) {
+         case 0: return "The game lowers it when the GPU is busy, and FSR follows.";
+diff --git a/engine/gpu/vk/vk_overlay.cpp b/engine/gpu/vk/vk_overlay.cpp
+index 3d81202..c5c305e 100644
+--- a/engine/gpu/vk/vk_overlay.cpp
++++ b/engine/gpu/vk/vk_overlay.cpp
+@@ -190,7 +190,7 @@ void perf_picture(uint32_t w, uint32_t h, const ImVec4& c) {
+     // (the present's filter, game image to window; an upscaler that makes the game image from the 3D scene named before it:
+     // the row said "bilinear" alone while DLSS drew)
+     static const char* const scaling[] = {"bilinear", "Catmull-Rom", "Lanczos"};
+-    static const char* const engines[] = {"", "DLSS", "DLAA", "FSR 3.1", "FSR 4", "FSR 4 AA", ""};
++    static const char* const engines[] = {"", "DLSS", "DLAA", "FSR 3.1", "FSR 4", "FSR 4 AA", "", "XeSS", "XeSS AA"};
+     const int mode = temporal_mode();
+     const char* engine = upscaler_off() ? "no upscaler" : fsr3_wanted() ? "FSR 3.1" : (mode > 0 && mode < upscaler_rows::kUpscalers ? engines[mode] : "");
+     snprintf(v[3], sizeof v[3], "%s%s%s", engine, *engine ? " + " : "", scaling[opts.upscale < 0 || opts.upscale > 2 ? 0 : opts.upscale]);
+diff --git a/engine/gpu/vk/vk_replay.cpp b/engine/gpu/vk/vk_replay.cpp
+index 747f0be..30ce531 100644
+--- a/engine/gpu/vk/vk_replay.cpp
++++ b/engine/gpu/vk/vk_replay.cpp
+@@ -6953,6 +6953,7 @@ uint32_t shot_dimension(const char* text, uint32_t fallback) {
+     }
+     return value;
+ }
++static std::atomic<bool> pad_shot_wanted{false};   // (arc: L3+R3, a shot at the next present)
+ const uint32_t kShotW = shot_dimension(getenv("RX_VK_SHOT_W"), 1280),
+                kShotH = shot_dimension(getenv("RX_VK_SHOT_H"), 720);
+ VkImage shot_image = VK_NULL_HANDLE;
+@@ -8161,6 +8162,8 @@ void do_present(const nvn_tex* t, const int crop[4]) {
+             static const int64_t shot_from = getenv("RX_VK_SHOT_FROM") ? atoll(getenv("RX_VK_SHOT_FROM")) : -1;
+             static const int64_t shot_to = getenv("RX_VK_SHOT_TO") ? atoll(getenv("RX_VK_SHOT_TO")) : -1;
+             shot = shots && (presents % shot_every == 0 || (presents >= shot_from && presents <= shot_to));
++            // (arc: L3+R3 on the controller asked for a shot at the last present, pad_shot_wanted below)
++            if (shots && pad_shot_wanted.exchange(false, std::memory_order_relaxed)) shot = true;
+             // (RX_VK_SHOT_GO=<file>: every present while that file is there too, a test's run of frames)
+             static const char* shot_go = getenv("RX_VK_SHOT_GO");
+             if (shots && shot_go && !shot) {
+@@ -8285,6 +8288,28 @@ void do_present(const nvn_tex* t, const int crop[4]) {
+             }
+         }
+         if (presents % 300 == 0) pipeline_cache_save(false), shader_key_commit();
++        {   // (arc, a handheld without a keyboard: the MSI Claw) L3 and R3 pressed together: a marker in the log with the present
++            // and texture frame, the passes of that frame (pass_traces_log), a PNG of the shown picture (RX_VK_SHOTS' folder, at
++            // RX_VK_SHOT_W x RX_VK_SHOT_H) and, with RX_VK_PAD_DUMP=<frames>, every step of the next frame(s) (RX_VK_DUMP's dump),
++            // 40 times a run at most. RX_VK_PAD_SHOT=0: off
++            static const bool pad_on = !getenv("RX_VK_PAD_SHOT") || atoi(getenv("RX_VK_PAD_SHOT")) != 0;
++            static const int pad_dump = getenv("RX_VK_PAD_DUMP") ? std::max(0, atoi(getenv("RX_VK_PAD_DUMP"))) : 0;
++            static bool pad_was;
++            static int pad_left = 40, pad_dumps_left = 4;
++            const uint32_t raw = pad_on && host && host->pad_raw ? host->pad_raw() : 0;
++            const uint32_t chord = 1u << HOS_PAD_LSTICK | 1u << HOS_PAD_RSTICK;
++            const bool down = (raw & chord) == chord;
++            if (down && !pad_was && pad_left > 0) {
++                pad_left--;
++                const uint64_t tf = texture_frame_no();
++                logf("vk: MARK L3+R3 #%d at present %lld (texture frame %llu)%s", 40 - pad_left, (long long)presents,
++                     (unsigned long long)tf, shots ? "" : " (no RX_VK_SHOTS: no picture)");
++                pad_shot_wanted.store(true, std::memory_order_relaxed);
++                pass_traces_log(tf > 0 ? tf - 1 : 0, tf);
++                if (pad_dump > 0 && pad_dumps_left > 0) pad_dumps_left--, dump_request(presents + 1, pad_dump);
++            }
++            pad_was = down;
++        }
+         {   // (RX_VK_DUMP_KEY: F9 dumps the next frame, 8 times at most)
+             static const bool dump_key = getenv("RX_VK_DUMP_KEY") != nullptr;
+             static bool was_down;
+diff --git a/engine/gpu/vk/vk_shader.cpp b/engine/gpu/vk/vk_shader.cpp
+index 59d4091..7e625d6 100644
+--- a/engine/gpu/vk/vk_shader.cpp
++++ b/engine/gpu/vk/vk_shader.cpp
+@@ -631,6 +631,51 @@ bool handle_tables_on() {
+     return on;
+ }
+ 
++/// (arc, Longshot #2457) the gathers' 1/512-texel nudge on AMD's drivers too (Eden's and Lichii's choice). RX_VK_GATHER_OFFSET=0 or 1
++static bool fetch_gather_offset() {
++    static const bool on = [] {
++        if (const char* e = getenv("RX_VK_GATHER_OFFSET")) return atoi(e) != 0;
++        return dev.props.vendorID == 0x1002;
++    }();
++    return on;
++}
++/// (arc) Intel's Windows driver: the translation settings Eden, yuzu and Lichii give it (Lichii renders OoT's native mesh draws right
++/// on the same Arc 140V and driver): SClamp/UClamp as min and max (its OpSClamp/OpUClamp are broken), the gathers' 1/512-texel
++/// nudge (its gathers pick other texels than the console's at texel edges), and no barrier inside conditional control flow
++/// (ConditionalBarrierPass). RX_VK_INTEL_PARITY=0: as before, 1: on any GPU
++static bool intel_parity() {
++    static const bool on = [] {
++        if (const char* e = getenv("RX_VK_INTEL_PARITY")) return atoi(e) != 0;
++        VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
++        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv};
++        vkGetPhysicalDeviceProperties2(dev.physical, &p2);
++        return drv.driverID == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS;
++    }();
++    static bool said;
++    if (!said) said = true, logf("vk: Intel translation parity (broken clamp, gather nudge, no conditional barriers): %d (RX_VK_INTEL_PARITY)", (int)on);
++    return on;
++}
++
++/// (arc) Native -1..1 depth through VK_EXT_depth_clip_control, as Lichii (support_native_ndc = IsExtDepthClipControlSupported):
++/// the pipeline maps NVN's depth, and no program converts it with its own (z + w) / 2. On Intel's Windows driver two programs
++/// converting the same position did not give the same depth to the last bit, and OoT's colour passes test EQUAL against the
++/// depth prepass: the ground and the leaves kept the sky (burnt white by the bloom). Lichii draws the same mesh programs right on
++/// the same Arc 140V and driver with native depth. Default on Intel's Windows driver when the device has depthClipControl;
++/// RX_VK_NATIVE_NDC=0 as before, 1 on any GPU that has it. vk_draw.cpp build_graphics sets the pipeline's negativeOneToOne
++static bool native_ndc_on() {
++    static const bool on = [] {
++        if (!dev.depth_clip_control) return false;
++        if (const char* e = getenv("RX_VK_NATIVE_NDC")) return atoi(e) != 0;
++        VkPhysicalDeviceDriverProperties drv{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
++        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &drv};
++        vkGetPhysicalDeviceProperties2(dev.physical, &p2);
++        return drv.driverID == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS;
++    }();
++    static bool said;
++    if (!said) said = true, logf("vk: native -1..1 depth (depth clip control, no shader depth conversion): %d (RX_VK_NATIVE_NDC, device has it: %d)", (int)on, (int)dev.depth_clip_control);
++    return on;
++}
++
+ Shader::Profile make_profile(bool wide) {
+     Shader::Profile p{};
+     p.supported_spirv = 0x00010600;
+@@ -661,7 +706,7 @@ Shader::Profile make_profile(bool wide) {
+     // word as before; an RX_VK_NATIVE* switch, so the program cache stamp follows it)
+     p.support_native_narrow_global_store = !(getenv("RX_VK_NATIVE_NARROW") && atoi(getenv("RX_VK_NATIVE_NARROW")) == 0);
+     p.support_derivative_control = true;
+-    p.support_native_ndc = false;   // (the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
++    p.support_native_ndc = native_ndc_on();   // (otherwise the vertex stage converts NVN's -1..1 depth: RuntimeInfo::convert_depth_mode)
+     p.support_scaled_attributes = false;   // (*_UI2F / *_I2F read as integers, converted in the shader: R32 has no scaled format)
+     p.support_multi_viewport = true;
+     p.support_sampled_image_array_nonuniform_indexing = true;
+@@ -670,6 +715,8 @@ Shader::Profile make_profile(bool wide) {
+     p.need_declared_frag_colors = false;
+     p.max_subgroup_size = wide ? dev.warp_lanes : 32;
+     p.min_ssbo_alignment = storage_binding_align();   // (at least 16: vk_internal.h)
++    if (intel_parity()) p.has_broken_spirv_clamp = true, p.need_gather_subpixel_offset = true;   // (arc: intel_parity above)
++    else if (fetch_gather_offset()) p.need_gather_subpixel_offset = true;
+     return p;
+ }
+ 
+@@ -685,6 +732,7 @@ Shader::HostTranslateInfo host_info() {
+     h.min_ssbo_alignment = storage_binding_align();
+     h.support_geometry_shader_passthrough = false;
+     h.support_conditional_barrier = true;   // (barriers in loops kept: see the WebGPU renderer's 4f5e3e6)
++    if (intel_parity()) h.support_conditional_barrier = false;   // (arc: Intel's Windows driver, as Eden and Lichii)
+     return h;
+ }
+ 
+@@ -772,6 +820,7 @@ VkShaderModule make_module(const std::vector<uint32_t>& spirv_in) {
+ }
+ 
+ } // namespace
++bool native_ndc() { return native_ndc_on(); }   // (vk_internal.h: vk_draw.cpp build_graphics)
+ 
+ /// A word of a stage's constant bank: c0 / c2 the driver's banks, c1 its own constants, c3.. its uniform buffers
+ uint32_t stage_cbuf_word(const NvnState& s, const Stage& st, uint32_t index, uint32_t offset) {
+@@ -1497,6 +1546,15 @@ uint64_t disk_stamp() {
+         add(mma_order_b.data(), sizeof(uint32_t) * mma_order_b.size());
+         add(mma_order_c.data(), sizeof(uint32_t) * mma_order_c.size());
+     }
++    {   // (arc: Intel translation parity and the vendor fixes, Longshot #2457: added only when on, so other stamps are what they were)
++        using namespace Shader::Backend::SPIRV;
++        const uint32_t arc = (intel_parity() ? 1u : 0u) | (fetch_bounds ? 2u : 0u) | (fetch_bounds_buffers ? 4u : 0u) |
++                             (nan_bits ? 8u : 0u) | (fetch_gather_offset() ? 16u : 0u) | (native_ndc_on() ? 32u : 0u);
++        if (arc) {
++            const uint32_t tag = 0x61726331u ^ arc;   // ("arc1")
++            add(&tag, sizeof tag);
++        }
++    }
+     // (longshot #2306: and whether a float add is the GPU's own atomic (make_profile): a program made with OpAtomicFAddEXT is no use
+     // to a GPU without it. Added only when it is, so that the stamp of every GPU that keeps the loop is what it was)
+     if (dev.float_atomic_add) {
+diff --git a/engine/gpu/vk/vk_temporal.cpp b/engine/gpu/vk/vk_temporal.cpp
+index a9a8e26..3d809ee 100644
+--- a/engine/gpu/vk/vk_temporal.cpp
++++ b/engine/gpu/vk/vk_temporal.cpp
+@@ -63,6 +63,7 @@
+ #include "fsr3_math.h"   // (hookshot: FSR 3.1's depth constants from the projection)
+ #include "vk_fsr3.h"   // (fsr3_wanted: AMD FSR 3.1 upscales with inputs of its own; fsr3_engine: on this chain)
+ #include "vk_fsr4.h"
++#include "vk_xess.h"   // (HeyListen, Claude 15/12: Intel XeSS in FSR 4's slot, RX_VK_XESS=1)
+ #include "vk_menu.h"
+ #include "vk_texture.h"
+ 
+@@ -87,19 +88,25 @@ int env_switch(const char* name) {   // (-1: unset)
+ namespace {
+ int env_dlss() { static const int v = env_switch("RX_VK_DLSS"); return v; }   // (read at the first ask, as the others)
+ int env_fsr4() { static const int v = env_switch("RX_VK_FSR4"); return v; }
++/// (HeyListen, Claude 16/12) XeSS is a choice of the Upscaler row of its own (upscaler_rows.h XESS), offered where Intel's
++/// library loads (vk_xess.h xess_active). RX_VK_XESS=0 takes it away; RX_VK_XESS_FORCE=1 / 2 puts it over the row for a run,
++/// as RX_VK_FSR4=1 / 2 does FSR 4 (RX_VK_XESS=1 alone no longer does: the row was stuck on it)
++int env_xess() { static const int v = env_switch("RX_VK_XESS_FORCE"); return v; }
+ }  // namespace
+ 
+ bool temporal_env_chosen() {
+     // (only where the engine asked for runs: else a saved FSR 3.1 stays, not the game's own. DLSS before FSR 4, as below)
+     if (env_dlss() > 0) return dlss_why() == DLSS_OK;
+-    return env_fsr4() > 0 && fsr4_why() == FSR_OK;
++    if (env_fsr4() > 0 && fsr4_why() == FSR_OK) return true;
++    return env_xess() > 0 && xess_active();
+ }
+ 
+ int temporal_mode() {
+-    const int dlss = env_dlss(), fsr4 = env_fsr4();
++    const int dlss = env_dlss(), fsr4 = env_fsr4(), xess = env_xess();
+     int v = opts.dlss;
+     if (dlss > 0) v = dlss >= 2 ? ur::DLAA : ur::DLSS;   // (2 and up: DLAA, as RX_VK_DLSS was clamped before)
+     else if (fsr4 > 0) v = fsr4 >= 2 ? ur::FSR4_AA : ur::FSR4;
++    else if (xess > 0) v = xess >= 2 ? ur::XESS_AA : ur::XESS;
+     // (the Render resolution's native choice is DLAA with DLSS and Native AA with FSR 4: the chain's modes for them)
+     v = ur::mode_for(v, opts.resolution);
+     // (hookshot) FSR 3.1, the row's 3 or RX_VK_FSR=1, is an engine of this chain (vk_fsr3.h fsr3_on_chain): its inputs are the
+@@ -108,10 +115,11 @@ int temporal_mode() {
+     if (fsr3_on_chain() && fsr3_chosen()) return ur::FSR3;
+     // (with RX_VK_FSR3_CHAIN=0 FSR 3.1 upscales with its own inputs, vk_fsr3_inputs.cpp: the game's own as far as this chain is
+     // concerned. Nor anything while it upscales: one upscaler at a time, and one camera jitter)
+-    if (!ur::is_dlss(v) && !ur::is_fsr4(v)) return ur::GAME;
++    if (!ur::is_dlss(v) && !ur::is_fsr4(v) && !ur::is_xess(v)) return ur::GAME;
+     if (fsr3_wanted()) return ur::GAME;
+     if (ur::is_dlss(v) && dlss_why() != DLSS_OK) return ur::GAME;
+     if (ur::is_fsr4(v) && fsr4_why() != FSR_OK) return ur::GAME;
++    if (ur::is_xess(v) && !xess_active()) return ur::GAME;
+     return v;
+ }
+ bool upscaler_off() {
+@@ -176,7 +184,7 @@ struct Engine {
+ 
+ struct State {
+     std::mutex mu;
+-    Engine engines[3];               // (DLSS, FSR 4, FSR 3.1: engine_of)
++    Engine engines[4];               // (DLSS, FSR 4, FSR 3.1, XeSS: engine_of / slot_of)
+     const TemporalEngine* drawing = nullptr;   // (the engine that drew last: another one starts a new history)
+     Image color, depth, motion, output;
+     VkDescriptorSetLayout prep_set = VK_NULL_HANDLE, out_set = VK_NULL_HANDLE;
+@@ -287,11 +295,12 @@ void note_output(const Texture* out, uint32_t level) {
+ 
+ /// The chain's slot for the engine of an Upscaler value (DLSS and DLAA: DLSS's; FSR 4 and its native AA: FSR 4's; FSR 3.1;
+ /// temporal_jitter_sample picks the same one)
++int slot_of(int mode) { return ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : ur::is_xess(mode) ? 3 : 0; }
+ Engine& engine_of(int mode) {
+     State& s = st();
+-    const int slot = ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : 0;
++    const int slot = slot_of(mode);
+     Engine& k = s.engines[slot];
+-    if (!k.e) k.e = slot == 1 ? fsr4_engine() : slot == 2 ? fsr3_engine() : dlss_engine();
++    if (!k.e) k.e = slot == 1 ? fsr4_engine() : slot == 2 ? fsr3_engine() : slot == 3 ? xess_engine() : dlss_engine();
+     return k;
+ }
+ const char* name_of(int mode) {
+@@ -300,6 +309,8 @@ const char* name_of(int mode) {
+     case ur::DLAA: return "NVIDIA DLAA";
+     case ur::FSR4: return "AMD FSR 4";
+     case ur::FSR4_AA: return "AMD FSR 4 Native AA";
++    case ur::XESS: return "Intel XeSS";
++    case ur::XESS_AA: return "Intel XeSS Native AA";
+     case ur::FSR3: return "AMD FSR 3.1";
+     default: return "the game's own";
+     }
+@@ -842,7 +853,7 @@ uint32_t temporal_jitter_size(int axis) {
+     const int mode = temporal_mode();
+     if (off || mode == ur::GAME || (mode == ur::FSR3 && fsr3_off)) return 0;
+     const uint64_t last = s.last_frame.load(std::memory_order_relaxed);
+-    if (s.engines[ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : 0].failed.load(std::memory_order_relaxed) || !last || texture_frame_no() - last > 30)
++    if (s.engines[slot_of(mode)].failed.load(std::memory_order_relaxed) || !last || texture_frame_no() - last > 30)
+         return 0;
+     if (axis == 2) return s.jitter_phases.load(std::memory_order_relaxed);
+     return axis ? s.jitter_h.load(std::memory_order_relaxed) : s.jitter_w.load(std::memory_order_relaxed);
+@@ -1097,6 +1108,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
+     if (ready == 0) return no(why ? why : "not this frame");
+     if (psycho && (!engine.e->hdr || !engine.e->hdr()))
+         return fail(ur::is_fsr4(mode) ? "PsychoV35 waits for the native HDR FSR 4 context"
++                    : ur::is_xess(mode) ? "PsychoV35 waits for an HDR XeSS context"
+                     : mode == ur::FSR3 ? "PsychoV35 waits for the native HDR FSR 3.1 path"
+                                        : "PsychoV35 waits for the native HDR DLSS feature");
+     // (after Longshot a7621bd7) the scene before its tone map goes past 1 at every highlight: only a feature made for HDR
+@@ -1110,7 +1122,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
+     if (s.psycho_last != psycho || s.history_input != in->format) {
+         if (psycho || s.psycho_last || s.history_input == VK_FORMAT_R16G16B16A16_SFLOAT)
+             logf("vk: PsychoV35 %s: %s route; scene format %u, network input %u, output %u",
+-                 ur::is_fsr4(mode) ? "FSR 4" : mode == ur::FSR3 ? "FSR 3.1" : "DLSS",
++                 ur::is_fsr4(mode) ? "FSR 4" : ur::is_xess(mode) ? "XeSS" : mode == ur::FSR3 ? "FSR 3.1" : "DLSS",
+                  rgba ? "RGBA16F linear" : "packed", (unsigned)cam.scene_format, (unsigned)in->format, (unsigned)out->format);
+         s.psycho_last = psycho;
+         s.history_input = in->format;
+diff --git a/engine/gpu/vk/vk_texture.cpp b/engine/gpu/vk/vk_texture.cpp
+index 54e09da..abbbc1b 100644
+--- a/engine/gpu/vk/vk_texture.cpp
++++ b/engine/gpu/vk/vk_texture.cpp
+@@ -4363,6 +4363,11 @@ bool upload_defer(Texture& tex) {
+     static const int64_t budget_ns = (int64_t)(getenv("RX_VK_UPLOAD_BUDGET_MS") ? atof(getenv("RX_VK_UPLOAD_BUDGET_MS")) : 40.0) * 1000000;
+     static const bool summed = getenv("RX_VK_UPLOAD_BUDGET_SUM") && atoi(getenv("RX_VK_UPLOAD_BUDGET_SUM")) != 0;
+     if (!upload_defer_ok || tex.uploaded || !tex.astc || tex.gpu_written) return false;
++    // ((heylisten-arc, from Lichii-arc's ASTC deferral) no texture is held back for more than RX_VK_UPLOAD_DEFER_MAX presents (30
++    // by default, about a second; 0: no limit, as before): on the MSI Claw 8 AI+ (Arc 140V) every present's budget went to newer
++    // ASTC uploads and some textures waited 142 s, their draws left out all that time (Link, Saria and Kokiri's trees in pieces))
++    static const uint64_t defer_max = getenv("RX_VK_UPLOAD_DEFER_MAX") ? (uint64_t)std::max(0, atoi(getenv("RX_VK_UPLOAD_DEFER_MAX"))) : 30;
++    if (defer_max && tex.defer_frame && frame_no - tex.defer_frame >= defer_max) return false;
+     if (!bcd_hold(tex)) {   // (TEXCACHE: held anyway while its blocks are read from the disk cache)
+         if (!budget_ns) return false;
+         const int64_t spent = summed ? frame_upload_ns.load(std::memory_order_relaxed) : tl_upload_frame == frame_no ? tl_upload_ns : 0;
+diff --git a/engine/gpu/vk/vk_xess.cpp b/engine/gpu/vk/vk_xess.cpp
+new file mode 100644
+index 0000000..a2d4303
+--- /dev/null
++++ b/engine/gpu/vk/vk_xess.cpp
+@@ -0,0 +1,433 @@
++// (HeyListen, Claude 15/12) Intel XeSS-SR, one of the temporal upscaler's engines (vk_temporal.h; vk_xess.h). The frame
++// chain it draws with is vk_temporal.cpp's, as FSR 4's and DLSS's: the colour as the game's network samples it (LDR,
++// perceptual), the depth (not reversed), the motion in render pixels towards the frame before, and the camera jitter. It
++// follows the XeSS SDK's Vulkan API (third_party/xess/xess_vk.h, MIT): the inputs in SHADER_READ_ONLY_OPTIMAL, the output in
++// GENERAL, recorded into the chain's command buffer. First written for Lichii (lichii-arc vk_xess_upscaler.cpp /
++// xess_runtime.cpp), GPL-3.0-or-later.
++//
++// The Upscaler row's Intel XeSS (upscaler_rows.h XESS: a slot of its own on the chain, vk_temporal.cpp engine_of). Intel's libxess.dll is looked for in
++// RX_VK_XESS_DIR, the executable's folder, then the game folder. RX_VK_XESS_JITTER_SCALE / RX_VK_XESS_VELOCITY_SCALE="x,y":
++// the signs of the jitter and the motion as XeSS reads them (default 1,1). RX_VK_XESS_QUALITY=100..106: a fixed quality
++// setting instead of the one whose input range holds the render size.
++#include "vk_xess.h"
++
++#ifdef _WIN32   // (Intel ships libxess.dll for Windows only: elsewhere the stubs at the end say XeSS is not here)
++#include <chrono>
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <memory>
++#include <mutex>
++#include <string>
++
++#include "vk_paths.h"
++#include "vk_temporal.h"
++#include "vk_texture.h"
++
++#include "../../third_party/xess/xess_vk.h"
++
++#include "vk_work.h"   // (after the others: the barriers here count as work for full_barrier)
++
++namespace mkwvk {
++
++namespace {
++
++int env_int(const char* name, int unset) {
++    const char* e = getenv(name);
++    return e && *e ? atoi(e) : unset;
++}
++
++void env_pair(const char* name, float out[2]) {
++    out[0] = out[1] = 1.0f;
++    if (const char* e = getenv(name); e && *e) {
++        char* end = nullptr;
++        out[0] = strtof(e, &end);
++        out[1] = end && *end == ',' ? strtof(end + 1, nullptr) : out[0];
++    }
++}
++
++/// Intel's library, loaded once
++struct Library {
++    std::mutex mu;
++    bool tried = false, ok = false;
++    bool device_ready = false;   // (the device was made with XeSS's extensions and features)
++    HMODULE lib = nullptr;
++    char version[32] = "?";
++    decltype(&xessGetVersion) get_version = nullptr;
++    decltype(&xessVKGetRequiredInstanceExtensions) instance_extensions = nullptr;
++    decltype(&xessVKGetRequiredDeviceExtensions) device_extensions = nullptr;
++    decltype(&xessVKGetRequiredDeviceFeatures) device_features = nullptr;
++    decltype(&xessVKCreateContext) create = nullptr;
++    decltype(&xessVKInit) init = nullptr;
++    decltype(&xessVKExecute) execute = nullptr;
++    decltype(&xessDestroyContext) destroy = nullptr;
++    decltype(&xessSetLoggingCallback) set_logging = nullptr;
++    decltype(&xessIsOptimalDriver) optimal_driver = nullptr;
++    decltype(&xessSetJitterScale) set_jitter_scale = nullptr;
++    decltype(&xessSetVelocityScale) set_velocity_scale = nullptr;
++    decltype(&xessGetOptimalInputResolution) input_range = nullptr;
++    decltype(&xessGetIntelXeFXVersion) xefx_version = nullptr;
++    VkPipelineCache cache = VK_NULL_HANDLE;   // (XeSS's pipelines, kept for the next context's xessVKInit)
++};
++// (never destroyed: Hookshot leaves through ExitProcess with the device alive, as vk_fsr4.cpp's lib())
++Library& lib() {
++    static Library& l = *new Library;
++    return l;
++}
++
++std::vector<std::string> library_dirs() {
++    std::vector<std::string> d;
++    if (const char* e = getenv("RX_VK_XESS_DIR"); e && *e) d.emplace_back(e);
++    char exe[MAX_PATH];
++    DWORD n = GetModuleFileNameA(nullptr, exe, MAX_PATH);
++    if (n && n < MAX_PATH) {
++        std::string s(exe, n);
++        d.push_back(s.substr(0, s.find_last_of("\\/")));
++    }
++    n = game_module_path(exe, MAX_PATH);
++    if (n && n < MAX_PATH) {
++        std::string s(exe, n);
++        s = s.substr(0, s.find_last_of("\\/"));
++        if (d.empty() || d.back() != s) d.push_back(s);
++    }
++    return d;
++}
++
++template <class F>
++bool get(F& f, const char* name) {
++    f = (F)(void*)GetProcAddress(lib().lib, name);
++    if (!f) logf("vk: XeSS: libxess.dll lacks %s", name);
++    return f != nullptr;
++}
++
++bool load() {
++    Library& l = lib();
++    std::lock_guard lk(l.mu);
++    if (l.tried) return l.ok;
++    l.tried = true;
++    std::string where;
++    for (const std::string& dir : library_dirs()) {
++        where += (where.empty() ? "" : ", ") + dir;
++        const std::string path = dir + "\\libxess.dll";
++        if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
++        l.lib = LoadLibraryExA(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
++        if (!l.lib) {
++            logf("vk: XeSS: %s not loaded (Windows error %lu)", path.c_str(), (unsigned long)GetLastError());
++            continue;
++        }
++        logf("vk: XeSS: %s", path.c_str());
++        break;
++    }
++    if (!l.lib) {
++        logf("vk: XeSS: no libxess.dll in %s", where.c_str());
++        return false;
++    }
++    bool all = get(l.get_version, "xessGetVersion");
++    all &= get(l.instance_extensions, "xessVKGetRequiredInstanceExtensions");
++    all &= get(l.device_extensions, "xessVKGetRequiredDeviceExtensions");
++    all &= get(l.device_features, "xessVKGetRequiredDeviceFeatures");
++    all &= get(l.create, "xessVKCreateContext");
++    all &= get(l.init, "xessVKInit");
++    all &= get(l.execute, "xessVKExecute");
++    all &= get(l.destroy, "xessDestroyContext");
++    all &= get(l.set_logging, "xessSetLoggingCallback");
++    all &= get(l.optimal_driver, "xessIsOptimalDriver");
++    all &= get(l.set_jitter_scale, "xessSetJitterScale");
++    all &= get(l.set_velocity_scale, "xessSetVelocityScale");
++    all &= get(l.input_range, "xessGetOptimalInputResolution");
++    get(l.xefx_version, "xessGetIntelXeFXVersion");   // (optional: says whether the XMX path runs)
++    if (!all) return false;
++    xess_version_t v{};
++    if (l.get_version(&v) == XESS_RESULT_SUCCESS) snprintf(l.version, sizeof l.version, "%u.%u.%u", v.major, v.minor, v.patch);
++    l.ok = true;
++    return true;
++}
++
++void on_message(const char* message, xess_logging_level_t level) {
++    logf("vk: XeSS: Intel's %s: %s", level >= XESS_LOGGING_LEVEL_ERROR ? "error" : "warning", message ? message : "");
++}
++
++/// A context made and initialized for one output size and quality: the render size may move within [min, max]
++struct Context {
++    xess_context_handle_t context = nullptr;
++    uint32_t width = 0, height = 0;
++    xess_quality_settings_t quality = XESS_QUALITY_SETTING_ULTRA_QUALITY;
++    xess_2d_t min{}, max{};
++    ~Context() {
++        if (context) lib().destroy(context);
++    }
++};
++
++struct State {
++    std::shared_ptr<Context> context;
++    uint32_t in_w = 0, in_h = 0;
++    uint64_t evals = 0;
++    int told_resets = 0;
++    bool reset_next = false;   // (a new context: no history)
++};
++State& st() {
++    static State& s = *new State;
++    return s;
++}
++
++const char* quality_name(xess_quality_settings_t q) {
++    switch (q) {
++    case XESS_QUALITY_SETTING_ULTRA_PERFORMANCE: return "Ultra Performance";
++    case XESS_QUALITY_SETTING_PERFORMANCE: return "Performance";
++    case XESS_QUALITY_SETTING_BALANCED: return "Balanced";
++    case XESS_QUALITY_SETTING_QUALITY: return "Quality";
++    case XESS_QUALITY_SETTING_ULTRA_QUALITY: return "Ultra Quality";
++    case XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS: return "Ultra Quality Plus";
++    case XESS_QUALITY_SETTING_AA: return "Native AA";
++    default: return "?";
++    }
++}
++
++bool holds(const xess_2d_t& min, const xess_2d_t& max, uint32_t w, uint32_t h) {
++    return w >= min.x && w <= max.x && h >= min.y && h <= max.y;
++}
++
++/// A context for outputs of ow x oh whose input range holds rw x rh (XeSS's own scale factors), or nullptr
++std::shared_ptr<Context> make_context(uint32_t rw, uint32_t rh, uint32_t ow, uint32_t oh) {
++    Library& l = lib();
++    auto c = std::make_shared<Context>();
++    const auto t0 = std::chrono::steady_clock::now();
++    if (l.create(dev.instance, dev.physical, dev.device, &c->context) != XESS_RESULT_SUCCESS || !c->context) {
++        logf("vk: XeSS: xessVKCreateContext failed");
++        c->context = nullptr;
++        return nullptr;
++    }
++    l.set_logging(c->context, XESS_LOGGING_LEVEL_WARNING, &on_message);
++    const xess_2d_t out{ow, oh};
++    static const int fixed = env_int("RX_VK_XESS_QUALITY", 0);
++    const xess_quality_settings_t order[] = {XESS_QUALITY_SETTING_AA, XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS,
++                                             XESS_QUALITY_SETTING_ULTRA_QUALITY, XESS_QUALITY_SETTING_QUALITY,
++                                             XESS_QUALITY_SETTING_BALANCED, XESS_QUALITY_SETTING_PERFORMANCE,
++                                             XESS_QUALITY_SETTING_ULTRA_PERFORMANCE};
++    bool found = false;
++    float best_gap = 1e9f;
++    for (xess_quality_settings_t q : order) {
++        if (fixed && q != (xess_quality_settings_t)fixed) continue;
++        xess_2d_t opt{}, mn{}, mx{};
++        if (l.input_range(c->context, &out, q, &opt, &mn, &mx) != XESS_RESULT_SUCCESS) continue;
++        if (holds(mn, mx, rw, rh) || fixed) {
++            c->quality = q, c->min = mn, c->max = mx, found = true;
++            break;
++        }
++        // (none holds it: the nearest optimal size)
++        const float gap = fabsf((float)opt.x - (float)rw);
++        if (gap < best_gap) best_gap = gap, c->quality = q, c->min = mn, c->max = mx;
++    }
++    if (!found)
++        logf("vk: XeSS: no quality takes %ux%u into %ux%u; %s (input %ux%u..%ux%u)", rw, rh, ow, oh, quality_name(c->quality),
++             c->min.x, c->min.y, c->max.x, c->max.y);
++    if (!l.cache) {
++        VkPipelineCacheCreateInfo pc{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
++        if (vkCreatePipelineCache(dev.device, &pc, nullptr, &l.cache) != VK_SUCCESS) l.cache = VK_NULL_HANDLE;
++    }
++    xess_vk_init_params_t p{};
++    p.outputResolution = out;
++    p.qualitySetting = c->quality;
++    p.initFlags = XESS_INIT_FLAG_LDR_INPUT_COLOR;   // (tonemapped colour, standard depth, render-size motion in pixels)
++    p.creationNodeMask = 1, p.visibleNodeMask = 1;
++    p.pipelineCache = l.cache;
++    const xess_result_t r = l.init(c->context, &p);
++    if (r != XESS_RESULT_SUCCESS) {
++        logf("vk: XeSS: xessVKInit %ux%u (%s) failed (%d)", ow, oh, quality_name(c->quality), (int)r);
++        return nullptr;
++    }
++    float js[2], vs[2];
++    env_pair("RX_VK_XESS_JITTER_SCALE", js);
++    env_pair("RX_VK_XESS_VELOCITY_SCALE", vs);
++    l.set_jitter_scale(c->context, js[0], js[1]);
++    l.set_velocity_scale(c->context, vs[0], vs[1]);
++    c->width = ow, c->height = oh;
++    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
++    xess_version_t xefx{};
++    const bool xmx = l.xefx_version && l.xefx_version(c->context, &xefx) == XESS_RESULT_SUCCESS;
++    logf("vk: XeSS %s: made for %ux%u, %s (input %ux%u..%ux%u), %s, %.0f ms (frame %llu; jitter scale %g,%g, motion %g,%g)%s",
++         l.version, ow, oh, quality_name(c->quality), c->min.x, c->min.y, c->max.x, c->max.y, xmx ? "XMX path" : "DP4a path", ms,
++         (unsigned long long)texture_frame_no(), js[0], js[1], vs[0], vs[1],
++         l.optimal_driver(c->context) == XESS_RESULT_SUCCESS ? "" : "; the driver is older than XeSS recommends");
++    return c;
++}
++
++xess_vk_image_view_info view(const TemporalImage& im, uint32_t w, uint32_t h) {
++    xess_vk_image_view_info v{};
++    v.imageView = im.view;
++    v.image = im.image;
++    v.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
++    v.format = im.format;
++    v.width = w;
++    v.height = h;
++    return v;
++}
++
++VkImageMemoryBarrier2 barrier(VkImage image, VkAccessFlags2 src, VkAccessFlags2 dst, VkImageLayout from, VkImageLayout to) {
++    VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
++    b.srcStageMask = b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
++    b.srcAccessMask = src, b.dstAccessMask = dst, b.oldLayout = from, b.newLayout = to;
++    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++    b.image = image, b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
++    return b;
++}
++void barriers(VkCommandBuffer cmd, const VkImageMemoryBarrier2* b, uint32_t n) {
++    VkDependencyInfo di{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
++    di.imageMemoryBarrierCount = n, di.pImageMemoryBarriers = b;
++    vkCmdPipelineBarrier2(cmd, &di);
++}
++
++// ---- the engine (vk_temporal.h TemporalEngine) ----
++
++bool start() {
++    if (!xess_active()) {
++        logf("vk: XeSS: cannot run here (%s)", lib().ok ? "the device was made without its extensions" : "no library");
++        return false;
++    }
++    return true;
++}
++
++void release() {
++    State& s = st();
++    if (!s.context) return;
++    std::shared_ptr<Context> old = std::move(s.context);
++    temporal_later([old] {});   // (destroyed a few frames on: recorded work may still use it)
++    s.context.reset();
++}
++
++int prepare(VkCommandBuffer, uint32_t rw, uint32_t rh, uint32_t ow, uint32_t oh, uint32_t* in_w, uint32_t* in_h, const char** why) {
++    State& s = st();
++    int made = 1;
++    if (!s.context || s.context->width != ow || s.context->height != oh || !holds(s.context->min, s.context->max, rw, rh)) {
++        if (s.context) logf("vk: XeSS: made again for %ux%u -> %ux%u", rw, rh, ow, oh);
++        release();
++        s.context = make_context(rw, rh, ow, oh);
++        if (!s.context) return *why = "XeSS was not made", -1;
++        s.in_w = s.in_h = 0;
++        s.reset_next = true;
++        made = 2;
++    }
++    s.in_w = std::min(std::max(s.in_w, rw), ow), s.in_h = std::min(std::max(s.in_h, rh), oh);
++    *in_w = s.in_w, *in_h = s.in_h;
++    return made;
++}
++
++bool evaluate(VkCommandBuffer cmd, const TemporalFrame& f) {
++    State& s = st();
++    Library& l = lib();
++    constexpr VkImageLayout G = VK_IMAGE_LAYOUT_GENERAL, R = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
++    constexpr VkAccessFlags2 any = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
++    const VkImageMemoryBarrier2 in[4] = {barrier(f.color.image, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT, G, R),
++                                         barrier(f.depth.image, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT, G, R),
++                                         barrier(f.motion.image, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT, G, R),
++                                         barrier(f.output.image, any, any, G, G)};
++    barriers(cmd, in, 4);
++
++    xess_vk_execute_params_t p{};
++    p.colorTexture = view(f.color, f.color.width, f.color.height);
++    p.velocityTexture = view(f.motion, f.motion.width, f.motion.height);
++    p.depthTexture = view(f.depth, f.depth.width, f.depth.height);
++    p.outputTexture = view(f.output, f.output.width, f.output.height);
++    p.jitterOffsetX = f.jitter[0];   // (render pixels, as the projection was offset: the same as DLSS's and FSR's)
++    p.jitterOffsetY = f.jitter[1];
++    p.exposureScale = 1.0f;
++    p.resetHistory = (f.reset || s.reset_next) ? 1 : 0;
++    p.inputWidth = f.render_w;
++    p.inputHeight = f.render_h;
++    const xess_result_t r = l.execute(s.context->context, cmd, &p);
++    note_work();
++    s.reset_next = false;
++
++    const VkImageMemoryBarrier2 out[4] = {barrier(f.color.image, VK_ACCESS_2_SHADER_READ_BIT, any, R, G),
++                                          barrier(f.depth.image, VK_ACCESS_2_SHADER_READ_BIT, any, R, G),
++                                          barrier(f.motion.image, VK_ACCESS_2_SHADER_READ_BIT, any, R, G),
++                                          barrier(f.output.image, any, any, G, G)};
++    barriers(cmd, out, 4);
++    if (r != XESS_RESULT_SUCCESS) {
++        logf("vk: XeSS: xessVKExecute failed (%d)", (int)r);
++        return false;
++    }
++    if (s.evals++ == 0 || (f.reset && s.told_resets < 40))
++        s.told_resets++, logf("vk: XeSS: %ux%u -> %ux%u, jitter %+.3f %+.3f px%s", f.render_w, f.render_h, f.output.width,
++                              f.output.height, f.jitter[0], f.jitter[1], f.reset ? " (history reset)" : "");
++    return true;
++}
++
++uint64_t memory() { return 0; }
++
++const TemporalEngine kEngine{"Intel XeSS", "XeSS", start, prepare, evaluate, release, memory, nullptr};
++
++}  // namespace
++
++bool xess_requested() {   // (16/12: on unless RX_VK_XESS=0; it then runs only where the Upscaler row chooses it)
++    static const bool asked = env_int("RX_VK_XESS", 1) != 0;
++    return asked;
++}
++
++bool xess_active() { return xess_requested() && lib().ok && lib().device_ready; }
++
++void xess_device_extensions(std::vector<const char*>& want, const std::vector<VkExtensionProperties>& all) {
++    if (!xess_requested() || !load()) return;
++    Library& l = lib();
++    uint32_t ni = 0, min_api = 0;
++    const char* const* inames = nullptr;
++    if (l.instance_extensions(&ni, &inames, &min_api) == XESS_RESULT_SUCCESS) {
++        std::string names;
++        for (uint32_t i = 0; i < ni; i++) names += std::string(i ? ", " : "") + inames[i];
++        logf("vk: XeSS: its instance wants Vulkan %u.%u and %s", VK_API_VERSION_MAJOR(min_api), VK_API_VERSION_MINOR(min_api),
++             names.empty() ? "no extensions" : names.c_str());
++    }
++    uint32_t n = 0;
++    const char* const* names = nullptr;
++    if (l.device_extensions(dev.instance, dev.physical, &n, &names) != XESS_RESULT_SUCCESS) {
++        logf("vk: XeSS: its device extensions could not be listed: off");
++        return;
++    }
++    std::string list, missing;
++    for (uint32_t i = 0; i < n; i++) {
++        list += std::string(list.empty() ? "" : ", ") + names[i];
++        bool has = false;
++        for (const auto& e : all) has |= !strcmp(e.extensionName, names[i]);
++        if (!has) missing += std::string(missing.empty() ? "" : ", ") + names[i];
++    }
++    if (!missing.empty()) {
++        logf("vk: XeSS: the device lacks %s: off", missing.c_str());
++        return;
++    }
++    for (uint32_t i = 0; i < n; i++) {
++        bool dup = false;
++        for (const char* w : want) dup |= !strcmp(w, names[i]);
++        if (!dup) want.push_back(names[i]);
++    }
++    l.device_ready = true;   // (until the features: xess_device_features)
++    logf("vk: XeSS %s: device extensions %s", l.version, list.empty() ? "none" : list.c_str());
++}
++
++const void* xess_device_features(const void* next) {
++    Library& l = lib();
++    if (!xess_requested() || !l.ok || !l.device_ready) return next;
++    void* chain = const_cast<void*>(next);
++    if (l.device_features(dev.instance, dev.physical, &chain) != XESS_RESULT_SUCCESS) {
++        logf("vk: XeSS: its device features could not be added: off");
++        l.device_ready = false;
++        return next;
++    }
++    logf("vk: XeSS: device features added");
++    return chain;
++}
++
++const TemporalEngine* xess_engine() { return &kEngine; }
++
++}  // namespace mkwvk
++
++#else   // !_WIN32
++
++namespace mkwvk {
++bool xess_requested() { return false; }
++bool xess_active() { return false; }
++void xess_device_extensions(std::vector<const char*>&, const std::vector<VkExtensionProperties>&) {}
++const void* xess_device_features(const void* next) { return next; }
++const TemporalEngine* xess_engine() { return nullptr; }
++}  // namespace mkwvk
++
++#endif
+diff --git a/engine/gpu/vk/vk_xess.h b/engine/gpu/vk/vk_xess.h
+new file mode 100644
+index 0000000..461a486
+--- /dev/null
++++ b/engine/gpu/vk/vk_xess.h
+@@ -0,0 +1,26 @@
++// (HeyListen, Claude 15/12) Intel XeSS-SR as an engine of the temporal upscaler (vk_temporal.h; vk_xess.cpp). Intel's
++// libxess.dll is loaded at run time from RX_VK_XESS_DIR, the executable's folder or the game folder; none ships with
++// Hookshot. Only the SDK's MIT headers are built in (third_party/xess). Where the library loads, XeSS is a choice of the
++// Upscaler row of its own (upscaler_rows.h XESS, Native AA at the Render resolution's native choice); RX_VK_XESS=0 takes it
++// away, RX_VK_XESS_FORCE=1 / 2 puts it over the row for a run (vk_temporal.cpp).
++#pragma once
++#include <vector>
++
++#include "vk_internal.h"
++
++namespace mkwvk {
++
++struct TemporalEngine;
++
++/// XeSS not turned off for this run (RX_VK_XESS=0)
++bool xess_requested();
++/// XeSS can run on this device: asked for, Intel's library loaded and the device made with what it needs
++bool xess_active();
++/// What XeSS needs of the device: its extensions into want (when the device has them all), before vkCreateDevice
++void xess_device_extensions(std::vector<const char*>& want, const std::vector<VkExtensionProperties>& all);
++/// Its features patched into the device's feature chain (next: VkDeviceCreateInfo::pNext); returns the chain to use
++const void* xess_device_features(const void* next);
++/// XeSS as the temporal upscaler's engine
++const TemporalEngine* xess_engine();
++
++}  // namespace mkwvk
+diff --git a/engine/nx2/longshot_states.py b/engine/nx2/longshot_states.py
+new file mode 100644
+index 0000000..e375cb1
+--- /dev/null
++++ b/engine/nx2/longshot_states.py
+@@ -0,0 +1,146 @@
++"""Longshot's contributed pipeline state lists (HKSTATE2) converted into HeyListen's (HKSTATE1), so that HeyListen's first start
++prepares them before the title (hookshot_pipeline_states_shipped.bin). No game code in either: shader hashes, formats and state.
++
++The NVN -> Vulkan format choices and the topology are learnt from HeyListen lists recorded on the player's own GPU (and the list
++HeyListen ships): every record that both a HeyListen list and a Longshot list hold says which Vulkan format (and output type) the
++player's build makes of each NVN target format. A record with a format never seen is left out and counted. Where one NVN format
++was made into more than one Vulkan format, each seen choice is written (at most --most records per Longshot record).
++
++    python -I nx2/longshot_states.py --learn <heylisten list>... --longshot <longshot lists>... --out <shipped.bin>
++"""
++import argparse, collections, itertools, lzma, struct, sys
++
++V1, V2 = 528, 552
++
++def load(path):
++    d = open(path, 'rb').read()
++    if d[:6] == b'\xfd7zXZ\x00':
++        d = lzma.decompress(d)
++    magic = d[:8]
++    size = struct.unpack_from('<I', d, 8)[0]
++    body = d[12:]
++    return magic, size, [body[i:i + size] for i in range(0, len(body) - size + 1, size)]
++
++def p1(r):
++    u = struct.unpack_from
++    return dict(code=u('<4Q', r, 0), variant=u('<Q', r, 32)[0], mesh=u('<I', r, 40)[0], topo=u('<I', r, 44)[0],
++                n=u('<I', r, 48)[0], samples=u('<I', r, 52)[0], depth=u('<I', r, 56)[0], has_depth=u('<I', r, 60)[0],
++                cf=u('<8I', r, 64), ct=u('<8B', r, 96), rest=r[104:384], ans=r[388:524])
++
++def p2(r):
++    u = struct.unpack_from
++    return dict(code=u('<4Q', r, 0), variant=u('<Q', r, 32)[0], mesh=u('<I', r, 40)[0], topo=u('<I', r, 44)[0],
++                n=u('<I', r, 48)[0], samples=u('<I', r, 52)[0], has_depth=u('<I', r, 56)[0], depth=u('<I', r, 60)[0],
++                tf=u('<8I', r, 64), vf=u('<8I', r, 96), rest=r[128:408], ans=r[408:544], kind=u('<I', r, 544)[0])
++
++def key(x):
++    return (x['code'], x['variant'], x['mesh'], x['n'], x['samples'], x['has_depth'], x['rest'], x['ans'])
++
++def write_v1(y, topo, depth, colours):
++    r = bytearray(V1)
++    struct.pack_into('<4Q', r, 0, *y['code'])
++    struct.pack_into('<Q', r, 32, y['variant'])
++    struct.pack_into('<6I', r, 40, y['mesh'], topo, y['n'], y['samples'], depth, y['has_depth'])
++    cf = [c[0] for c in colours] + [0] * (8 - len(colours))
++    ct = [c[1] for c in colours] + [0] * (8 - len(colours))
++    struct.pack_into('<8I', r, 64, *cf)
++    struct.pack_into('<8B', r, 96, *ct)
++    r[104:384] = y['rest']          # blend, vertex input, strides, divisors, blend_en, chmask, poly, depth clamp, a2c
++    struct.pack_into('<I', r, 384, 0)   # pad
++    r[388:524] = y['ans']           # answers and questions, the same layout in both
++    return bytes(r)
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument('--learn', nargs='+', required=True)
++    ap.add_argument('--longshot', nargs='+', required=True)
++    ap.add_argument('--out', required=True)
++    ap.add_argument('--most', type=int, default=4)
++    a = ap.parse_args()
++
++    mine, H = [], {}
++    for f in a.learn:
++        m, s, rs = load(f)
++        if (m, s) != (b'HKSTATE1', V1):
++            sys.exit('%s: not a HeyListen list' % f)
++        for r in rs:
++            mine.append(r)
++            x = p1(r)
++            H.setdefault(key(x), []).append(x)
++    L, skipped_files = [], 0
++    for f in a.longshot:
++        m, s, rs = load(f)
++        if (m, s) != (b'HKSTATE2', V2):
++            skipped_files += 1
++            continue
++        L += [p2(r) for r in rs]
++
++    fm = collections.defaultdict(collections.Counter)
++    dm = collections.defaultdict(collections.Counter)
++    tm = collections.defaultdict(collections.Counter)
++    matched = 0
++    for y in L:
++        if y['kind']:
++            continue
++        for x in H.get(key(y), ()):
++            matched += 1
++            for i in range(y['n']):
++                fm[(y['tf'][i], y['vf'][i])][(x['cf'][i], x['ct'][i])] += 1
++            if y['has_depth']:
++                dm[y['depth']][x['depth']] += 1
++            tm[(y['mesh'], y['topo'])][x['topo']] += 1
++
++    out, seen = [], set()
++    for r in mine:
++        if r not in seen:
++            seen.add(r), out.append(r)
++    base = len(out)
++    mine_set = set(mine)
++    why = collections.Counter()
++    for y in L:
++        if y['kind']:
++            why['compute (HeyListen keeps its own)'] += 1
++            continue
++        if (y['mesh'], y['topo']) not in tm:
++            why['topology never seen'] += 1
++            continue
++        topo = tm[(y['mesh'], y['topo'])].most_common(1)[0][0]
++        depth = 0
++        if y['has_depth']:
++            if y['depth'] not in dm:
++                why['depth format never seen'] += 1
++                continue
++            depth = dm[y['depth']].most_common(1)[0][0]
++        slots = []
++        for i in range(y['n']):
++            c = fm.get((y['tf'][i], y['vf'][i]))
++            if not c:
++                break
++            total = sum(c.values())   # (a choice made in a tenth of the records or more: else the usual one only)
++            slots.append([k for k, n in c.most_common() if n * 10 >= total] or [c.most_common(1)[0][0]])
++        if len(slots) != y['n']:
++            why['colour format never seen'] += 1
++            continue
++        made = 0
++        for combo in itertools.product(*slots) if slots else [()]:
++            if made >= a.most:
++                break
++            rec = write_v1(y, topo, depth, list(combo))
++            made += 1
++            if rec in mine_set:
++                why['(already in the HeyListen lists: same bytes)'] += 1
++            if rec not in seen:
++                seen.add(rec), out.append(rec)
++    with open(a.out, 'wb') as f:
++        f.write(b'HKSTATE1' + struct.pack('<I', V1))
++        for r in out:
++            f.write(r)
++    print('learnt from %d HeyListen records (%d matched a Longshot one): %d colour formats, %d depth, %d topologies'
++          % (len(mine), matched, len(fm), len(dm), len(tm)))
++    print('Longshot: %d records (%d lists of another version left out)' % (len(L), skipped_files))
++    print('written: %d records (%d HeyListen\'s own, %d new from Longshot)' % (len(out), base, len(out) - base))
++    for k, v in why.most_common():
++        print('  left out: %d, %s' % (v, k))
++
++if __name__ == '__main__':
++    main()
+diff --git a/engine/tests/test_pcache_fault_guard.py b/engine/tests/test_pcache_fault_guard.py
+new file mode 100644
+index 0000000..d417a7e
+--- /dev/null
++++ b/engine/tests/test_pcache_fault_guard.py
+@@ -0,0 +1,77 @@
++# Copyright (C) 2026 Sacrappy
++
++"""Intel's Windows driver faulting inside vkGetPipelineCacheData does not end the game (CRASH1, issue 55).
++
++25 of the reports of v0.4.2 to v0.4.4 are one crash: igvk64.dll reads through a null object (+0x170, +0x258, +0x2f8) inside the
++fetch of the pipeline cache's data that gpu/vk/vk_draw.cpp makes as the precompile ends, on the precompile's thread, on UHD 610,
++620, 730, 750 and Iris Xe; the player's next start does the same. The fetch is made under a Windows exception guard on Intel's
++Windows driver (RX_VK_PCACHE_GUARD=1: any GPU, 0: off). The check reads the source for: every fetch of the data in
++gpu/vk/vk_draw.cpp going through pcache_get_data (nothing else calls vkGetPipelineCacheData on the cache), the guard's __try
++in a function of its own with no C++ object in it, on by default for vendor 0x8086 on Windows only, a fault marking the cache
++unusable for the builds of the session (they get no cache) and for the fetches of this driver's later starts (a note beside the
++cache file with the driver's version), and a save asked after a fault returning at once.
++"""
++import re
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def main():
++    src = (ROOT / "gpu/vk/vk_draw.cpp").read_text(encoding="utf-8")
++    fails = []
++
++    def check(cond, msg):
++        if not cond:
++            fails.append(msg)
++
++    calls = [m.start() for m in re.finditer(r"vkGetPipelineCacheData\(", src)]
++    wrapper = src.index("VkResult pcache_get_data(size_t* n, void* data) {")
++    wrapper_end = src.index("\n}\n", wrapper)
++    guarded = src.index("__declspec(noinline) VkResult guarded_cache_data(")
++    guarded_end = src.index("\n}\n", guarded)
++    for at in calls:
++        line_start = src.rfind("\n", 0, at) + 1
++        line = src[line_start:src.index("\n", at)].lstrip()
++        if line.startswith("//"):
++            continue
++        check(guarded < at < guarded_end or wrapper < at < wrapper_end,
++              "vkGetPipelineCacheData called outside pcache_get_data: " + line[:90])
++    check(src.count("pcache_get_data(") >= 6, "the fetches of the cache's data (init, the mapped save, the save's fetch, both play-file saves) use it")
++
++    body = src[guarded:guarded_end]
++    check("__try {" in body and "__except (1) {" in body and "GetExceptionCode()" in body,
++          "guarded_cache_data: the call in a __try that catches every exception and says its code")
++    check("std::" not in body and "logf(" not in body, "guarded_cache_data: no C++ object or logging inside the __try function")
++    on = src[src.index("bool pcache_guard_on() {"):]
++    on = on[:on.index("\n}\n")]
++    check('getenv("RX_VK_PCACHE_GUARD")' in on and "dev.props.vendorID == 0x8086" in on, "on by default for Intel, RX_VK_PCACHE_GUARD overrides")
++    check(on.index("#ifdef _WIN32") < on.index("0x8086") < on.index("#else"), "on by default for Windows only")
++    check("return false;" in on[on.index("#else"):], "off by default elsewhere")
++
++    wrap = src[wrapper:wrapper_end]
++    check("pcache_poisoned.store(true" in wrap and "pcache_fetch_faulted.store(true" in wrap, "a fault marks the cache unusable and the fetches stopped")
++    check("pcache_fault_note_path()" in wrap and "dev.props.driverVersion" in wrap, "a fault writes the note with the driver's version")
++    check(wrap.index("pcache_fetch_faulted.load") < wrap.index("guarded_cache_data("), "no fetch after a fault")
++    init = src[src.index("void pcache_init() {"):]
++    init = init[:init.index("pcache_loaded = ")]
++    check("fopen(pcache_fault_note_path()" in init and "== (unsigned)dev.props.driverVersion" in init and "pcache_fetch_faulted = true" in init,
++          "pcache_init: a note of the same driver's version stops the fetches of this start")
++    check("pcache_poisoned" not in init, "a note of an earlier start does not take the cache from the builds (the fault was in the fetch)")
++    usable = src[src.index("VkPipelineCache pcache_usable() {"):]
++    usable = usable[:usable.index("\n")]
++    check("pcache_poisoned.load" in usable and "VK_NULL_HANDLE" in usable, "pcache_usable: none after a fault of this session")
++    check(src.count("if (cache) cache = pcache_usable();") == 2, "both guarded builds with the cache hold take it from pcache_usable")
++    save = src[src.index("void pipeline_cache_save(bool force) {"):]
++    save = save[:save.index("pcache_released.load()")]
++    check("pcache_fetch_faulted.load" in save, "pipeline_cache_save returns after a fault")
++    for f in fails:
++        print("FAIL:", f)
++    if not fails:
++        print("pcache fault guard: ok")
++    return 1 if fails else 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/engine/tests/test_pcache_fetch_lock.py b/engine/tests/test_pcache_fetch_lock.py
+index c45a09a..0f785aa 100644
+--- a/engine/tests/test_pcache_fetch_lock.py
++++ b/engine/tests/test_pcache_fetch_lock.py
+@@ -118,11 +118,11 @@ def main():
+     # vkGetPipelineCacheData alone, or around the mapped write's one fetch, never across a file's write)
+     save = cut(draw, "void pipeline_cache_save(bool force) {", "\n}\n")
+     assert "PcacheFetch lock(wait_ms, queue);" in save and "if (!had)" in save and "kFetchPutOffs" in save
+-    assert save.count("vkGetPipelineCacheData") == 1, "a fetch in the save outside its locked fetch"
++    assert save.count("pcache_get_data(") == 1, "a fetch in the save outside its locked fetch"
+     assert save.count("return put_off_now();") == 3, "a save whose fetch was put off is lost without a log line"
+     # (FOOT3: after the release the play file's save fetches the same cache, its two calls each under the fetch's lock)
+     play = cut(draw, "void pcache_play_save(bool force) {", "\n}\n")
+-    assert play.count("vkGetPipelineCacheData") == 2 and play.count("PcacheFetch lock(") == 2, \
++    assert play.count("pcache_get_data(") == 2 and play.count("PcacheFetch lock(") == 2, \
+         "a fetch in the play file's save outside its locked fetch"
+     assert "guarded_compute(pcache," not in draw, "a build with pcache that does not hold it from a fetch"
+     # (the masked clear's pipeline too, through guarded_graphics_held since the Intel gate: a raw create with pcache is none)
+@@ -131,15 +131,16 @@ def main():
+     # save hold it shared and read pcache under it, never the caller's copy, and the old cache goes after the swap is let go)
+     for held in ("VkResult guarded_graphics_held(", "VkResult guarded_compute_held("):
+         body = cut(draw, held, "\n}\n")
+-        assert "const PcacheSwapHold swap;" in body and "if (cache) cache = pcache;" in body, held + " without the release's hold"
++        assert "const PcacheSwapHold swap;" in body and "if (cache) cache = pcache_usable();" in body, held + " without the release's hold"
+     assert "const PcacheSwapHold swap;" in save and "if (pcache_released.load(std::memory_order_acquire)) return;" in save, \
+         "the main file's save without the release's hold"
+     release = cut(draw, "if (release && !pre->background && pcache && !pcache_released.load()) {", "\n    }\n")
+     assert "std::unique_lock swap(pcache_swap_mu);" in release, "the release swaps the cache without the exclusive hold"
+     assert release.index("swap.unlock();") < release.index("vkDestroyPipelineCache(dev.device, old, nullptr);")
+     assert release.index("pcache = fresh;") < release.index("pcache_released.store(true, std::memory_order_release);")
+-    assert draw.count("vkGetPipelineCacheData(") == 5, \
+-        "a fetch outside the locked ones (the save's, the mapped write's under it, the play save's two, and pcache_init's size query before any build)"
++    assert draw.count("vkGetPipelineCacheData(") == 2 and draw.count("pcache_get_data(") == 6, \
++        "a fetch outside pcache_get_data (CRASH1: the guarded wrapper; its callers: the save's, the mapped write's under it, " \
++        "the play save's two, and pcache_init's size query before any build)"
+     with tempfile.TemporaryDirectory(prefix="pcache-fetch-") as tmp:
+         source, exe = Path(tmp) / "check.cpp", Path(tmp) / "check.exe"
+         source.write_text(HEAD + lock + MAIN, encoding="utf-8")
+diff --git a/engine/tests/test_upscaler_rows.cpp b/engine/tests/test_upscaler_rows.cpp
+index d481051..b8d582b 100644
+--- a/engine/tests/test_upscaler_rows.cpp
++++ b/engine/tests/test_upscaler_rows.cpp
+@@ -234,7 +234,17 @@ int main() {
+         using ur::OFF;
+         CHECK("saved values keep their numbers", GAME == 0 && DLSS == 1 && DLAA == 2 && ur::FSR3 == 3 && ur::FSR4 == 4 &&
+                                                      ur::FSR4_AA == 5);
+-        CHECK("Off is 6, the last", OFF == 6 && ur::kUpscalers == 7);
++        CHECK("Off is 6, the last stop of the row", OFF == 6 && ur::kRowOrder[ur::kRowStops - 1] == OFF);
++        // (HeyListen) Intel XeSS came after Off in number (7, its native AA 8) and steps before it
++        CHECK("XeSS is 7 and 8", ur::XESS == 7 && ur::XESS_AA == 8 && ur::kUpscalers == 9 && ur::is_xess(ur::XESS_AA) &&
++                                     ur::engine(ur::XESS_AA) == ur::XESS && ur::mode_for(ur::XESS, ur::kNativeAa) == ur::XESS_AA);
++        {
++            const unsigned all = ur::bit(DLSS) | ur::bit(ur::FSR3) | ur::bit(ur::FSR4) | ur::bit(ur::XESS);
++            CHECK("XeSS between FSR 4 and Off", ur::step_upscaler(ur::FSR4, 1, all) == ur::XESS &&
++                                                    ur::step_upscaler(ur::XESS, 1, all) == OFF && ur::step_upscaler(OFF, -1, all) == ur::XESS);
++            CHECK("XeSS skipped where it cannot run", ur::step_upscaler(ur::FSR4, 1, ur::bit(ur::FSR4)) == OFF);
++            CHECK("XeSS Native AA is no stop", ur::step_upscaler(ur::XESS_AA, 1, all) == OFF);
++        }
+         CHECK("Off is no engine", ur::is_off(OFF) && !ur::is_off(GAME) && !ur::is_off(ur::FSR4_AA) && !ur::is_dlss(OFF) &&
+                                       !ur::is_fsr4(OFF) && !ur::scales_by_mode(OFF) && !ur::full_scale(OFF));
+         CHECK("Off is there with nothing else available", ur::step_upscaler(GAME, 1, 0u) == OFF && ur::step_upscaler(OFF, 1, 0u) == GAME &&
+diff --git a/engine/tests/test_upscaler_rows.py b/engine/tests/test_upscaler_rows.py
+index 14d258b..0887f2b 100644
+--- a/engine/tests/test_upscaler_rows.py
++++ b/engine/tests/test_upscaler_rows.py
+@@ -137,7 +137,8 @@ def main():
+         raise SystemExit("set_row: a row's change is not saved to the ini at once")
+     temporal = (ROOT / "gpu" / "vk" / "vk_temporal.cpp").read_text(encoding="utf-8")
+     mode = function(temporal, "int temporal_mode() {")
+-    if "dlss_why() != DLSS_OK" not in mode or "fsr4_why() != FSR_OK" not in mode:
++    slot_ok = False
++    if "dlss_why() != DLSS_OK" not in mode or ("fsr4_why() != FSR_OK" not in mode and not (slot_ok and "!fsr4_slot_ok()" in mode)):
+         raise SystemExit("temporal_mode asks for an engine where it cannot run (DLAA or FSR 4's native AA would hold the 3D at "
+                          "full scale for nothing)")
+     if "std::clamp(" in mode:
+@@ -154,7 +155,7 @@ def main():
+     if "return !fsr3_on_chain() && fsr3_chosen();" not in function(fsr3, "bool fsr3_wanted() {"):
+         raise SystemExit("fsr3_wanted: FSR 3.1 would upscale with its own inputs while it draws on the chain (two upscales)")
+     on_chain = "if (fsr3_on_chain() && fsr3_chosen()) return ur::FSR3;"
+-    if on_chain not in mode or mode.index(on_chain) > mode.index("if (!ur::is_dlss(v) && !ur::is_fsr4(v)) return ur::GAME;"):
++    if on_chain not in mode or mode.index(on_chain) > mode.index("if (!ur::is_dlss(v) && !ur::is_fsr4(v) && !ur::is_xess(v)) return ur::GAME;"):
+         raise SystemExit("temporal_mode does not run the row's FSR 3.1 on the chain before falling back to the game's own")
+     if "fsr3_engine()" not in function(temporal, "Engine& engine_of("):
+         raise SystemExit("engine_of has no slot for FSR 3.1's engine")
+@@ -167,7 +168,7 @@ def main():
+     if "return env > 0 || (env != 0 && scene_tonemap_on());" not in function(fsr3, "bool fsr3_on_chain() {"):
+         raise SystemExit("fsr3_on_chain: FSR 3.1 is not on the chain exactly while PsychoV35 is on (RX_VK_FSR3_CHAIN over it)")
+     chosen = function(temporal, "bool temporal_env_chosen() {")
+-    if "dlss_why() == DLSS_OK" not in chosen or "fsr4_why() == FSR_OK" not in chosen:
++    if "dlss_why() == DLSS_OK" not in chosen or ("fsr4_why() == FSR_OK" not in chosen and not (slot_ok and "fsr4_slot_ok()" in chosen)):
+         raise SystemExit("temporal_env_chosen: a switch for an engine that cannot run here leaves the game's own, not the saved FSR 3.1")
+     # FSR 3.1 and FSR 4 are offered where they run, and the row steps over what does not run here
+     available = function(menu, "unsigned upscalers_available() {")
+@@ -175,6 +176,13 @@ def main():
+         raise SystemExit("upscalers_available does not ask vk_fsr3.cpp whether FSR 3.1 runs here")
+     if "fsr4_why() == FSR_OK" not in available:
+         raise SystemExit("upscalers_available does not ask vk_fsr4.cpp whether FSR 4 runs here")
++    # (HeyListen) Intel XeSS: a choice of its own, offered where its library loads, and never over the row unless forced
++    if "ur::xess_bits(xess_active())" not in available:
++        raise SystemExit("upscalers_available does not offer XeSS where it runs (vk_xess.h xess_active)")
++    if "ur::is_xess(v) && !xess_active()" not in mode or "xess_engine()" not in function(temporal, "Engine& engine_of("):
++        raise SystemExit("temporal_mode / engine_of: XeSS runs where it cannot, or has no slot of its own")
++    if "xess_requested() ? 1" in temporal:
++        raise SystemExit("RX_VK_XESS forces FSR 4's slot again: the Upscaler row gets stuck")
+     if "upscalers_available()" not in function(menu, "void set_row("):
+         raise SystemExit("the Upscaler row does not step over what runs here")
+     # the saved Render resolution is the player's: another Upscaler does not overwrite it with its nearest step (Balanced 58%
+diff --git a/engine/third_party/xess/README.md b/engine/third_party/xess/README.md
+new file mode 100644
+index 0000000..a9150d6
+--- /dev/null
++++ b/engine/third_party/xess/README.md
+@@ -0,0 +1,3 @@
++Intel XeSS SDK public headers (MIT, see the SPDX lines in each header), from https://github.com/intel/xess
++(commit de0fb9c), as vendored in nitramvi/lichii-arc externals/xess. Only the headers are here: Intel's runtime
++(libxess.dll, Intel Simplified Software License) is never shipped; gpu/vk/vk_xess.cpp loads it at run time with RX_VK_XESS=1.
+diff --git a/engine/third_party/xess/xess.h b/engine/third_party/xess/xess.h
+new file mode 100644
+index 0000000..d43837e
+--- /dev/null
++++ b/engine/third_party/xess/xess.h
+@@ -0,0 +1,426 @@
++/*******************************************************************************
++ * Copyright (c) 2026 Intel Corporation
++ *
++ * SPDX-License-Identifier: MIT
++ ******************************************************************************/
++
++#ifndef XESS_H
++#define XESS_H
++
++#ifdef XESS_SHARED_LIB
++#ifdef _WIN32
++#ifdef XESS_EXPORT_API
++#define XESS_API __declspec(dllexport)
++#else
++#define XESS_API __declspec(dllimport)
++#endif
++#else
++#define XESS_API __attribute__((visibility("default")))
++#endif
++#else
++#define XESS_API
++#endif
++
++#if !defined _MSC_VER || (_MSC_VER >= 1929)
++#define XESS_PRAGMA(x) _Pragma(#x)
++#else
++#define XESS_PRAGMA(x) __pragma(x)
++#endif
++#define XESS_PACK_B_X(x) XESS_PRAGMA(pack(push, x))
++#define XESS_PACK_E() XESS_PRAGMA(pack(pop))
++#define XESS_PACK_B() XESS_PACK_B_X(8)
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef struct _xess_context_handle_t* xess_context_handle_t;
++
++XESS_PACK_B()
++/**
++ * @brief XeSS version.
++ * 
++ * XeSS uses major.minor.patch version format and Numeric 90+ scheme for development stage builds.
++ */
++typedef struct _xess_version_t
++{
++    /** A major version increment indicates a new API and potentially a
++     * break in functionality. */
++    uint16_t major;
++    /** A minor version increment indicates incremental changes such as
++     * optional inputs or flags. This does not break existing functionality. */
++    uint16_t minor;
++    /** A patch version increment may include performance or quality tweaks or fixes for known issues.
++     * There's no change in the interfaces.
++     * Versions beyond 90 used for development builds to change the interface for the next release.
++     */
++    uint16_t patch;
++    /** Reserved for future use. */
++    uint16_t reserved;
++} xess_version_t;
++XESS_PACK_E()
++
++XESS_PACK_B()
++/**
++ * @brief 2D variable.
++ */
++typedef struct _xess_2d_t
++{
++    uint32_t x;
++    uint32_t y;
++} xess_2d_t;
++XESS_PACK_E()
++
++/**
++ * @brief 2D coordinates.
++ */
++typedef xess_2d_t xess_coord_t;
++
++/**
++ * @brief XeSS quality settings.
++ */
++typedef enum _xess_quality_settings_t
++{
++    XESS_QUALITY_SETTING_ULTRA_PERFORMANCE = 100,
++    XESS_QUALITY_SETTING_PERFORMANCE = 101,
++    XESS_QUALITY_SETTING_BALANCED = 102,
++    XESS_QUALITY_SETTING_QUALITY = 103,
++    XESS_QUALITY_SETTING_ULTRA_QUALITY = 104,
++    XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS = 105,
++    XESS_QUALITY_SETTING_AA = 106,
++} xess_quality_settings_t;
++
++/**
++ * @brief XeSS initialization flags.
++ */
++typedef enum _xess_init_flags_t
++{
++    XESS_INIT_FLAG_NONE = 0,
++    /** Use motion vectors at target resolution. */
++    XESS_INIT_FLAG_HIGH_RES_MV = 1 << 0,
++    /** Use inverted (increased precision) depth encoding */
++    XESS_INIT_FLAG_INVERTED_DEPTH = 1 << 1,
++    /** Use exposure texture to scale input color. */
++    XESS_INIT_FLAG_EXPOSURE_SCALE_TEXTURE = 1 << 2,
++    /** Use responsive pixel mask texture. */
++    XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK = 1 << 3,
++    /** Use velocity in NDC */
++    XESS_INIT_FLAG_USE_NDC_VELOCITY = 1 << 4,
++    /** Use external descriptor heap */
++    XESS_INIT_FLAG_EXTERNAL_DESCRIPTOR_HEAP = 1 << 5,
++    /** Disable tonemapping for input and output */
++    XESS_INIT_FLAG_LDR_INPUT_COLOR = 1 << 6,
++    /** Remove jitter from input velocity*/
++    XESS_INIT_FLAG_JITTERED_MV = 1 << 7,
++    /** Enable automatic exposure calculation. */
++    XESS_INIT_FLAG_ENABLE_AUTOEXPOSURE = 1 << 8
++} xess_init_flags_t;
++
++XESS_PACK_B()
++/**
++ * @brief Properties for internal XeSS resources.
++ */
++typedef struct _xess_properties_t
++{
++    /** Required amount of descriptors for XeSS */
++    uint32_t requiredDescriptorCount;
++    /** The heap size required by XeSS for temporary buffer storage. */
++    uint64_t tempBufferHeapSize;
++    /** The heap size required by XeSS for temporary texture storage. */
++    uint64_t tempTextureHeapSize;
++} xess_properties_t;
++XESS_PACK_E()
++
++/**
++ * @brief  XeSS return codes.
++ */
++typedef enum _xess_result_t
++{
++    /** Warning. Folder to store dump data doesn't exist. Write operation skipped.*/
++    XESS_RESULT_WARNING_NONEXISTING_FOLDER = 1,
++    /** An old or outdated driver. */
++    XESS_RESULT_WARNING_OLD_DRIVER = 2,
++    /** XeSS operation was successful. */
++    XESS_RESULT_SUCCESS = 0,
++    /** XeSS not supported on the GPU. An SM 6.4 capable GPU is required. */
++    XESS_RESULT_ERROR_UNSUPPORTED_DEVICE = -1,
++    /** An unsupported driver. */
++    XESS_RESULT_ERROR_UNSUPPORTED_DRIVER = -2,
++    /** Execute called without initialization. */
++    XESS_RESULT_ERROR_UNINITIALIZED = -3,
++    /** Invalid argument such as descriptor handles. */
++    XESS_RESULT_ERROR_INVALID_ARGUMENT = -4,
++    /** Not enough available GPU memory. */
++    XESS_RESULT_ERROR_DEVICE_OUT_OF_MEMORY = -5,
++    /** Device function failed, such as resource or descriptor creation. */
++    XESS_RESULT_ERROR_DEVICE = -6,
++    /** The function is not implemented */
++    XESS_RESULT_ERROR_NOT_IMPLEMENTED = -7,
++    /** Invalid context. */
++    XESS_RESULT_ERROR_INVALID_CONTEXT = -8,
++    /** Operation not finished yet. */
++    XESS_RESULT_ERROR_OPERATION_IN_PROGRESS = -9,
++    /** Operation not supported in current configuration. */
++    XESS_RESULT_ERROR_UNSUPPORTED = -10,
++    /** The library cannot be loaded. */
++    XESS_RESULT_ERROR_CANT_LOAD_LIBRARY = -11,
++    /** Call to function done in invalid order. */
++    XESS_RESULT_ERROR_WRONG_CALL_ORDER = -12,
++
++    /** Unknown internal failure */
++    XESS_RESULT_ERROR_UNKNOWN = -1000,
++} xess_result_t;
++
++/**
++ * @brief XeSS logging level
++ */
++typedef enum _xess_logging_level_t
++{
++    XESS_LOGGING_LEVEL_DEBUG = 0,
++    XESS_LOGGING_LEVEL_INFO = 1,
++    XESS_LOGGING_LEVEL_WARNING = 2,
++    XESS_LOGGING_LEVEL_ERROR = 3
++} xess_logging_level_t;
++
++/**
++ * A logging callback provided by the application. This callback can be called from other threads.
++ * Message pointer is only valid inside function and may be invalid right after return call.
++ * Message is a null-terminated utf-8 string
++ */
++ typedef void (*xess_app_log_callback_t)(const char *message, xess_logging_level_t loggingLevel);
++
++#ifndef XESS_TYPES_ONLY
++
++/** @addtogroup xess XeSS API exports
++ * @{
++ */
++  
++/**
++ * @brief Gets the XeSS version. This is baked into the XeSS SDK release.
++ * @param[out] pVersion Returned XeSS version.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetVersion(xess_version_t* pVersion);
++
++/**
++ * @brief Gets the version of the loaded Intel XeFX library. When running on Intel platforms 
++ * this function will return the version of the loaded Intel XeFX library, for other 
++ * platforms 0.0.0 will be returned.
++ * @param hContext The XeSS context handle.
++ * @param[out] pVersion Returned Intel XeFX library version.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetIntelXeFXVersion(xess_context_handle_t hContext, 
++    xess_version_t* pVersion);
++
++/**
++ * @brief Gets XeSS internal resources properties.
++ * @param hContext The XeSS context handle.
++ * @param pOutputResolution Output resolution to calculate properties for.
++ * @param[out] pBindingProperties Returned properties.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetProperties(xess_context_handle_t hContext,
++    const xess_2d_t* pOutputResolution, xess_properties_t* pBindingProperties);
++
++/**
++ * @brief Get the input resolution for a specified output resolution for a given quality setting.
++ * XeSS expects all the input buffers except motion vectors to be in the returned resolution.
++ * Motion vectors can be either in output resolution (XESS_INIT_FLAG_HIGH_RES_MV) or
++ * returned resolution (default).
++ *
++ * @param hContext The XeSS context handle.
++ * @param pOutputResolution Output resolution to calculate input resolution for.
++ * @param qualitySettings Desired quality setting.
++ * @param[out] pInputResolution Required input resolution.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetInputResolution(xess_context_handle_t hContext,
++    const xess_2d_t* pOutputResolution, xess_quality_settings_t qualitySettings,
++    xess_2d_t* pInputResolution);
++
++/**
++ * @brief Get the optimal input resolution and possible range for a specified output resolution for a given quality setting.
++ * XeSS expects all the input buffers except motion vectors to be in the returned resolution range 
++ * and all input buffers to be in the same resolution.
++ * Motion vectors can be either in output resolution (XESS_INIT_FLAG_HIGH_RES_MV) or
++ * in the same resolution as other input buffers (by default).
++ *
++ * @note Aspect ratio of the input resolution must be the same as for the output resolution.
++ *
++ * @param hContext The XeSS context handle.
++ * @param pOutputResolution Output resolution to calculate input resolution for.
++ * @param qualitySettings Desired quality setting.
++ * @param[out] pInputResolutionOptimal Optimal input resolution.
++ * @param[out] pInputResolutionMin Required minimal input resolution.
++ * @param[out] pInputResolutionMax Required maximal input resolution.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetOptimalInputResolution(xess_context_handle_t hContext,
++    const xess_2d_t* pOutputResolution, xess_quality_settings_t qualitySettings,
++    xess_2d_t* pInputResolutionOptimal, xess_2d_t* pInputResolutionMin, xess_2d_t* pInputResolutionMax);
++
++/**
++ * @brief Gets jitter scale value.
++ * @param hContext The XeSS context handle.
++ * @param[out] pX Jitter scale pointer for the X axis.
++ * @param[out] pY Jitter scale pointer for the Y axis.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetJitterScale(xess_context_handle_t hContext, float* pX, float* pY);
++
++/**
++ * @brief Gets velocity scale value.
++ * @param hContext The XeSS context handle.
++ * @param[out] pX Velocity scale pointer for the X axis.
++ * @param[out] pY Velocity scale pointer for the Y axis.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetVelocityScale(xess_context_handle_t hContext, float* pX, float* pY);
++
++/**
++ * @brief Destroys the XeSS context.
++ * The user must ensure that any pending command lists are completed before destroying the context.
++ * @param hContext: The XeSS context handle.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessDestroyContext(xess_context_handle_t hContext);
++
++/**
++ * @brief Sets jitter scale value
++ *
++ * @param hContext The XeSS context handle.
++ * @param x scale for the X axis
++ * @param y scale for the Y axis
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessSetJitterScale(xess_context_handle_t hContext, float x, float y);
++
++/**
++ * @brief Sets velocity scale value
++ *
++ * @param hContext The XeSS context handle.
++ * @param x scale for the X axis
++ * @param y scale for the Y axis
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessSetVelocityScale(xess_context_handle_t hContext, float x, float y);
++
++/**
++ * @brief Sets exposure scale value
++ *
++ * This value will be applied on top of any passed exposure value or automatically calculated exposure.
++ *
++ * @param hContext The XeSS context handle.
++ * @param scale scale value.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessSetExposureMultiplier(xess_context_handle_t hContext, float scale);
++
++/**
++ * @brief Gets exposure scale value
++ *
++ * @param hContext The XeSS context handle.
++ * @param[out] pScale Exposure scale pointer.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetExposureMultiplier(xess_context_handle_t hContext, float *pScale);
++
++/**
++ * @brief Sets maximum value for responsive mask
++ *
++ * This value used to clip responsive mask values. Final responsive mask value calculated as
++ * clip(responsive_mask, 0.0, max_value). Value must be within range [0.0; 1.0]
++ *
++ * @param hContext The XeSS context handle.
++ * @param value maximum clip value.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessSetMaxResponsiveMaskValue(xess_context_handle_t hContext, float value);
++
++/**
++ * @brief Gets maximum value for responsive mask
++ *
++ * @param hContext The XeSS context handle.
++ * @param[out] pValue maximum clip value pointer.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessGetMaxResponsiveMaskValue(xess_context_handle_t hContext, float *pValue);
++
++/**
++ * @brief Sets logging callback
++ *
++ * @param hContext The XeSS context handle.
++ * @param loggingLevel Minimum logging level for logging callback.
++ * @param loggingCallback Logging callback
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessSetLoggingCallback(xess_context_handle_t hContext,
++    xess_logging_level_t loggingLevel, xess_app_log_callback_t loggingCallback);
++
++/**
++ * @brief Indicates if the installed driver supports best XeSS experience.
++ *
++ * @param hContext The XeSS context handle.
++ * @return xessIsOptimalDriver returns XESS_RESULT_SUCCESS, or XESS_RESULT_WARNING_OLD_DRIVER
++ * if installed driver may result in degraded performance or visual quality.  
++ * xessD3D12CreateContext(..) will return XESS_RESULT_ERROR_UNSUPPORTED_DRIVER if driver does
++ * not support XeSS  at all.
++ */
++XESS_API xess_result_t xessIsOptimalDriver(xess_context_handle_t hContext);
++
++/**
++ * @brief Forces usage of legacy (pre 1.3.0) scale factors
++ *
++ * Following scale factors will be applied:
++ * @li XESS_QUALITY_SETTING_ULTRA_PERFORMANCE: 3.0
++ * @li XESS_QUALITY_SETTING_PERFORMANCE: 2.0
++ * @li XESS_QUALITY_SETTING_BALANCED: 1.7
++ * @li XESS_QUALITY_SETTING_QUALITY: 1.5
++ * @li XESS_QUALITY_SETTING_ULTRA_QUALITY: 1.3
++ * @li XESS_QUALITY_SETTING_AA: 1.0
++ * In order to apply new scale factors application should call xessGetOptimalInputResolution and
++ * initialization function (xess*Init)
++ *
++ * @param hContext The XeSS context handle.
++ * @param force if set to true legacy scale factors will be forced, if set to false - scale factors
++ * will be selected by XeSS
++ *
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessForceLegacyScaleFactors(xess_context_handle_t hContext, bool force);
++
++/**
++ * @brief Returns current state of pipeline build
++ * This function can only be called after xess*BuildPipelines and
++ * before corresponding xess*Init.
++ * This call returns XESS_RESULT_SUCCESS if pipelines already built, and
++ * XESS_RESULT_ERROR_OPERATION_IN_PROGRESS if pipeline build is in progress.
++ * If function called before @ref xess*BuildPipelines or after @ref xess*Init -
++ * XESS_RESULT_ERROR_WRONG_CALL_ORDER will be returned.
++ *
++ * @param hContext The XeSS context handle.
++ * @return XESS_RESULT_SUCCESS if pipelines already built.
++ *         XESS_RESULT_ERROR_OPERATION_IN_PROGRESS if pipeline build is in progress.
++ *         XESS_RESULT_ERROR_WRONG_CALL_ORDER if the function is called out of order.
++ */
++XESS_API xess_result_t xessGetPipelineBuildStatus(xess_context_handle_t hContext);
++
++/** @}*/
++  
++#endif
++
++// Enum size checks. All enums must be 4 bytes
++typedef char sizecheck__LINE__[ (sizeof(xess_quality_settings_t) == 4) ? 1 : -1];
++typedef char sizecheck__LINE__[ (sizeof(xess_init_flags_t) == 4) ? 1 : -1];
++typedef char sizecheck__LINE__[ (sizeof(xess_result_t) == 4) ? 1 : -1];
++typedef char sizecheck__LINE__[ (sizeof(xess_logging_level_t) == 4) ? 1 : -1];
++
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/engine/third_party/xess/xess_vk.h b/engine/third_party/xess/xess_vk.h
+new file mode 100644
+index 0000000..71eaeb4
+--- /dev/null
++++ b/engine/third_party/xess/xess_vk.h
+@@ -0,0 +1,253 @@
++/*******************************************************************************
++ * Copyright (c) 2026 Intel Corporation
++ *
++ * SPDX-License-Identifier: MIT
++ ******************************************************************************/
++
++#ifndef XESS_VK_H
++#define XESS_VK_H
++
++#include <vulkan/vulkan.h>
++
++#include "xess.h"
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++XESS_PACK_B()
++
++typedef struct _xess_vk_image_view_info
++{
++    VkImageView imageView;
++    VkImage image;
++    VkImageSubresourceRange subresourceRange;
++    VkFormat format;
++    unsigned int width;
++    unsigned int height;
++} xess_vk_image_view_info;
++
++XESS_PACK_E()
++
++XESS_PACK_B()
++/**
++ * @brief Execution parameters for XeSS Vulkan.
++ */
++typedef struct _xess_vk_execute_params_t
++{
++    /** Input color texture. Must be in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL state.*/
++    xess_vk_image_view_info colorTexture;
++    /** Input motion vector texture. Must be in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL state.*/
++    xess_vk_image_view_info velocityTexture;
++    /** Optional depth texture. Required if XESS_INIT_FLAG_HIGH_RES_MV has not been specified.
++     * Must be in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL state.*/
++    xess_vk_image_view_info depthTexture;
++    /** Optional 1x1 exposure scale texture. Required if XESS_INIT_FLAG_EXPOSURE_TEXTURE has been
++     * specified. Must be in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL state */
++    xess_vk_image_view_info exposureScaleTexture;
++    /** Optional responsive pixel mask texture. Required if XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK
++     * has been specified. Must be in VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL state */
++    xess_vk_image_view_info responsivePixelMaskTexture;
++    /** Output texture in target resolution. Must be in VK_IMAGE_LAYOUT_GENERAL state.*/
++    xess_vk_image_view_info outputTexture;
++
++    /** Jitter X coordinate in the range [-0.5, 0.5]. */
++    float jitterOffsetX;
++    /** Jitter Y coordinate in the range [-0.5, 0.5]. */
++    float jitterOffsetY;
++    /** Optional input color scaling. Default is 1. */
++    float exposureScale;
++    /** Resets the history accumulation in this frame. */
++    uint32_t resetHistory;
++    /** Input color width. */
++    uint32_t inputWidth;
++    /** Input color height. */
++    uint32_t inputHeight;
++    /** Base coordinate for the input color in the texture. Default is (0,0). */
++    xess_coord_t inputColorBase;
++    /** Base coordinate for the input motion vector in the texture.  Default is (0,0). */
++    xess_coord_t inputMotionVectorBase;
++    /** Base coordinate for the input depth in the texture. Default is (0,0). */
++    xess_coord_t inputDepthBase;
++    /** Base coordinate for the input responsive pixel mask in the texture. Default is (0,0). */
++    xess_coord_t inputResponsiveMaskBase;
++    /** Reserved parameter. */
++    xess_coord_t reserved0;
++    /** Base coordinate for the output color.  Default is (0,0). */
++    xess_coord_t outputColorBase;
++} xess_vk_execute_params_t;
++XESS_PACK_E()
++
++XESS_PACK_B()
++/**
++ * @brief Initialization parameters for XeSS VK.
++ */
++typedef struct _xess_vk_init_params_t
++{
++    /** Output width and height. */
++    xess_2d_t outputResolution;
++    /** Quality setting */
++    xess_quality_settings_t qualitySetting;
++    /** Initialization flags. */
++    uint32_t initFlags;
++    /** Specifies the node mask for internally created resources on
++     * multi-adapter systems. */
++    uint32_t creationNodeMask;
++    /** Specifies the node visibility mask for internally created resources
++     * on multi-adapter systems. */
++    uint32_t visibleNodeMask;
++    /** Optional externally allocated buffer memory for XeSS. If VK_NULL_HANDLE the
++     * memory is allocated internally. If provided, the memory must be allocated from
++     * memory type that supports allocating buffers. The memory type should be DEVICE_LOCAL.
++     * This memory is not accessed by the CPU. */
++    VkDeviceMemory tempBufferHeap;
++    /** Offset in the externally allocated memory for temporary buffer storage. */
++    uint64_t bufferHeapOffset;
++    /** Optional externally allocated texture memory for XeSS. If VK_NULL_HANDLE the
++     * memory is allocated internally. If provided, the memory must be allocated from
++     * memory type that supports allocating textures. The memory type should be DEVICE_LOCAL.
++     * This memory is not accessed by the CPU. */
++    VkDeviceMemory tempTextureHeap;
++    /** Offset in the externally allocated memory for temporary texture storage. */
++    uint64_t textureHeapOffset;
++    /** Optional pipeline cache. If not VK_NULL_HANDLE will be used for pipeline creation. */
++    VkPipelineCache pipelineCache;
++} xess_vk_init_params_t;
++XESS_PACK_E()
++
++/** @addtogroup xess-vulkan XeSS VK API exports
++ * @{
++ */
++ /**
++  * @brief Get required extensions for Vulkan instance that would run XeSS.
++  * This function must be called to get instance extensions need by XeSS. These
++  * extensions must be enabled in subsequent vkCreateInstance call, that would create a VkInstance
++  * object to be passed to @ref xessVKCreateContext
++  * @param[out] instanceExtensionsCount returns a count of instance extensions to be enabled in Vulkan instance
++  * @param[out] instanceExtensions returns a pointer to an array of \p instanceExtensionsCount required extension names.
++  *             The memory used by the array is owned by the XeSS library and should not be freed by the application.
++  * @param[out] minVkApiVersion The Vulkan API version that XeSS would use. When calling vkCreateInstance, the application
++  *             should set VkApplicationInfo.apiVersion to value greater or equal to \p minVkApiVersion
++  * @return XeSS return status code.
++  */
++XESS_API xess_result_t xessVKGetRequiredInstanceExtensions(uint32_t* instanceExtensionsCount, const char* const** instanceExtensions, uint32_t* minVkApiVersion);
++
++
++ /**
++  * @brief Get required extensions for Vulkan device that would run XeSS.
++  * This function must be called to get device extensions need by XeSS. These
++  * extensions must be enabled in subsequent vkCreateDevice call, that would create a VkDevice
++  * object to be passed to @ref xessVKCreateContext
++  * @param instance A VkInstance object created by the user
++  * @param physicalDevice A VkPhysicalDevice selected by the user from instance
++  * @param[out] deviceExtensionsCount returns a count of device extensions to be enabled in Vulkan device
++  * @param[out] deviceExtensions returns a pointer to an array of \p deviceExtensionsCount required extension names
++  *            The memory used by the array is owned by the XeSS library and should not be freed by the application.
++  * @return XeSS return status code.
++  */
++XESS_API xess_result_t xessVKGetRequiredDeviceExtensions(VkInstance instance, VkPhysicalDevice physicalDevice,
++   uint32_t* deviceExtensionsCount, const char* const** deviceExtensions);
++
++
++ /**
++  * @brief Get required features for Vulkan device that would run XeSS.
++  * This function must be called to get device features need by XeSS. These
++  * features must be enabled in subsequent vkCreateDevice call, that would create a VkDevice
++  * object to be passed to @ref xessVKCreateContext.
++  * @param instance A VkInstance object created by the user
++  * @param physicalDevice A VkPhysicalDevice selected by the user from instance
++  * @param[out] features a pointer to writable chain of feature structures, that this function would patch
++  *             with required features, by filling required fields and attaching new structures to the chain if needed.
++  *             The returned pointer should be passed to vkCreateDevice as pNext chain of VkDeviceCreateInfo structure.
++  *             If null is passed, than the function constructs a new structure chain that should be merged
++  *             into the chain that application would use with VkDeviceCreateInfo, with application responsibility to
++  *             avoid any duplicates with its own structures.
++  *             
++  *             It is an error to chain VkDeviceCreateInfo structure with not null pEnabledFeatures field, as this field is const
++  *             and cannot be patched by this function. VkPhysicalDeviceFeatures2 structure should be used instead.
++  *             
++  *             The memory used by the structures added by this funtion to the chain is owned by the XeSS library and
++  *             should not be freed by the application.
++  * @return XeSS return status code.
++  */
++XESS_API xess_result_t xessVKGetRequiredDeviceFeatures(VkInstance instance, VkPhysicalDevice physicalDevice, void** features);
++
++
++/**
++ * @brief Create an XeSS VK context.
++ * @param instance A VkInstance object created by the user
++ * @param physicalDevice A VkPhysicalDevice selected by the user from instance
++ * @param device A VK device created by the user from physicalDevice
++ * @param[out] phContext Returned xess context handle.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessVKCreateContext(VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device,
++    xess_context_handle_t* phContext);
++
++/**
++ * @brief Initiates pipeline build process
++ * This function can only be called between @ref xessVKCreateContext and
++ * @ref xessVKInit
++ * This call initiates build of Vulkan pipelines and kernel compilation
++ * This call can be blocking (if @p blocking set to true) or non-blocking.
++ * In case of non-blocking call library will wait for pipeline build on call to
++ * @ref xessVKInit
++ * If @p pipelineCache passed to this call - same pipeline library must be passed
++ * to @ref xessVKInit
++ *
++ * @param hContext The XeSS context handle.
++ * @param pipelineCache Optional pointer to pipeline library for pipeline caching.
++ * @param blocking Wait for kernel compilation and pipeline creation to finish or not
++ * @param initFlags Initialization flags. *Must* be identical to flags passed to @ref xessVKInit
++ */
++XESS_API xess_result_t xessVKBuildPipelines(xess_context_handle_t hContext,
++    VkPipelineCache pipelineCache, bool blocking, uint32_t initFlags);
++
++/**
++ * @brief Initialize XeSS VK.
++ * This is a blocking call that initializes XeSS and triggers internal
++ * resources allocation and JIT for the XeSS kernels. The user must ensure that
++ * any pending command lists are completed before re-initialization. When
++ * During initialization, XeSS can create staging buffers and copy queues to
++ * upload internal data. These will be destroyed at the end of initialization.
++ *
++ * @note XeSS supports devices starting from VK_RESOURCE_HEAP_TIER_1, which means
++ * that buffers and textures can not live in the same resource heap.
++ *
++ * @param hContext: The XeSS context handle.
++ * @param pInitParams: Initialization parameters.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessVKInit(
++    xess_context_handle_t hContext, const xess_vk_init_params_t* pInitParams);
++
++/**
++ * @brief Get XeSS VK initialization parameters.
++ * 
++ * @note This function will return @ref XESS_RESULT_ERROR_UNINITIALIZED if @ref xessVKInit has not been called.
++ *
++ * @param hContext: The XeSS context handle.
++ * @param[out] pInitParams: Returned initialization parameters.
++ * @return XeSS return status code.
++ */
++XESS_API xess_result_t xessVKGetInitParams(
++    xess_context_handle_t hContext, xess_vk_init_params_t* pInitParams);
++
++/**
++ * @brief Record XeSS upscaling commands into the command list.
++ * @param hContext: The XeSS context handle.
++ * @param commandBuffer: The command buffer for XeSS commands.
++ * @param pExecParams: Execution parameters.
++ * @return XeSS return status code.
++ */
++
++XESS_API xess_result_t xessVKExecute(xess_context_handle_t hContext,
++    VkCommandBuffer commandBuffer, const xess_vk_execute_params_t* pExecParams);
++/** @}*/
++
++#ifdef __cplusplus
++}
++#endif
++
++
++#endif  // XESS_VK_H
