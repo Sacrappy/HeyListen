@@ -87,25 +87,26 @@ int env_switch(const char* name) {   // (-1: unset)
 
 namespace {
 int env_dlss() { static const int v = env_switch("RX_VK_DLSS"); return v; }   // (read at the first ask, as the others)
-int env_fsr4() {   // (RX_VK_XESS=1 asks for FSR 4's slot too, where XeSS then draws)
-    static const int v = env_switch("RX_VK_FSR4") > 0 ? env_switch("RX_VK_FSR4") : xess_requested() ? 1 : env_switch("RX_VK_FSR4");
-    return v;
-}
-/// FSR 4's slot can draw: FSR 4 runs here, or XeSS takes it (vk_xess.h)
-bool fsr4_slot_ok() { return xess_active() || fsr4_why() == FSR_OK; }
+int env_fsr4() { static const int v = env_switch("RX_VK_FSR4"); return v; }
+/// (HeyListen, Claude 16/12) XeSS is a choice of the Upscaler row of its own (upscaler_rows.h XESS), offered where Intel's
+/// library loads (vk_xess.h xess_active). RX_VK_XESS=0 takes it away; RX_VK_XESS_FORCE=1 / 2 puts it over the row for a run,
+/// as RX_VK_FSR4=1 / 2 does FSR 4 (RX_VK_XESS=1 alone no longer does: the row was stuck on it)
+int env_xess() { static const int v = env_switch("RX_VK_XESS_FORCE"); return v; }
 }  // namespace
 
 bool temporal_env_chosen() {
     // (only where the engine asked for runs: else a saved FSR 3.1 stays, not the game's own. DLSS before FSR 4, as below)
     if (env_dlss() > 0) return dlss_why() == DLSS_OK;
-    return env_fsr4() > 0 && fsr4_slot_ok();
+    if (env_fsr4() > 0 && fsr4_why() == FSR_OK) return true;
+    return env_xess() > 0 && xess_active();
 }
 
 int temporal_mode() {
-    const int dlss = env_dlss(), fsr4 = env_fsr4();
+    const int dlss = env_dlss(), fsr4 = env_fsr4(), xess = env_xess();
     int v = opts.dlss;
     if (dlss > 0) v = dlss >= 2 ? ur::DLAA : ur::DLSS;   // (2 and up: DLAA, as RX_VK_DLSS was clamped before)
     else if (fsr4 > 0) v = fsr4 >= 2 ? ur::FSR4_AA : ur::FSR4;
+    else if (xess > 0) v = xess >= 2 ? ur::XESS_AA : ur::XESS;
     // (the Render resolution's native choice is DLAA with DLSS and Native AA with FSR 4: the chain's modes for them)
     v = ur::mode_for(v, opts.resolution);
     // (hookshot) FSR 3.1, the row's 3 or RX_VK_FSR=1, is an engine of this chain (vk_fsr3.h fsr3_on_chain): its inputs are the
@@ -114,10 +115,11 @@ int temporal_mode() {
     if (fsr3_on_chain() && fsr3_chosen()) return ur::FSR3;
     // (with RX_VK_FSR3_CHAIN=0 FSR 3.1 upscales with its own inputs, vk_fsr3_inputs.cpp: the game's own as far as this chain is
     // concerned. Nor anything while it upscales: one upscaler at a time, and one camera jitter)
-    if (!ur::is_dlss(v) && !ur::is_fsr4(v)) return ur::GAME;
+    if (!ur::is_dlss(v) && !ur::is_fsr4(v) && !ur::is_xess(v)) return ur::GAME;
     if (fsr3_wanted()) return ur::GAME;
     if (ur::is_dlss(v) && dlss_why() != DLSS_OK) return ur::GAME;
-    if (ur::is_fsr4(v) && !fsr4_slot_ok()) return ur::GAME;
+    if (ur::is_fsr4(v) && fsr4_why() != FSR_OK) return ur::GAME;
+    if (ur::is_xess(v) && !xess_active()) return ur::GAME;
     return v;
 }
 bool upscaler_off() {
@@ -182,7 +184,7 @@ struct Engine {
 
 struct State {
     std::mutex mu;
-    Engine engines[3];               // (DLSS, FSR 4, FSR 3.1: engine_of)
+    Engine engines[4];               // (DLSS, FSR 4, FSR 3.1, XeSS: engine_of / slot_of)
     const TemporalEngine* drawing = nullptr;   // (the engine that drew last: another one starts a new history)
     Image color, depth, motion, output;
     VkDescriptorSetLayout prep_set = VK_NULL_HANDLE, out_set = VK_NULL_HANDLE;
@@ -293,19 +295,22 @@ void note_output(const Texture* out, uint32_t level) {
 
 /// The chain's slot for the engine of an Upscaler value (DLSS and DLAA: DLSS's; FSR 4 and its native AA: FSR 4's; FSR 3.1;
 /// temporal_jitter_sample picks the same one)
+int slot_of(int mode) { return ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : ur::is_xess(mode) ? 3 : 0; }
 Engine& engine_of(int mode) {
     State& s = st();
-    const int slot = ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : 0;
+    const int slot = slot_of(mode);
     Engine& k = s.engines[slot];
-    if (!k.e) k.e = slot == 1 ? (xess_active() ? xess_engine() : fsr4_engine()) : slot == 2 ? fsr3_engine() : dlss_engine();
+    if (!k.e) k.e = slot == 1 ? fsr4_engine() : slot == 2 ? fsr3_engine() : slot == 3 ? xess_engine() : dlss_engine();
     return k;
 }
 const char* name_of(int mode) {
     switch (mode) {
     case ur::DLSS: return "NVIDIA DLSS";
     case ur::DLAA: return "NVIDIA DLAA";
-    case ur::FSR4: return xess_active() ? "Intel XeSS" : "AMD FSR 4";
-    case ur::FSR4_AA: return xess_active() ? "Intel XeSS Native AA" : "AMD FSR 4 Native AA";
+    case ur::FSR4: return "AMD FSR 4";
+    case ur::FSR4_AA: return "AMD FSR 4 Native AA";
+    case ur::XESS: return "Intel XeSS";
+    case ur::XESS_AA: return "Intel XeSS Native AA";
     case ur::FSR3: return "AMD FSR 3.1";
     default: return "the game's own";
     }
@@ -848,7 +853,7 @@ uint32_t temporal_jitter_size(int axis) {
     const int mode = temporal_mode();
     if (off || mode == ur::GAME || (mode == ur::FSR3 && fsr3_off)) return 0;
     const uint64_t last = s.last_frame.load(std::memory_order_relaxed);
-    if (s.engines[ur::is_fsr4(mode) ? 1 : mode == ur::FSR3 ? 2 : 0].failed.load(std::memory_order_relaxed) || !last || texture_frame_no() - last > 30)
+    if (s.engines[slot_of(mode)].failed.load(std::memory_order_relaxed) || !last || texture_frame_no() - last > 30)
         return 0;
     if (axis == 2) return s.jitter_phases.load(std::memory_order_relaxed);
     return axis ? s.jitter_h.load(std::memory_order_relaxed) : s.jitter_w.load(std::memory_order_relaxed);
@@ -1103,6 +1108,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
     if (ready == 0) return no(why ? why : "not this frame");
     if (psycho && (!engine.e->hdr || !engine.e->hdr()))
         return fail(ur::is_fsr4(mode) ? "PsychoV35 waits for the native HDR FSR 4 context"
+                    : ur::is_xess(mode) ? "PsychoV35 waits for an HDR XeSS context"
                     : mode == ur::FSR3 ? "PsychoV35 waits for the native HDR FSR 3.1 path"
                                        : "PsychoV35 waits for the native HDR DLSS feature");
     // (after Longshot a7621bd7) the scene before its tone map goes past 1 at every highlight: only a feature made for HDR
@@ -1116,7 +1122,7 @@ bool draw_engine(VkCommandBuffer cmd, State& s, int mode, const Camera& cam, uin
     if (s.psycho_last != psycho || s.history_input != in->format) {
         if (psycho || s.psycho_last || s.history_input == VK_FORMAT_R16G16B16A16_SFLOAT)
             logf("vk: PsychoV35 %s: %s route; scene format %u, network input %u, output %u",
-                 ur::is_fsr4(mode) ? "FSR 4" : mode == ur::FSR3 ? "FSR 3.1" : "DLSS",
+                 ur::is_fsr4(mode) ? "FSR 4" : ur::is_xess(mode) ? "XeSS" : mode == ur::FSR3 ? "FSR 3.1" : "DLSS",
                  rgba ? "RGBA16F linear" : "packed", (unsigned)cam.scene_format, (unsigned)in->format, (unsigned)out->format);
         s.psycho_last = psycho;
         s.history_input = in->format;

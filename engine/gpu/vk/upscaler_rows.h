@@ -17,8 +17,12 @@ inline bool psychov35_compatibility(int setting) { return setting != 0; }
 /// shader sources: gpu/vk/vk_fsr3.cpp), AMD FSR 4 and its native anti-aliasing (AMD's library, a build with FSR 4:
 /// gpu/vk/vk_fsr4.cpp), and Off: no upscaling network at all, the 3D stretched to the output (vk_draw.cpp off_stand_in). The
 /// saved values keep their meaning: each came after the ones before, so a saved 1 or 2 is still DLSS or DLAA, a saved 3
-/// FSR 3.1 and a saved 6 Off. The row steps in this order: Off comes last, then the game's own again
-enum { GAME = 0, DLSS = 1, DLAA = 2, FSR3 = 3, FSR4 = 4, FSR4_AA = 5, OFF = 6, kUpscalers = 7 };
+/// FSR 3.1 and a saved 6 Off. (HeyListen, Claude 16/12) Intel XeSS (gpu/vk/vk_xess.cpp, Intel's libxess.dll beside the game)
+/// came after Off: 7, and its native anti-aliasing 8 (the chain's mode at the Render resolution's native choice, as FSR 4's).
+/// The row steps in kRowOrder's order: Off comes last, then the game's own again
+enum { GAME = 0, DLSS = 1, DLAA = 2, FSR3 = 3, FSR4 = 4, FSR4_AA = 5, OFF = 6, XESS = 7, XESS_AA = 8, kUpscalers = 9 };
+constexpr int kRowOrder[] = {GAME, DLSS, FSR3, FSR4, XESS, OFF};
+constexpr int kRowStops = sizeof kRowOrder / sizeof kRowOrder[0];
 /// DLAA and FSR 4's native AA are not choices of the Upscaler row any more: they are the Render resolution's native choice
 /// (kNativeAa) of DLSS and of FSR 4, with the Upscaler on DLSS or FSR 4. The values 2 and 5 stay as the modes the chain runs
 /// (what temporal_mode returns, RX_VK_DLSS=2 and RX_VK_FSR4=2 give) and as the numbers an options file from before saved
@@ -31,21 +35,24 @@ inline unsigned dlss_bits(bool dlss_ok) { return dlss_ok ? bit(DLSS) : 0u; }
 inline unsigned fsr4_bits(bool fsr4_ok) { return fsr4_ok ? bit(FSR4) : 0u; }
 inline bool is_dlss(int upscaler) { return upscaler == DLSS || upscaler == DLAA; }
 inline bool is_fsr4(int upscaler) { return upscaler == FSR4 || upscaler == FSR4_AA; }
+inline bool is_xess(int upscaler) { return upscaler == XESS || upscaler == XESS_AA; }
+/// XeSS's bit, the same way (xess_ok: vk_xess.h xess_active)
+inline unsigned xess_bits(bool xess_ok) { return xess_ok ? bit(XESS) : 0u; }
 /// No upscaling network. The Render resolution row applies as with the game's own (the 3D is drawn at that share), and so does
 /// Sharpness (it works on the present, whatever made the picture)
 inline bool is_off(int upscaler) { return upscaler == OFF; }
 /// The engines that take Native PsychoV35's RGBA16F scene unless RX_VK_PSYCHOV35_DLSS=0 (vk_temporal.cpp temporal_scene_format):
 /// those the frame chain gives linear light in HDR: DLSS / DLAA, FSR 4 / its native AA and FSR 3.1 on the shared chain (HeyListen: while PsychoV35 is on, vk_fsr3.cpp fsr3_on_chain).
 /// FSR 3.1's legacy own-input route is not a chain mode; the game's network and Off are separate paths.
-inline bool takes_psychov35(int upscaler) { return is_dlss(upscaler) || is_fsr4(upscaler) || upscaler == FSR3; }
+inline bool takes_psychov35(int upscaler) { return is_dlss(upscaler) || is_fsr4(upscaler) || is_xess(upscaler) || upscaler == FSR3; }
 /// The 3D drawn at full size, the upscaler anti-aliasing alone (DLAA, FSR 4's native AA): the modes the chain runs for the
 /// Render resolution's native choice
-inline bool full_scale(int upscaler) { return upscaler == DLAA || upscaler == FSR4_AA; }
+inline bool full_scale(int upscaler) { return upscaler == DLAA || upscaler == FSR4_AA || upscaler == XESS_AA; }
 /// The Upscaler row's choice for a mode the chain runs: DLAA is DLSS drawing at the native choice, FSR 4's native AA is FSR 4
-inline int engine(int mode) { return mode == DLAA ? DLSS : mode == FSR4_AA ? FSR4 : mode; }
+inline int engine(int mode) { return mode == DLAA ? DLSS : mode == FSR4_AA ? FSR4 : mode == XESS_AA ? XESS : mode; }
 /// FSR 3.1 and FSR 4 scale from a smaller 3D at the shares DLSS's modes use: Quality 1.5x (67%), Balanced 1.7x (58%),
 /// Performance 2x (50%) and Ultra Performance 3x (33%) per axis, AMD's own ratios too
-inline bool scales_by_mode(int upscaler) { return upscaler == DLSS || upscaler == FSR3 || upscaler == FSR4; }
+inline bool scales_by_mode(int upscaler) { return upscaler == DLSS || upscaler == FSR3 || upscaler == FSR4 || upscaler == XESS; }
 
 /// opts.resolution: 0 Auto (the game's dynamic resolution), else a share of the output in percent. 1 to 4 are the values from
 /// before (100, 75, 67, 50: saved options keep their meaning); 5 and 6 came with DLSS's Balanced and Ultra Performance. Each
@@ -57,12 +64,13 @@ constexpr int kPercent[] = {0, 100, 75, 67, 50, 58, 33, 100};
 constexpr int kValues = sizeof kPercent / sizeof kPercent[0];
 inline int percent(int v) { return v > 0 && v < kValues ? kPercent[v] : 0; }
 /// The Upscalers with a native choice in their Render resolution: DLSS (DLAA) and FSR 4 (its Native AA)
-inline bool has_native_aa(int upscaler) { return engine(upscaler) == DLSS || engine(upscaler) == FSR4; }
+inline bool has_native_aa(int upscaler) { return engine(upscaler) == DLSS || engine(upscaler) == FSR4 || engine(upscaler) == XESS; }
 /// The mode the chain runs for the Upscaler row's choice and the Render resolution's value: DLAA for DLSS at the native choice,
 /// FSR 4's native AA for FSR 4 at it; the choice itself otherwise
 inline int mode_for(int upscaler, int resolution) {
     if (resolution == kNativeAa && engine(upscaler) == DLSS) return DLAA;
     if (resolution == kNativeAa && engine(upscaler) == FSR4) return FSR4_AA;
+    if (resolution == kNativeAa && engine(upscaler) == XESS) return XESS_AA;
     return upscaler;
 }
 /// An options file from before: a saved Upscaler of DLAA (2) or FSR 4's native AA (5) is DLSS or FSR 4 with the native choice
@@ -70,6 +78,7 @@ inline int mode_for(int upscaler, int resolution) {
 inline bool migrate(int& upscaler, int& resolution) {
     if (upscaler == DLAA) return upscaler = DLSS, resolution = kNativeAa, true;
     if (upscaler == FSR4_AA) return upscaler = FSR4, resolution = kNativeAa, true;
+    if (upscaler == XESS_AA) return upscaler = XESS, resolution = kNativeAa, true;
     return false;
 }
 
@@ -136,12 +145,14 @@ inline int snap(int upscaler, int v) {
 /// native AA are not stops (a mode the chain runs is its engine's choice: engine)
 inline int step_upscaler(int v, int dir, unsigned available) {
     available |= bit(GAME) | bit(OFF);
-    available &= ~(bit(DLAA) | bit(FSR4_AA));
+    available &= ~(bit(DLAA) | bit(FSR4_AA) | bit(XESS_AA));
     v = v >= 0 && v < kUpscalers ? engine(v) : v;
-    int at = v < 0 || v >= kUpscalers || !(available & bit(v)) ? GAME : v;
-    for (int i = 0; i < kUpscalers; i++) {
-        at = (at + (dir > 0 ? 1 : kUpscalers - 1)) % kUpscalers;
-        if (available & bit(at)) return at;
+    const int at = v < 0 || v >= kUpscalers || !(available & bit(v)) ? GAME : v;
+    int pos = 0;
+    while (pos < kRowStops && kRowOrder[pos] != at) pos++;
+    for (int i = 0; i < kRowStops; i++) {
+        pos = (pos + (dir > 0 ? 1 : kRowStops - 1)) % kRowStops;
+        if (available & bit(kRowOrder[pos])) return kRowOrder[pos];
     }
     return GAME;
 }

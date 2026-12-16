@@ -53,6 +53,7 @@
 #include "vk_fsr4.h"
 #include "vk_fsr4fg.h"
 #include "vk_temporal.h"
+#include "vk_xess.h"
 #include "vk_reflex.h"
 #include "upscaler_rows.h"
 #include "menu_rows.h"   // (which dependent rows show: row_shown)
@@ -222,7 +223,7 @@ namespace ur = upscaler_rows;
 /// One bit per upscaler that runs here (upscaler_rows.h bit). Each backend caches its own answer, so this costs nothing
 unsigned upscalers_available() {
     return ur::bit(ur::GAME) | ur::bit(ur::OFF) | ur::dlss_bits(dlss_why() == DLSS_OK) |
-           (fsr3::supported() ? ur::bit(ur::FSR3) : 0u) | ur::fsr4_bits(fsr4_why() == FSR_OK);
+           (fsr3::supported() ? ur::bit(ur::FSR3) : 0u) | ur::fsr4_bits(fsr4_why() == FSR_OK) | ur::xess_bits(xess_active());
 }
 /// The Upscaler row's choice that runs (FSR 3.1 has inputs of its own; DLSS and FSR 4 run on the frame chain they share,
 /// temporal_mode; Off draws no network, vk_draw.cpp off_stand_in). DLAA and FSR 4's native AA are those engines at the Render
@@ -235,7 +236,7 @@ bool native_aa_now() { return !upscaler_off() && !fsr3_wanted() && ur::full_scal
 const char* tx_upscaler(int) {
     // (DLAA and FSR 4's native AA are not choices: the Render resolution's native choice, with DLSS or FSR 4)
     static const char* t[ur::kUpscalers] = {"Game's own", "NVIDIA DLSS", "NVIDIA DLSS", "AMD FSR 3.1", "AMD FSR 4",
-                                            "AMD FSR 4", "Off"};
+                                            "AMD FSR 4", "Off", "Intel XeSS", "Intel XeSS"};
     return t[std::clamp(upscaler(), 0, ur::kUpscalers - 1)];
 }
 /// Whether a file (a path with /) is in the game folder: NVIDIA's DLSS runtime and AMD's FSR 4 loader, which a game built without
@@ -266,6 +267,10 @@ const char* hn_upscaler(int v, int variant) {
         "in Render resolution).",
         "No upscaling network: the 3D drawn at the Render resolution and stretched to the output, no anti-aliasing. For GPUs "
         "where the game's own network shows glitches.",
+        "Intel's machine-learned upscaler, from a smaller 3D, or at full size with its edges smoothed (Native AA, in Render "
+        "resolution), with Intel's libxess.dll beside the game. Fastest on Intel Arc (XMX).",
+        "Intel's machine-learned upscaler, the 3D at full size with its edges smoothed (Native AA: choose XeSS, then Native AA "
+        "in Render resolution).",
     };
     static const char* const dlss_no[DLSS_WHY_COUNT] = {
         nullptr,
@@ -424,7 +429,7 @@ const char* tx_resolution(int v) {
     static char b[48];
     const int up = upscaler();
     v = ur::snap(up, v);   // (the saved choice, as the Upscaler shown draws it: ur::snap)
-    if (v == ur::kNativeAa) return up == ur::FSR4 ? "Native AA (FSR 4)" : "DLAA (native)";
+    if (v == ur::kNativeAa) return up == ur::FSR4 ? "Native AA (FSR 4)" : up == ur::XESS ? "Native AA (XeSS)" : "DLAA (native)";
     if (!ur::percent(v)) return "Auto (dynamic)";
     if (const char* mode = ur::scales_by_mode(up) ? ur::dlss_mode_name(v) : nullptr) {
         snprintf(b, sizeof b, "%s (%d%%)", mode, ur::percent(v));
@@ -444,6 +449,7 @@ const char* hn_resolution(int v, int variant) {
     if (v == ur::kNativeAa && up == ur::DLSS)
         return "DLAA: the 3D at full size with DLSS's anti-aliasing, the sharpest and the slowest. Set Sharpness to around 80%.";
     if (v == ur::kNativeAa && up == ur::FSR4) return "Native AA: the 3D at full size with FSR 4's anti-aliasing, the slowest.";
+    if (v == ur::kNativeAa && up == ur::XESS) return "Native AA: the 3D at full size with XeSS's anti-aliasing, the slowest.";
     if (up == ur::DLSS) {
         switch (p) {
         case 0: return "The game lowers it when the GPU is busy, and DLSS follows. Set Sharpness to around 80%.";
@@ -452,6 +458,16 @@ const char* hn_resolution(int v, int variant) {
         case 50: return "Faster, and softer. Set Sharpness to around 80%.";
         case 33: return "DLSS's fastest mode, and its softest. Set Sharpness to around 80%.";
         default: return nullptr;   // (not one of DLSS's steps: the row moves to one)
+        }
+    }
+    if (up == ur::XESS) {   // (DLSS's shares: XeSS's own Quality is 1.5x too)
+        switch (p) {
+        case 0: return "The game lowers it when the GPU is busy, and XeSS follows.";
+        case 67: return "XeSS's Quality mode, 1.5x: its sharpest.";
+        case 58: return "XeSS's Balanced mode, 1.7x.";
+        case 50: return "XeSS's Performance mode, 2x: faster, and softer.";
+        case 33: return "XeSS's Ultra Performance mode, 3x: its fastest, and its softest.";
+        default: return nullptr;
         }
     }
     if (up == ur::FSR3 || up == ur::FSR4) {   // (the same modes, AMD's ratios)

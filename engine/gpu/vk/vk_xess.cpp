@@ -359,8 +359,8 @@ const TemporalEngine kEngine{"Intel XeSS", "XeSS", start, prepare, evaluate, rel
 
 }  // namespace
 
-bool xess_requested() {
-    static const bool asked = env_int("RX_VK_XESS", 0) > 0;
+bool xess_requested() {   // (16/12: on unless RX_VK_XESS=0; it then runs only where the Upscaler row chooses it)
+    static const bool asked = env_int("RX_VK_XESS", 1) != 0;
     return asked;
 }
 

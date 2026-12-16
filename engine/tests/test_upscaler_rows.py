@@ -137,8 +137,7 @@ def main():
         raise SystemExit("set_row: a row's change is not saved to the ini at once")
     temporal = (ROOT / "gpu" / "vk" / "vk_temporal.cpp").read_text(encoding="utf-8")
     mode = function(temporal, "int temporal_mode() {")
-    # (HeyListen: FSR 4's slot runs FSR 4 or, with RX_VK_XESS=1, Intel XeSS: fsr4_slot_ok asks vk_fsr4.cpp, or vk_xess.cpp)
-    slot_ok = "bool fsr4_slot_ok() { return xess_active() || fsr4_why() == FSR_OK; }" in temporal
+    slot_ok = False
     if "dlss_why() != DLSS_OK" not in mode or ("fsr4_why() != FSR_OK" not in mode and not (slot_ok and "!fsr4_slot_ok()" in mode)):
         raise SystemExit("temporal_mode asks for an engine where it cannot run (DLAA or FSR 4's native AA would hold the 3D at "
                          "full scale for nothing)")
@@ -156,7 +155,7 @@ def main():
     if "return !fsr3_on_chain() && fsr3_chosen();" not in function(fsr3, "bool fsr3_wanted() {"):
         raise SystemExit("fsr3_wanted: FSR 3.1 would upscale with its own inputs while it draws on the chain (two upscales)")
     on_chain = "if (fsr3_on_chain() && fsr3_chosen()) return ur::FSR3;"
-    if on_chain not in mode or mode.index(on_chain) > mode.index("if (!ur::is_dlss(v) && !ur::is_fsr4(v)) return ur::GAME;"):
+    if on_chain not in mode or mode.index(on_chain) > mode.index("if (!ur::is_dlss(v) && !ur::is_fsr4(v) && !ur::is_xess(v)) return ur::GAME;"):
         raise SystemExit("temporal_mode does not run the row's FSR 3.1 on the chain before falling back to the game's own")
     if "fsr3_engine()" not in function(temporal, "Engine& engine_of("):
         raise SystemExit("engine_of has no slot for FSR 3.1's engine")
@@ -177,6 +176,13 @@ def main():
         raise SystemExit("upscalers_available does not ask vk_fsr3.cpp whether FSR 3.1 runs here")
     if "fsr4_why() == FSR_OK" not in available:
         raise SystemExit("upscalers_available does not ask vk_fsr4.cpp whether FSR 4 runs here")
+    # (HeyListen) Intel XeSS: a choice of its own, offered where its library loads, and never over the row unless forced
+    if "ur::xess_bits(xess_active())" not in available:
+        raise SystemExit("upscalers_available does not offer XeSS where it runs (vk_xess.h xess_active)")
+    if "ur::is_xess(v) && !xess_active()" not in mode or "xess_engine()" not in function(temporal, "Engine& engine_of("):
+        raise SystemExit("temporal_mode / engine_of: XeSS runs where it cannot, or has no slot of its own")
+    if "xess_requested() ? 1" in temporal:
+        raise SystemExit("RX_VK_XESS forces FSR 4's slot again: the Upscaler row gets stuck")
     if "upscalers_available()" not in function(menu, "void set_row("):
         raise SystemExit("the Upscaler row does not step over what runs here")
     # the saved Render resolution is the player's: another Upscaler does not overwrite it with its nearest step (Balanced 58%

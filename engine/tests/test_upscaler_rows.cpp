@@ -234,7 +234,17 @@ int main() {
         using ur::OFF;
         CHECK("saved values keep their numbers", GAME == 0 && DLSS == 1 && DLAA == 2 && ur::FSR3 == 3 && ur::FSR4 == 4 &&
                                                      ur::FSR4_AA == 5);
-        CHECK("Off is 6, the last", OFF == 6 && ur::kUpscalers == 7);
+        CHECK("Off is 6, the last stop of the row", OFF == 6 && ur::kRowOrder[ur::kRowStops - 1] == OFF);
+        // (HeyListen) Intel XeSS came after Off in number (7, its native AA 8) and steps before it
+        CHECK("XeSS is 7 and 8", ur::XESS == 7 && ur::XESS_AA == 8 && ur::kUpscalers == 9 && ur::is_xess(ur::XESS_AA) &&
+                                     ur::engine(ur::XESS_AA) == ur::XESS && ur::mode_for(ur::XESS, ur::kNativeAa) == ur::XESS_AA);
+        {
+            const unsigned all = ur::bit(DLSS) | ur::bit(ur::FSR3) | ur::bit(ur::FSR4) | ur::bit(ur::XESS);
+            CHECK("XeSS between FSR 4 and Off", ur::step_upscaler(ur::FSR4, 1, all) == ur::XESS &&
+                                                    ur::step_upscaler(ur::XESS, 1, all) == OFF && ur::step_upscaler(OFF, -1, all) == ur::XESS);
+            CHECK("XeSS skipped where it cannot run", ur::step_upscaler(ur::FSR4, 1, ur::bit(ur::FSR4)) == OFF);
+            CHECK("XeSS Native AA is no stop", ur::step_upscaler(ur::XESS_AA, 1, all) == OFF);
+        }
         CHECK("Off is no engine", ur::is_off(OFF) && !ur::is_off(GAME) && !ur::is_off(ur::FSR4_AA) && !ur::is_dlss(OFF) &&
                                       !ur::is_fsr4(OFF) && !ur::scales_by_mode(OFF) && !ur::full_scale(OFF));
         CHECK("Off is there with nothing else available", ur::step_upscaler(GAME, 1, 0u) == OFF && ur::step_upscaler(OFF, 1, 0u) == GAME &&
