@@ -1,3 +1,127 @@
+<h1 align="center">HeyListen for Intel Arc</h1>
+
+<p align="center">
+  <b>The fork of HeyListen that makes <i>Ocarina of Time</i> (Switch 2) look right and run smoothly on Intel Arc integrated GPUs.</b><br>
+  Developed and tested on an <b>MSI Claw 8 AI+</b> (Core Ultra 7 258V, <b>Arc 140V</b>, Lunar Lake), driver 32.0.101.9261.
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#what-it-fixes"><b>What it fixes</b></a> ·
+  <a href="#recommended-settings-for-the-claw"><b>Settings</b></a> ·
+  <a href="https://github.com/nitramvi/HeyListen/releases"><b>Releases</b></a> ·
+  <a href="#credits-for-the-arc-work"><b>Credits</b></a>
+</p>
+
+> **Contains code from HeyListen by Sacrappy (https://github.com/Sacrappy/HeyListen), licensed under the GNU GPL version 3
+> or later.** HeyListen is a fork of [Hookshot](https://github.com/NotRexed/Hookshot) by NotRexed. This fork is not
+> affiliated with either project, nor with Nintendo or Intel.
+
+This repository contains **no game code, keys, firmware, ROM or generated files**. The game is still built on your PC
+from your own copy, exactly as upstream HeyListen does it. Only source code and pipeline lists are published here.
+
+*En castellano:* este fork arregla HeyListen en las GPU Intel Arc integradas (probado en la MSI Claw 8 AI+). Sin él la
+imagen sale quemada en blanco y parpadea; con él se ve como en la consola, sin parpadeo, y suma XeSS y FSR 4. Las
+instrucciones están abajo, y para cualquier problema abrí un issue.
+
+## What it fixes
+
+Upstream HeyListen is tested on NVIDIA only. On the Arc 140V, v0.4.4 ran fast but looked broken. This fork's branch
+`arc` is v0.4.4 plus these changes:
+
+| Problem on Intel Arc (v0.4.4) | Cause | Fix in this fork |
+|---|---|---|
+| Ground, sky, trees and characters half drawn or burnt white | The depth pre-pass drew with stale uniform data: `bind_descriptors` pushed only the changed words, and the snapshot copies Intel uses are shared between draws, so the pre-pass and the colour pass disagreed (`EQUAL` depth test) | Every uniform write re-pushed at every draw on Intel (`RX_VK_UB_REPUSH`, on by default on Intel) |
+| The whole picture flickering (about 40% of frames) | On an integrated GPU without a mirror, the GPU reads the game's memory while the CPU is already writing the next frame | `RX_VK_MIRROR=1` in `hookshot_env.txt` (0% flicker in screen recordings). It costs about 6 ms of GPU time, which is real work: without it some full-screen passes read overwritten data and do less, so the extra fps were fake |
+| Colours past the target format's range turned into white blooms | Values over the format's largest finite value | Colour outputs clamped per format (after Triforce-arc) |
+| Driver fault inside `vkGetPipelineCacheData` ended the game | Intel's Windows driver | Guarded; the cache save fails safely |
+| Only the game's own upscaler and FSR 3.1 usable | No XeSS; FSR 4 needed AMD's signed runtime | **Intel XeSS 2** (XMX) added as its own Upscaler choice, and **FSR 4** through a community Vulkan build |
+| Shader and pipeline stutter in areas never visited | HeyListen ships ~9,800 pipeline states | Converter for Longshot's community lists (`engine/nx2/longshot_states.py`): about 83,000 states, plus pipeline libraries (`RX_VK_GPL=1`) |
+
+Also included: Intel translation parity with Eden and Lichii, Longshot's Intel fixes (out-of-range fetches read as 0,
+boolean stop in the storage-buffer base search), native -1..1 depth through depth clip control, and an **L3+R3**
+controller shortcut that marks the log and saves a screenshot (no keyboard needed on a handheld).
+
+### Numbers on the MSI Claw 8 AI+ (Kokiri Forest, 3 minutes, frame generation off)
+
+| | v0.4.4 | This fork |
+|---|---|---|
+| Picture | Burnt white, half-drawn | Like the console (docked) |
+| Flicker | ~40% of frames | 0% |
+| Game's own upscaler | — | 25.8 fps |
+| Intel XeSS (Quality) | not available | 24.6 fps, looks as good as the original or better |
+| AMD FSR 4 (community INT8 build) | not available | 21.7 fps |
+| Portable profile (battery saving) | — | ~33 fps (softer, some jagged edges) |
+
+Measured on battery, MSI Center at maximum performance. Frame generation is better left **off** below ~30 real fps:
+it makes moving things shimmer. The pipeline list and pipeline libraries are **being tested now**; the table will be
+updated with the stutter results.
+
+## Install
+
+You need the official HeyListen Builder (it installs v0.4.4 and its build tools) and your own dump of the game, as in
+the [upstream guide](docs/USER_GUIDE.md).
+
+1. Install and build **HeyListen v0.4.4** once with the official Builder, so you have its tools folder:
+   `%LOCALAPPDATA%\HeyListenBuilder\versions\v0.4.4\HookshotBuilder\tools`.
+2. Download `heylisten-arc-v0.4.4.patch` from the [latest release](https://github.com/nitramvi/HeyListen/releases) and
+   apply it in that tools folder: `git apply -p2 heylisten-arc-v0.4.4.patch`.
+3. From that folder, build the game with FSR support:
+   `python\python.exe -I nx2\make_game.py --update "C:\path\to\your\HeyListen" --fsr`
+   (about 25 minutes on the Claw; keep it plugged in).
+4. **Do not accept updates from the Builder**: it rebuilds upstream and drops every Arc fix. When upstream releases a
+   new version, this fork merges it and publishes a new patch.
+5. In the game folder's `hookshot_env.txt`, add:
+   ```
+   RX_VK_MIRROR=1
+   RX_VK_GPL=1
+   ```
+6. Optional, for fewer first-visit stutters: put the release's `hookshot_pipeline_states_shipped.bin` (unpack the `.xz`)
+   in the game folder, in place of the one there. The first start then prepares many more pipelines: it can take
+   hours, once. Leave it plugged in and do not close the game halfway; later starts are fast. Updating the Intel
+   driver clears its cache, and the preparation runs again.
+7. Optional upscalers, files you get yourself and put in the game's `bin` folder:
+   - **Intel XeSS**: `libxess.dll` from Intel's [XeSS SDK](https://github.com/intel/xess/releases).
+   - **AMD FSR 4**: a community Vulkan build (fsr4-vk) named `amd_fidelityfx_loader_vk.dll`, or a folder given in
+     `RX_VK_FSR_DIR`.
+
+   Then pick them in the Insert menu → Graphics → Upscaler: game's own, FSR 3.1, FSR 4, XeSS or Off.
+
+Never set `send_performance_stats` unless you want your stats sent to an outside server.
+
+## Recommended settings for the Claw
+
+| Profile | Upscaler | Output | Cap | Fog | Use |
+|---|---|---|---|---|---|
+| Maximum | Intel XeSS | 2048x1152 | 60 | on | MSI maximum performance |
+| AI mode | Game's own | 2048x1152 | 60 | off | MSI AI mode |
+| Battery saving | Game's own, portable profile | 1382x864 | 60 | off | When battery matters more than sharpness |
+
+All profiles use VRR with V-Sync FIFO, frame pacing on, Render resolution Auto, textures High, sharpness 50, Lanczos,
+fullscreen, frame generation off and the mirror on. A higher cap with frame generation on the Claw's battery made it
+stutter (up to four made frames per real one).
+
+## For other Intel Arc GPUs
+
+Everything that is not Lunar Lake specific is turned on for every Intel GPU, so Arc A and B cards and Meteor Lake
+should benefit too, but they are untested. Reports are welcome in the issues, with the GPU, driver and what you saw.
+
+## Credits for the Arc work
+
+- **[nitramvi](https://github.com/nitramvi)**: this fork, the testing on the MSI Claw 8 AI+ and every
+  measurement and decision.
+- Written with **Claude** (Anthropic), on top of the work below.
+- **[HeyListen](https://github.com/Sacrappy/HeyListen)** by Sacrappy and its contributors; **[Hookshot](https://github.com/NotRexed/Hookshot)** by NotRexed and its contributors.
+- **[Longshot](https://git.magicbean.dev/MagicBeanDev/Longshot)** (MagicBeanDev; public mirror
+  [andrewcsin/longshot](https://github.com/andrewcsin/longshot)): the Intel fixes ported here and the community
+  pipeline lists, collected by its players.
+- **Eden**, **Eglantine** and **Lichii**: the Intel translation behaviour this fork matches.
+- **Intel XeSS SDK** headers (MIT, `engine/third_party/xess`).
+
+Everything below is upstream HeyListen's README, unchanged.
+
+---
+
 <p align="center">
   <img src="engine/assets/heylisten.png" alt="HeyListen: a glowing blue fairy" width="160">
 </p>

@@ -5,7 +5,7 @@
 // GENERAL, recorded into the chain's command buffer. First written for Lichii (lichii-arc vk_xess_upscaler.cpp /
 // xess_runtime.cpp), GPL-3.0-or-later.
 //
-// RX_VK_XESS=1: XeSS in FSR 4's slot of the chain (vk_temporal.cpp engine_of). Intel's libxess.dll is looked for in
+// The Upscaler row's Intel XeSS (upscaler_rows.h XESS: a slot of its own on the chain, vk_temporal.cpp engine_of). Intel's libxess.dll is looked for in
 // RX_VK_XESS_DIR, the executable's folder, then the game folder. RX_VK_XESS_JITTER_SCALE / RX_VK_XESS_VELOCITY_SCALE="x,y":
 // the signs of the jitter and the motion as XeSS reads them (default 1,1). RX_VK_XESS_QUALITY=100..106: a fixed quality
 // setting instead of the one whose input range holds the render size.
