@@ -3766,9 +3766,13 @@ VkDescriptorBufferInfo uniform_range(const NvnState& s, const Stage& st, uint32_
         }();
         BufferRef b = snapshot ? BufferRef{} : gpu_buffer_bind(u.addr, n, false);
         if (b && b.offset % align == 0) return direct = true, VkDescriptorBufferInfo{b.buffer, b.offset, n};
-        static const bool snap_reuse = [] {   // (unset: on; set, as env_on reads it)
+        static const bool snap_reuse = [] {   // (unset: off - a copy for every binding; set on: the reuse. The reuse served a
+            // recording's later draws a copy made earlier while the capture view stood the same, but the game rewrites an
+            // object's matrices at the same address between draws, so the copy can be another object's: the ground's depth
+            // prepass took them and the fog painted over the ground (Nhimeo's b390, 18 Dec). A copy for every binding is the
+            // sound default.)
             const char* e = getenv("RX_VK_UB_SNAPSHOT_REUSE");
-            return !e || !env_value_off(e);
+            return e && !env_value_off(e);
         }();
         const uint64_t snap_key = u.addr * 0x9E3779B97F4A7C15ull ^ n;
         const uint64_t view = snapshot && snap_reuse ? memory_capture_view() : 0;
