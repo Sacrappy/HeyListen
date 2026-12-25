@@ -33,7 +33,8 @@
     "args": [
       "--play",
       "{install}/HeyListen"
-    ]
+    ],
+    "opens": "game"
   },
   "prepare": {
     "program": [
@@ -1090,5 +1091,19 @@
       "help": "File mods go in this folder, one folder each.",
       "open": "mods"
     }
-  ]
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } },
+    "minimum": {
+      "os": "Windows 10 or 11 (64-bit), or Linux",
+      "cpu": "a CPU with AVX2",
+      "cpu_features": ["avx2"],
+      "gpu": "A GPU with Vulkan 1.3 and mesh shaders",
+      "ram": "16 GB or more",
+      "storage": "About 60 GB free while building"
+    },
+    "recommended": { "vram": "12 GB" },
+    "notes": "AMD on Windows and Intel are untested."
+  }
 }
